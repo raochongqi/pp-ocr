@@ -23,6 +23,9 @@ dist-ssr
 *.sln
 *.sw?
 
+# 流程产物（截图、日志、e2e 结果）与本地临时目录：不进版本库，换机器重跑门禁也不会弄脏工作区
+/.dsh-tmp/
+
 # 模型与图标素材：不写进历史（会随版本更换），但必须留在工作区——构建期 build.rs / tauri-build 直接读它们
 /models/
 /src-tauri/resources/models/

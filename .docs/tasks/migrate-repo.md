@@ -65,7 +65,7 @@ worktree：`F:/programing/ocr2_wt/migrate-repo`
 
 ### 1.0 定级与目标
 
-定级：**T2** —— 不是 T0/T1（改动文件 140 个、净行数远超 150）；不是 T3：本轮不新建或修改任何抽象、接口、数据格式，也没有需要先出决策记录的方案取舍。人工改写的只有 4 处相对路径（`src-tauri/Cargo.toml:32` 起的三个 path 依赖 + `src-tauri/src/models.rs:147` 的一处回退根），其余是逐字节搬运。风险在「搬漏 / 路径指错 / 生成物混入」，不在「方案选错」——T3 的决策记录与分期对这类风险没有帮助。
+定级：**T2** —— 不是 T0/T1（改动文件 95 个：94 个文本 + 1 个 `gradle-wrapper.jar`；净行数远超 150）；不是 T3：本轮不新建或修改任何抽象、接口、数据格式，也没有需要先出决策记录的方案取舍。人工改写的只有 4 处相对路径（`src-tauri/Cargo.toml:32` 起的三个 path 依赖 + `src-tauri/src/models.rs:147` 的一处回退根），其余是逐字节搬运。风险在「搬漏 / 路径指错 / 生成物混入」，不在「方案选错」——T3 的决策记录与分期对这类风险没有帮助。
 
 目标：`F:\programing\ocr2` 这个仓库自己就能装依赖、编译出 PP-OCRv6 的 Windows 桌面 exe，全程不读 `F:\programing\ocr1` 的任何文件；`F:\programing\ocr1` 一个字节都不改。
 
@@ -73,7 +73,7 @@ worktree：`F:/programing/ocr2_wt/migrate-repo`
 
 ### 1.1 需求（每条带来源）
 
-- 应用本体搬到 ocr2 仓库根：`src/`、`src-tauri/`、`package.json`、`package-lock.json`、`index.html`、`vite.config.ts`、`vitest.config.ts`、`playwright.config.ts`、`tsconfig.json`、`tsconfig.node.json`、`public/`、`e2e/`、`scripts/`、`.vscode/`、`.gitignore`，内容与 ocr1 逐字节一致 [→ 用户原话 2026-12-11「A」]
+- 应用本体搬到 ocr2 仓库根：`src/`、`src-tauri/`、`package.json`、`package-lock.json`、`index.html`、`vite.config.ts`、`vitest.config.ts`、`tsconfig.json`、`tsconfig.node.json`、`public/`、`e2e/`、`scripts/`、`.vscode/`，内容与 ocr1 逐字节一致（`playwright.config.ts` 与 `.gitignore` 不在逐字节之列，改动见 §2.1）[→ 用户原话 2026-12-11「A」]
 - README 额外加一节「本地必需资源」（模型目录/图标目录各自从哪来、缺了会怎样），这一节不逐字节搬运 [→ 用户原话 2026-12-12 经 lead 转达「在 README（或 overlay 的「已知陷阱」）写一节「本地必需资源」」]
 - `ppocr-rs-local/` 搬到 `ocr2/ppocr-rs-local/`；`src-tauri/Cargo.toml` 的三处 path 依赖从 `../../ppocr-rs-local` 改成 `../ppocr-rs-local`（`src-tauri/Cargo.toml:32`、35、41）[→ 用户原话 2026-12-11「A」]
 - 构建期打包的 5 个模型搬到 `ocr2/src-tauri/resources/models/`，`src-tauri/build.rs:6` 的清单原样保留 [→ 用户原话 2026-12-11「你赶紧把源码和模型、脚本搬过去吧」]
@@ -83,8 +83,8 @@ worktree：`F:/programing/ocr2_wt/migrate-repo`
 - 打包脚本 `scripts/pack-android.ps1` 随应用原样搬过去 [→ 用户原话 2026-12-11「你赶紧把源码和模型、脚本搬过去吧」]
 - 手改过的 Android 工程 `src-tauri/gen/android/**` 一并搬（`MainActivity.kt`、proguard 规则、`ndkVersion = 28.2.13676358`）[→ 用户原话 2026-12-11「先把新的ocr应用移到F：//programing/ocr2」]
 - 不搬：`ocr-app/`、`ocr-app-android/`、`dist-ppocr/`、`.github/workflows/build-arm64.yml`、`.agents/`、`skills-lock.json`（A 方案只列 app 源码、`ppocr-rs-local`、`models`）[→ 用户原话 2026-12-11「A」]
-- 模型与图标**留在工作区但不进 git**（写进 `.gitignore`）：后续模型会换、图标要做自己的，不想写进历史 [→ 用户原话 2026-12-11「后续模型会变，不想写进历史」「现在是 tauri 原版图标…所以现有那套图标不进提交」]
-- gradle wrapper 的 `gradle-wrapper.jar` 属于构建必需，照常进提交 [→ 用户原话 2026-12-11「gradle-wrapper.jar 你照常提交（那是构建必需，不是素材）」]
+- 模型与图标**留在工作区但不进 git**（写进 `.gitignore`）[→ 用户原话 2026-12-11「模型先忽略，说不定后续会有什么变更」「目前models目录是暂时ignore的」，以及 2026-12-11T23:58 左右「图标也先忽略，待会做一个就行了」]
+- gradle wrapper 的 `gradle-wrapper.jar` 属于构建必需，照常进提交 [→ 用户原话 2026-12-11「是必须的那就报给我」，经 lead 转达「gradle-wrapper.jar 你照常提交（那是构建必需，不是素材）」]
 - 生成物不搬也不进仓库：`node_modules/`、`dist/`、`src-tauri/target/`、`src-tauri/gen/schemas/`、`src-tauri/gen/android/{build,.gradle,.kotlin,.tauri,buildSrc/build}`、jniLibs 下的 so 软链 [→ 用户原话 2026-12-11「A」]
 - `.docs/subagent-overlay.md` 按实测结果填实：门禁命令与期望末行、「待核实」标记全部清掉 [→ 用户原话 2026-12-11「根据技能建立overlay、status文档」]
 - 新建 `.docs/STATUS.md`：仓库现状、门禁、模型位置、本次搬迁记录 [→ 用户原话 2026-12-11「根据技能建立overlay、status文档」]
@@ -106,7 +106,7 @@ worktree：`F:/programing/ocr2_wt/migrate-repo`
 - `tests/ocr_models.rs` 调用 `ensure_bundled(&dir)`、`locate(Some(&dir))`、`OcrState::recognize(Some(&dir), &rgb)`，而 `src-tauri/src/models.rs` 与 `ocr.rs` 现行签名是 `ensure_bundled(app_data, kind)`、`locate(kind, app_data)`、`recognize(kind, app_data, rgb)`；`models.rs` 的 mtime（22:13）晚于该测试（20:18）。结论：`cargo test` 编译不过，**搬迁前就已如此**，不是本次搬坏的，也不在本次授权范围内（见 §2.6）。
 - `src-tauri/gen/android/app/src/main/jniLibs/**/{libocr_tauri_lib,libc++_shared}.so` 在 ocr1 是**软链**（分别指向 `ocr1/src-tauri/target/<android-triple>/release/` 与 `D:\AndroidSDK\ndk\...`），`app/.gitignore` 本来就把它们排除；按文件复制会把 137 MB 的链接目标实体拷贝进来，所以在 ocr2 侧直接剔除。
 - 复核提示（2026-12-12 00:45 审核者发现）：`ocr1\ocr-tauri\src-tauri\target` 在本次任务期间消失（该目录 mtime 2026-12-11 23:54:19），所以上面那条「46.3 GB target / 75,147,776 字节 exe」现在只能靠记录复核，不能再跑命令。同一份 exe 仍留在 `ocr1\dist-ppocr\PP-OCRv6-win-x64.exe`（75,147,776 字节，2026-12-11 21:01:33，与当时 target 里那份同尺寸同名次）。见 §4 对 F4 的交代。
-- ocr1 磁盘：F: 剩余 1.58 TB。工具链：node v26.14.0 / npm 11.21.3 / cargo 1.100.1 / rustc 1.100.1；ORT 二进制缓存 `C:\Users\1\AppData\Local\ort.pyke.io` 在位。
+- 工具链：node v26.14.0 / npm 11.21.3 / cargo 1.100.1 / rustc 1.100.1；ORT 二进制缓存 `C:\Users\1\AppData\Local\ort.pyke.io` 在位。F: 的空闲空间随构建与其他任务变化，不作判据（采样值已不再引用）。
 
 **模型指纹（搬运前在 ocr1 侧算的 sha256，用于核对搬过来的是同一批字节）**
 
@@ -186,7 +186,7 @@ worktree：`F:/programing/ocr2_wt/migrate-repo`
 | 6 | 状态文档存在，含门禁与本次搬迁 | [→ 用户原话 2026-12-11「根据技能建立overlay、status文档」] | `(Select-String -Path .docs\STATUS.md -Pattern '门禁' -Quiet) -and (Select-String -Path .docs\STATUS.md -Pattern 'migrate-repo' -Quiet)` → True | 无 | 未拍板 |
 | 7 | overlay 门禁表第 1、2 条在 ocr2 里跑得通 | [→ 用户原话 2026-12-11「根据技能建立overlay、status文档」] | `npx tsc --noEmit` → 无输出、exit 0；`npm test` → 末行 `Tests  13 passed (13)`、exit 0 | 已 `npm ci` | 未拍板 |
 
-拍板那一列只能由用户填：以上七条是按用户 2026-12-11「§1.7 的验收指标必须是能机械判定的命令，我按那张表验收」写成可直接执行的命令；逐条拍板与 §5 的记录归用户与 lead，owner 不得代填（见 §4 F1）。
+拍板那一列只能由用户填：以上七条是按 lead 2026-12-11 转达的用户要求（「§1.7 的验收指标必须是能机械判定的命令，我按那张表验收」——这句只在派遣消息里，§0 无原文）写成可直接执行的命令；逐条拍板与 §5 的记录归用户与 lead，owner 不得代填（见 §4 F1）。
 
 ### 1.8 参考与交付
 
@@ -209,7 +209,7 @@ worktree：`F:/programing/ocr2_wt/migrate-repo`
 | `.docs/STATUS.md` | 新建状态文档（仓库布局、门禁、构建、二进制边界、搬迁记录） |
 | `.docs/subagent-overlay.md` | 门禁表按实测填实（6 条，末行与耗时都是真跑出来的）、已知陷阱补模型/图标位置与 android jniLibs 软链 |
 | `src-tauri/gen/android/gradle/wrapper/gradle-wrapper.jar` | 搬入（唯一进提交的二进制；`gradlew` 必需） |
-| 其余 95 个文本文件 | 从 ocr1 逐字节搬入，清单见 `git show --stat 0880503` |
+| 其余 94 个文本文件（外加 1 个 `gradle-wrapper.jar`） | 从 ocr1 逐字节搬入，清单见 `git show --stat 0880503` |
 
 ### 2.2 新增/修改的测试及其守住的行为
 
@@ -251,12 +251,12 @@ $ npm run tauri build -- --no-bundle        # 仓库外空目录（§2.8 指标 
 exit 0
 ```
 
-对照：`lib.rs:240` 改回旧文件名时的同一命令（同样干净的 target）：
+对照：`src-tauri/src/lib.rs:240` 改回旧文件名时的同一命令（同样干净的 target）：
 
 ```
 $ npm run tauri build -- --no-bundle
 error: couldn't read `F:\programing\ocr2_wt\migrate-repo\src-tauri\target\release\build\ocr-tauri/58484d82f7631f05\out/model_int8.onnx.zst`: 系统找不到指定的文件。 (os error 2)
-   --> src\lib.rs:240:31
+   --> src-tauri/src/lib.rs:240:31      # 原文是相对 crate 根的 src\lib.rs，这里按仓库路径写
 error: could not compile `ocr-tauri` (lib) due to 1 previous error
 failed to build app: failed to build app
 exit 1
@@ -276,7 +276,7 @@ exit 1
    - `src-tauri/src/lib.rs:240`：改回 `model_int8.onnx.zst` → `npm run tauri build -- --no-bundle` 红在 `error: couldn't read ...\out/model_int8.onnx.zst`（原文见 §2.3）；改成 `pp_doclayout_v4_model_int8.onnx.zst` → `Finished release profile ... in 3m 18s`。
    - `src-tauri/Cargo.toml:32`：path 改成 `../ppocr-rs-local-nope` → `cargo metadata` exit 101，`error: no matching package named 'ppocr-rs' found`；复原 → exit 0，2 条 path 依赖（§2.8 指标 3）。
    - `src-tauri/src/models.rs:147`：没有测试也没有构建期断言咬住它，见第 7 条。
-2. **接线**：本次的「接上线」是 4 处路径 + 1 个文件名。删掉 `src-tauri/Cargo.toml:32` 那行 path 依赖或改坏它，§2.8 指标 3 立刻红；改坏 `lib.rs:240`，指标 1 红。`models.rs:147` 改坏不会让任何检查红——它只影响运行期兜底查找，见第 7 条。
+2. **接线**：本次的「接上线」是 4 处路径 + 1 个文件名。删掉 `src-tauri/Cargo.toml:32` 那行 path 依赖或改坏它，§2.8 指标 3 立刻红；改坏 `src-tauri/src/lib.rs:240`，指标 1 红。`src-tauri/src/models.rs:147` 改坏不会让任何检查红——它只影响运行期兜底查找，见第 7 条。
 3. **用例名 vs 断言**：本次无新增/修改测试，不适用。
 4. **测试的价值**：不适用（无新测试）。既有 13 + 2 条照旧守住前端逻辑与段落合并。
 5. **注释 vs 事实**：逐个核过的 `file:line`：`src-tauri/build.rs:6`（MODELS 数组首行）、`src-tauri/Cargo.toml:32/35/41`、`src-tauri/src/models.rs:147`、`src-tauri/src/lib.rs:240`、`src-tauri/gen/android/app/build.gradle.kts:19`（`ndkVersion = "28.2.13676358"`）、`src-tauri/gen/android/app/src/main/java/com/ppocr/shell/MainActivity.kt:9`（`enableEdgeToEdge()`）。数字：12 个模型文件的字节数与 sha256（§1.2 表，`Get-FileHash` 两边比过 = True）、`Tests 13 passed`、构建 3m18s / 6m03s、`cargo test` 8m09s。
@@ -288,7 +288,7 @@ exit 1
 
 - `cargo test`（不带 `--test`）编译不过：`src-tauri/tests/ocr_models.rs` 仍在用单参 `ensure_bundled` 等旧 API，`models.rs` 的 mtime（12-11 22:13）晚于该测试（20:18）。搬迁前既有；lead 2026-12-11 裁定留给后续测试任务，本支不修。
 - `src/styles.css` 的 `--safe-bottom` 被算两次：`.body` 有 `padding-bottom: var(--safe-bottom)`，抽屉 `.sheet-foot` 又有 `padding: 0 22px calc(var(--safe-bottom))`，安卓上抽屉底多让一次位（lead 2026-12-11 已确认，本支不动）。
-- `playwright.config.ts:12` 的 `outputDir: "../.dsh-tmp/pw-results"` 搬到仓库根后指到仓库外（`F:\programing\ocr2_wt\.dsh-tmp`）；不影响构建，未改。
+- ~~`playwright.config.ts:12` 的 `outputDir` 搬到仓库根后指到仓库外~~ **已修**：改成 `.dsh-tmp/pw-results`，见 §4 F6（审查发现 F6/F13）。
 - `README.md` 的安卓打包示例输出到 `..\dist-ppocr\`，同上（仓库外）。
 - `scripts/pack-android.ps1` 里 `D:\AndroidSDK\...` 与 keystore 是硬编码绝对路径（搬迁前既有）。
 - ocr1 的 `.github/workflows/build-arm64.yml` 针对旧 app（`ocr-app/**`），没有迁移。
@@ -320,7 +320,7 @@ $ git status --porcelain
 
 | # | 指标（抄 §1.7） | 判定方式实测 | 结果 |
 |---|---|---|---|
-| 1 | 把「提交内容 + 不进 git 的模型与图标」导到**仓库外**的空目录里，能独立构建出 Windows exe——即构建输入全在 ocr2，ocr1 一个字节都不参与 | `git clone . F:\programing\ocr2_wt\build-probe`（HEAD=cbe6803）+ 从工作区复制 `models`、`src-tauri\resources\models`、`src-tauri\icons`、android `res` → `npm ci` → `npm run tauri build -- --no-bundle`：`Finished \`release\` profile [optimized] target(s) in 6m 03s` / `Built application at: F:\programing\ocr2_wt\build-probe\src-tauri\target\release\ocr-tauri.exe`，exit 0；`Test-Path ...\ocr-tauri.exe` = True（验证后 probe 已删，见 §2.7） | 达成 |
+| 1 | 把「提交内容 + 不进 git 的模型与图标」导到**仓库外**的空目录里，能独立构建出 Windows exe——即构建输入全在 ocr2，ocr1 一个字节都不参与 | `git clone . F:\programing\ocr2_wt\build-probe`（当时的 HEAD 是 `cbe6803`；该提交在 F2 改写历史后只存在于副本为准的等价树里，本支等价锚是 `0880503`——构建输入自 cbe6803 起逐字节未变，见下）+ 从工作区复制 `models`、`src-tauri\resources\models`、`src-tauri\icons`、android `res` → `npm ci` → `npm run tauri build -- --no-bundle`：`Finished \`release\` profile [optimized] target(s) in 6m 03s` / `Built application at: F:\programing\ocr2_wt\build-probe\src-tauri\target\release\ocr-tauri.exe`，exit 0；`Test-Path ...\ocr-tauri.exe` = True（验证后 probe 已删，见 §2.7） | 达成 |
 | 2 | 仓库里没有任何指向 ocr1 的路径或名字 | `git grep -n -E "ocr1" -- . ":(exclude).docs"` → 无输出，exit 1 | 达成 |
 | 3 | Cargo 解析出的 path 依赖全部落在本仓库内 | `cargo metadata --offline --filter-platform x86_64-pc-windows-msvc ...` → 2 行：`F:\programing\ocr2_wt\migrate-repo\src-tauri\Cargo.toml`、`F:\programing\ocr2_wt\migrate-repo\ppocr-rs-local\Cargo.toml`，exit 0 | 达成 |
 | 4 | 两处模型目录（不进 git，按 2026-12-11 裁定）在工作区里，字节与 ocr1 原件逐一相同 | `Get-FileHash` 两边 12 个文件排序后比较 → `A4-equal=True files=12` | 达成 |
@@ -515,15 +515,23 @@ F16(P3) 计数残留
 |---|---|---|---|
 | F1(P0) | 不改代码：拍板是用户动作。技能 owner 卡「禁止自己定验收指标」、contracts §二「拍板 = 用户看过并选中，记时间与原话」——owner 代填等于把用户批准偷换成 owner 的。已在 §1.7 表下写明这一列只能由用户填，并请 lead 转请用户逐条拍板、由 lead 记进 §5 | — | — |
 | F2(P1) | 改写分支历史，把 3 个模型文本文件（`models/*/inference.yml`、`models/ppocrv6_dict.txt`）从提交里彻底去掉：历史重写为 `0880503`（搬入）+ `ed2da0d`（文档）。文件仍留在工作区，由 `.gitignore` 覆盖 | `git ls-files models/` → 无输出；`Test-Path models/ppocrv6_dict.txt` → True | 改写前 `git ls-files models/` = 3 行，改写后 = 0 行 |
-| F3(P1) | §1.1 里三条裁定的来源改标「2026-12-12 经 lead 转达」；§2.5 第 8 条改成指向本节；三条裁定的原文逐字抄在下面的「用户裁定原文」块里。§0 归 lead，我没有动——请 lead 把这三条追加进 §0，否则引用仍只能追到聊天记录 | — | — |
-| F4(P1) | 没有对 ocr1 执行过删除或 `cargo clean`：本任务在 ocr1 上只做过 `Get-ChildItem`/`Get-Content`/`Select-String`、只读 git 查询，以及 robocopy 的**源端**。§1.2 已补「复核提示」；§1.2 引用的那份 exe 仍可在 `ocr1\dist-ppocr\PP-OCRv6-win-x64.exe` 复核 | `Test-Path 'F:\programing\ocr1\dist-ppocr\PP-OCRv6-win-x64.exe'` → True（75,147,776 字节，2026-12-11 21:01:33） | 回收站最近条目是 2025-08-02（不是本次删除）；F: 空闲 23:25 → 00:47 增 35.3 GB |
+| F3(P1) | §1.1 的引用改成直接引 §0 里的用户原话；含糊的三处改用 2026-12-11 搬迁期间的原话。§0 的「追加原话」块由 lead 于 2026-12-12 补进（`6d66ff9`），下方「用户裁定原文」块降级为执行口径备忘（以 §0 为准） | — | — |
+| F4(P1) | 没有对 ocr1 执行过删除或 `cargo clean`：本任务在 ocr1 上只做过 `Get-ChildItem`/`Get-Content`/`Select-String`、只读 git 查询，以及 robocopy 的**源端**。§1.2 已补「复核提示」；§1.2 引用的那份 exe 仍可在 `ocr1\dist-ppocr\PP-OCRv6-win-x64.exe` 复核 | `Test-Path 'F:\programing\ocr1\dist-ppocr\PP-OCRv6-win-x64.exe'` → True（75,147,776 字节，2026-12-11 21:01:33） | 该目录现在仍 `Test-Path` False；回收站里没有本次时间点的条目（只说明不是资源管理器删除，不能指认是谁删的）。lead 2026-12-12 回复：「ocr1\ocr-tauri\src-tauri\target 我没有删过，也没有对它跑过 cargo」 |
 | F5(P2) | §1.1 把 README 从「逐字节一致」清单里摘出来单列一条，并标明那 13 行是 2026-12-12 用户要求加的；README 内容按用户要求保留 | — | `git diff --no-index ocr1/.../README.md README.md` 仍是 +13 行——文档现在与事实一致，不再是「说逐字节却多了 13 行」 |
 | F6(P2) | `playwright.config.ts:12` 的 `outputDir` 从 `"../.dsh-tmp/pw-results"` 改成 `".dsh-tmp/pw-results"`：文件从 `ocr-tauri/` 上了两层到仓库根，原来的 `../` 会落到仓库外。改完真跑了一遍 e2e | `npx playwright test` → `6 passed (8.7s)`，exit 0；产物落在 `<worktree>\.dsh-tmp\pw-results` | 跑前 overlay 门禁第 5 行没有任何产物；跑后 `.dsh-tmp\pw-results` 有结果且 `git status` 仍为空（被忽略） |
 | F7(P3) | §1.8 的交付数字改成与裁定一致：95 个源文件进提交，唯一二进制 `gradle-wrapper.jar` | `(git diff --name-only f62d523..HEAD \| Measure-Object).Count` = 95 | — |
-| F8(P3) | 不改：`models.rs:147` 那条回退是搬迁前的死分支，改它的语义属于功能变更，不在本任务授权内。已在 §2.5 第 7 条自认，建议进 §5 遗留 | — | — |
+| F8(P3) | 不改：`src-tauri/src/models.rs:147` 那条回退是搬迁前的死分支，改它的语义属于功能变更，不在本任务授权内。已在 §2.5 第 7 条自认，建议进 §5 遗留 | — | — |
 | F9(P3) | 只修了其中能修的一条（`playwright.config.ts` 见 F6）；`README.md:30` 与 `scripts/pack-android.ps1` 的绝对路径按「逐字节一致」保留，已在 §2.6 申报 | — | — |
+| F10(P2) | 已删临时分支 `backup-before-rewrite`（原 `2f1e627`）：`git log --all -- models/` 现在为空，任何分支或合并都到不了那 3 个模型 blob（未被任何 ref 引用的对象只会在 git 自行 gc 时被清掉） | `git log --all --oneline -- models/` → 无输出；`git rev-parse --verify backup-before-rewrite` → 失败 | 删除前 1 行命中（`3c3a8c4`），删除后 0 行 |
+| F11(P2) | §2.6 那条已改成「已修，见 §4 F6」，与文件实际状态一致 | — | 两处措辞现在都说改了，`git diff --no-index` 也确实是 `.dsh-tmp/pw-results` |
+| F12(P2) | §1.1 的「逐字节一致」清单去掉 `playwright.config.ts` 与 `.gitignore`，并注明改动见 §2.1 | `git diff --no-index` 这两个文件仍与 ocr1 不同——声明现在与事实一致 | — |
+| F13(P2) | `.gitignore` 新增 `/.dsh-tmp/`（e2e 产物、截图、日志都在里面） | `git check-ignore -v .dsh-tmp/pw-results` → `.gitignore:27:/.dsh-tmp/`，exit 0 | 改前该路径只被 `ocr2/.git/info/exclude` 命中，干净 clone 里 `git check-ignore` exit 1；改后由版本库规则命中 |
+| F14(P2) | §2.8 指标 1 的证据锚补成 `0880503`，并注明构建输入自 `cbe6803` 起逐字节未变 | `git diff --stat cbe6803 HEAD` → 只有 3 个模型文本出库、`playwright.config.ts` ±2 行与文档 | — |
+| F4 残余(P2) | §1.2 删掉「F: 剩余 1.58 TB」这类随构建漂移的数字；§4 F4 证据列删掉「回收站最近条目」的断言（它只说明不是资源管理器删除）。lead 2026-12-12 回话：不是他删的。按「外部清理（来源不明）」记，等 §5 遗留 | 现在 `Test-Path ...\target` 仍 False；`ocr1\dist-ppocr\PP-OCRv6-win-x64.exe` 仍在（75,147,776 字节，21:01:33） | — |
+| F15(P3) | §1.1 的「原话」改成 §0 里的原文（模型、图标两条），只有转达口径的（jar、验收①机制、README 那一节）明确写成「经 lead 转达」 | — | — |
+| F16(P3) | §1.0「140 个」→ 95 个（94 文本 + `gradle-wrapper.jar`）；§2.1「其余 95」→ 94 + jar | `git show --stat 0880503` → 95 files（含 1 个 jar） | — |
 
-### 用户裁定原文（2026-12-12，经 lead 转达，逐字）
+### 用户裁定执行口径备忘（2026-12-12，lead 转达时的措辞；原文见 §0「追加原话」块，冲突以 §0 为准）
 
 > 1. 模型：不提交进 git（后续模型会变，不想写进历史）。但文件仍要拷进 ocr2，放 .gitignore 里，构建照旧能用。
 > 2. 图标：也不提交。用户说现在是 tauri 原版图标，要做自己的图标——所以现有那套图标不进提交。
