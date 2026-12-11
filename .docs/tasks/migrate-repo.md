@@ -621,3 +621,23 @@ F19(P3) `.docs/tasks/migrate-repo.md:600`（§5 收尾）
 勿动：<本任务禁区>
 文档：.docs/tasks/migrate-repo.md §0–§5
 ```
+
+### 阻塞记录（owner 追加，2026-12-12T01:35+08:00）
+
+**阻塞：等用户逐条拍板 §1.7 的七条验收。**
+
+- 七条都写成了可直接跑的命条（§1.7），owner 侧已逐条实测，7/7 达成（§2.8）；但「拍板」这一列只能由用户填——技能禁止 owner 自定验收指标，lead 也不代填（lead 2026-12-12：「我不会替他填」）。
+- 审核者第 3 轮判定仍是「需修」：**唯一 P0 就是这条**，其余 0 条 P1、0 条 P2、3 条 P3（已修，见 §4 F17–F19）。审核者原话：「F1 一落（§1.7 拍板列填上 + §5 记录），下一轮即可给「可合并」」。
+- 在此之前不发起第 4 轮审查。用户回话后：把逐条原话 + 日期填进 §1.7 → 复核 §2.8 → 叫审核者第 4 轮 → 拿「可合并」→ 交 lead 合并（G5）。
+
+交接块：
+
+```
+停在：G3 第 3 轮修复已提交，等用户对 §1.7 七条逐条拍板
+已批：无设计锁（§1.1「外观：无」）；闸门 check-alignment --verify-refs = exit 0
+未做：① 把用户七条拍板（原话 + 日期）填进 §1.7 与 §2.8 ② 叫审核者做第 4 轮 ③ lead 合并后写 §5（合并提交 / Review: reviewer-1@2026-12-12T00:25+08:00 / 清理 / 遗留）
+勿动：F:\programing\ocr1（只读）；F:\programing\ocr2 主仓（只由 lead 操作）；§0 归 lead
+文档：.docs/tasks/migrate-repo.md §0–§5；仓库现状见 .docs/STATUS.md
+```
+
+**交付状态（截至本记录）**：验收 7/7 达成（§2.8）；分支 `task/migrate-repo`；改动 95 个文件（94 文本 + `gradle-wrapper.jar`），模型与图标按用户裁定留在工作区不进版本库；闸门 `npx tsc --noEmit` exit 0、`npm test` 13 passed、`npx playwright test` 6 passed、`cargo test --test merge` 2 passed、仓库外空目录构建 6m03s 出 exe。
