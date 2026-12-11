@@ -352,9 +352,9 @@ P0：1   P1：3   P2：2   P3：4（不打回）
 
 已测：
   C1 验收对账    不过：§1.7 七条验收的「拍板」列全为「未拍板」，全仓搜不到用户批准的原话 → F1；七条判定方式我逐条复跑，都能复现（见「已核实」）
-  C2 变异抽查    3 条全红后复原、`git status --porcelain -- <文件>` 为空：Cargo.toml:32 → `cargo metadata` exit 101；src/lib/result.ts statusText → `npm test` 1 failed / 12 passed；src-tauri/src/lib.rs:240 → `cargo build --release` exit 101（os error 2，路径指回旧文件名）
-  C3 接线        Cargo.toml:32 与 lib.rs:240 都被检查咬住（上面两条变异即证）；models.rs:147 没有任何检查咬住 → F8
-  C4 静默路径    本轮新增的失败路径只有构建期：build.rs:24 panic「读模型 {rel} 失败：{e}」、include_bytes 编译期报错（我实测到 os error 2）；没有新增静默分支
+  C2 变异抽查    3 条全红后复原、`git status --porcelain -- <文件>` 为空：src-tauri/Cargo.toml:32 → `cargo metadata` exit 101；src/lib/result.ts statusText → `npm test` 1 failed / 12 passed；src-tauri/src/lib.rs:240 → `cargo build --release` exit 101（os error 2，路径指回旧文件名）
+  C3 接线        src-tauri/Cargo.toml:32 与 src-tauri/src/lib.rs:240 都被检查咬住（上面两条变异即证）；src-tauri/src/models.rs:147 没有任何检查咬住 → F8
+  C4 静默路径    本轮新增的失败路径只有构建期：src-tauri/build.rs:24 panic「读模型 {rel} 失败：{e}」、include_bytes 编译期报错（我实测到 os error 2）；没有新增静默分支
   C5 话术核对    逐条 grep：三份文档称「模型不进版本库」而 3 个模型文件在库里（F2）；§2.5 第 8 条称「已记在 §5」而 §5 是空模板（F3）；overlay 门禁第 5 行没实测（F6）
   C6 复跑门禁    `npx tsc --noEmit` exit 0；`npm test` → Tests 13 passed (13)；`cargo metadata --offline --filter-platform x86_64-pc-windows-msvc …` → 2 条 path 依赖都在本仓；变异复原后 `cargo build --release --offline` → 3m56s exit 0。Rust 的 merge 测试没重跑（与被搬内容无关；owner 的 8m09s 原始日志我核过：2 passed）
   C7 真机截图    无截图；§1.1 写「外观：无」，源码除 5 处声明改动外逐字节未变，用户可见行为不因搬迁改变 → N/A
@@ -412,7 +412,7 @@ F7(P3) `.docs/tasks/migrate-repo.md:174`（§1.8）
   影响: 裁定前的旧计划文字，与 §1.1 第 69 行自相矛盾；建议 §5 点一句，别让下一个读者按 140 去核
 
 F8(P3) `src-tauri/src/models.rs:147`
-  repro: 读 `roots()` 与 `files_at()`（models.rs:151）、`ModelKind::dir_name()`（models.rs:16）
+  repro: 读 `roots()` 与 `files_at()`（src-tauri/src/models.rs:151）、`ModelKind::dir_name()`（src-tauri/src/models.rs:16）
   期望: 回退根按新层级改对（已改对：`../models` → 仓库根 `models/`）
   实际: 这条回退在新旧仓库都命不中——要找 `<root>/pp_ocrv6_small/{det,rec,dict}`，仓库根却是 `PP-OCRv6_small_*_onnx/inference.onnx`；也没有任何测试咬住它
   影响: 无用户可见影响（死分支）；owner 已在 §2.5 第 7 条自认。建议进 §5 遗留单独立项，本支不动
@@ -421,6 +421,91 @@ F9(P3) `playwright.config.ts:12`、`README.md:30`、`scripts/pack-android.ps1:11
   外指路径（仓库外/硬编码绝对路径），§2.6 已申报未改，符合「逐字节一致」的要求；后续任务处理，不阻塞
 
 **审核者操作留痕**：为复核 §1.2，我对 ocr1 跑过 `git ls-files` 与 `git status --porcelain`（只读查询，可能刷新了 `ocr1/.git/index` 的 stat 缓存，没有改工作区内容）；之后不再对 ocr1 执行 git 命令。C2 的三处变异都已 `git checkout --` 复原，本 worktree 收尾时 `git status --porcelain` 为空。
+
+### 3.3 第 2 轮判定（审核者 reviewer-1，2026-12-12T01:10+08:00）
+
+```
+判定：需修
+P0：1   P1：0   P2：6   P3：4（不打回）
+
+已测（本轮只跑受影响项 + 1 条新变异）：
+  C1 验收对账    F1 未闭环：§1.7 七行「拍板」仍全为「未拍板」，§5 仍是空模板；§1.7:189 新加的引语「我按那张表验收」在 §0 里没有原文 → 仍 P0（见下）
+  C2 变异抽查    新变异 1 条：去掉 `.gitignore:27` 的 `/models/` → `git status --porcelain` 立刻出现 `?? models/`（红），复原后 `git check-ignore` 与 `git status` 都回到干净
+  C3 接线        同上一轮：`src-tauri/Cargo.toml:32` 与 `src-tauri/src/lib.rs:240` 都有东西咬住（变异即证）；`src-tauri/src/models.rs:147` 没有（P3 保留）
+  C4 静默路径    无新增失败路径；上一轮的构建期报错证据仍成立（锚点问题见 F14）
+  C5 话术核对    §2.6:291 仍写「未改」而 §4 F6 说改了（F11）；§1.1:76 仍把 `playwright.config.ts` / `.gitignore` 记在「逐字节一致」（F12）；§1.2:109 的 1.58 TB 与 §4 F4 的 +35.3 GB 互斥（F4 残余）
+  C6 复跑门禁    `npx tsc --noEmit` exit 0；`npm test` → Tests 13 passed；`npx playwright test` → 6 passed (7.1s)，产物落 `<worktree>\.dsh-tmp\pw-results`，`git status` 空；`cargo metadata` → 2 条 path 都在本仓；指标 2 的 `git grep ocr1` 仍 0 命中；两处 models 12 个文件 sha256 仍全同
+  C7 真机截图    N/A（无界面改动；本轮 e2e 浏览器实跑 6 条，比截图更强的证据）
+  D1 设计一致    N/A（§1.1 写「外观：无」）
+  C8 模块边界    `git diff --stat cbe6803 HEAD` → 构建输入（`src/`、`src-tauri/{src,Cargo.toml,Cargo.lock,build.rs,tauri.conf.json,capabilities,resources}`、`package.json`、lock、`index.html`、vite/vitest/ts 配置、`public/`、`e2e/`）逐字节未变，只有 3 个模型文本文件出库 + `playwright.config.ts` ±2 行 + 文档 → 上一轮 probe 构建证据对 HEAD 仍然有效
+```
+
+**已核实（本轮修复的正面证据）**
+
+- F2 主体：`git ls-files models/` 无输出；本支 4 个提交（7334981 / 0880503 / ed2da0d / 9324b7b）里没有任何模型文件（`git log --oneline -- models/` 为空）；`models/ppocrv6_dict.txt` 等 12 个模型文件仍在工作区且 sha256 与 ocr1 全同。
+- F6：`playwright.config.ts:12` = `.dsh-tmp/pw-results`；我重跑 `npx playwright test` → `6 passed (7.1s)` exit 0，产物在仓库内，跑完 `git status` 空。
+- F4 的文档面：§1.2:108 的「复核提示」在位；`ocr1\dist-ppocr\PP-OCRv6-win-x64.exe` 实测 75,147,776 字节、2026-12-11 21:01:33，与 §1.2 的记录一致。
+- 逐字节：95 个非文档已跟踪文件里只有 6 个与 ocr1 不同——`.gitignore`（+386）、`README.md`（+474）、`playwright.config.ts`（−3）、`src-tauri/Cargo.toml`（−9）、`src-tauri/src/lib.rs`（+16）、`src-tauri/src/models.rs`（−3）；其余 89 个逐字节相同（含 `ppocr-rs-local/` 28 个）。
+
+**本轮 findings**
+
+F1(P0)（未变）`.docs/tasks/migrate-repo.md:165-171`（§1.7 拍板列）、`:538`（§5）
+  repro: §1.7 七行末列全是「未拍板」；§5 只有模板；`Select-String .docs\tasks\migrate-repo.md -Pattern '未拍板'` → 7 条
+  期望: 每条验收有用户逐条拍板（原话 + 日期），§5 有记录
+  实际: 7/7 未拍板；§1.7:189 用来解释的引语「§1.7 的验收指标必须是能机械判定的命令，我按那张表验收」在 §0（1–63 行）里没有原文
+  影响: 验收链仍无用户授权；§2.8 的 7/7 仍是 owner 自评。owner 侧已按规则处置（不能代填），这一条卡在 lead/用户——拍板一到即可关闭
+
+F10(P2) 重写前的备份分支仍带着模型文件
+  repro: `git for-each-ref` → `refs/heads/backup-before-rewrite 2f1e627`；`git log --all --oneline -- models/` → `3c3a8c4`；`git rev-list --objects --all | Select-String 'inference\.yml|ppocrv6_dict'` → 3 条
+  期望: F2 的「彻底出历史」在全仓成立，或至少写明这层备份的处置
+  实际: 3 个模型 blob 仍可经该分支到达；§4 F2 一个字没提这个分支
+  影响: 只要这个 ref 在（或被推送、或被误合），模型字节就还在历史里；收尾删分支时也容易漏。请在 §4/§5 写明何时由谁删
+
+F11(P2) `.docs/subagent-overlay.md`… 不，是任务文档 §2.6:291 与 §4 F6 相反
+  repro: §2.6 第 3 条仍写 `playwright.config.ts:12` …「不影响构建，未改」；实际文件是 `.dsh-tmp/pw-results`
+  期望: 两处一致
+  实际: §2.6 说未改，§4 F6 说改了，文件也是改了
+  影响: 读者按 §2.6 会以为「产物写仓库外」的问题还在
+
+F12(P2) §1.1:76 的「逐字节一致」清单与事实不符
+  repro: `git diff --no-index F:\programing\ocr1\ocr-tauri\playwright.config.ts playwright.config.ts` → −3 字节；`.gitignore` +386 字节
+  期望: 该清单排除已按裁定/修复改过的文件（README 已单列成 §1.1:77 那种写法）
+  实际: `playwright.config.ts` 与 `.gitignore` 仍列在「内容与 ocr1 逐字节一致」里
+  影响: 与上一轮 F5 同一类：文档与实际相反，下一个审阅者还得再核一遍
+
+F13(P2) e2e 产物目录不在仓库的忽略规则里
+  repro: `git clone . .dsh-tmp/review-clone`（临时，已删）；`git -C .dsh-tmp/review-clone check-ignore -v .dsh-tmp/pw-results` → exit 1。本仓能忽略是因为 `ocr2/.git/info/exclude:7`（本机配置，不在版本库）
+  期望: overlay 门禁第 5 条在任意 clone 里跑完，`git status` 仍干净
+  实际: 干净只因本机 `.git/info/exclude`；干净 clone 里跑 e2e 会多出未跟踪的 `.dsh-tmp/`
+  影响: 换机器/换 clone 的人跑门禁就会脏工作区，可能被误提交。补一行 `/.dsh-tmp/` 到 `.gitignore` 即可
+
+F14(P2) §2.8:323 指标 1 的证据锚点不在本支历史里
+  repro: `git log --oneline f62d523..HEAD` 里没有 `cbe6803`；`git cat-file -t cbe6803` 只能经 `backup-before-rewrite` 链找到
+  期望: 证据锚在本支可复现的提交
+  实际: 仍写 `HEAD=cbe6803`
+  影响: 删掉 backup 分支后这条证据就追不到。建议改锚 `0880503`，并加一句「构建输入自 cbe6803 起未变：`git diff --stat cbe6803 HEAD` 只有 3 个模型文本出库、`playwright.config.ts` ±2 行与文档」
+
+F4(P2，残余) ocr1 的 `src-tauri\target` 消失这件事仍没闭环
+  repro: `Test-Path F:\programing\ocr1\ocr-tauri\src-tauri\target` → False（目录 mtime 2026-12-11 23:54:19）；§1.2:109「F: 剩余 1.58 TB」与 §4 F4「23:25 → 00:47 增 35.3 GB」不能同时成立（现在实测 1504.38 GB = 1.47 TB）；`F:\$Recycle.Bin` 各用户目录 mtime 有 2026-10-15、2026-07-18，不是「最近条目 2025-08-02」
+  期望: 一处能自洽的交代
+  实际: owner 否认删除；但 +35.3 GB 这个量级恰好等于「删 46.3 GB target + 新建 11.9 GB target」
+  影响: 只需 lead/用户在 §5 写一句「该 target 非本任务删除（谁删的）」，本项即关闭；否则「ocr1 一个字节都不改」这句没有证据
+
+F15(P3) 引号里的「原话」不是原话
+  repro: §1.1:86/87 的「后续模型会变，不想写进历史」「现在是 tauri 原版图标…所以现有那套图标不进提交」「gradle-wrapper.jar 你照常提交」在 §0 里搜不到；§0:52–56 的用户原文是另一些话；§4:526 标「原文…逐字」，而 §0:50 说这一块是 lead 的执行口径（转述）
+  期望: 引号内只放 §0 原文，其余标「经 lead 转达」
+  实际: 三处引号命名的「用户原话」是转述
+  影响: 不影响内容（模型/图标不入库确有 §0 原话支撑），但规则上仍是转述冒充原话
+
+F16(P3) 计数残留
+  repro: §1.0:68 仍写「改动文件 140 个」；§2.1「其余 95 个文本文件」；`git show --stat 0880503` → 95 files（含 1 个 jar）
+  期望: 140 → 95；「95 个文本文件」→ 94 个文本 + 1 个 jar
+  实际: 同左
+  影响: 无功能影响，数字对不上
+
+**审核者操作留痕**：本轮为跑变异去掉过 `.gitignore` 的 `/models/`，复原时发现 `core.autocrlf=true` 会把 checkout 写成 CRLF，于是对上一轮被我 checkout 过的 `src/lib/result.ts`、`src-tauri/Cargo.toml`、`src-tauri/src/lib.rs` 用 `git -c core.autocrlf=false` + 删后重建，强制写回 LF：三个文件现在与 HEAD blob 逐字节相同，`src/lib/result.ts` 与 ocr1 原件哈希相同，`.gitignore` 也回到 LF。§3.2 里 5 处简写引用已按 owner 要求补成仓库内完整路径（`src-tauri/build.rs`、`src-tauri/src/lib.rs`、`src-tauri/src/models.rs` 的行号式引用）。
+
+`check-alignment.ps1 -VerifyRefs` 现在只剩 2 条未通过（裸 `lib.rs`、裸 `models.rs`），全部来自己有的 §2.3 / §2.5 / §4 文本，不是 §3：行 254（§2.3 里的裸 `lib.rs` 行号）、259（§2.3 编译日志用反斜杠路径 `src\lib.rs` 加行号，工具只认出裸文件名）、279（§2.5 接线第 2 条的两处裸行号）、521（§4 F8 行的裸行号）。审核者不改别人的小节，按 owner 要求回报给它自己补全。
 
 ---
 
