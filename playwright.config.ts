@@ -9,7 +9,7 @@ import { defineConfig, devices } from "@playwright/test";
 export default defineConfig({
   testDir: "e2e",
   // 产物统一放临时目录，避免污染工程
-  outputDir: "../.dsh-tmp/pw-results",
+  outputDir: ".dsh-tmp/pw-results",
   timeout: 30_000,
   fullyParallel: true,
   reporter: [["list"]],

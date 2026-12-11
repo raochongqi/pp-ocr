@@ -57,7 +57,8 @@ worktree：`F:/programing/ocr2_wt/migrate-repo`
 
 ### 1.1 需求（每条带来源）
 
-- 应用本体搬到 ocr2 仓库根：`src/`、`src-tauri/`、`package.json`、`package-lock.json`、`index.html`、`vite.config.ts`、`vitest.config.ts`、`playwright.config.ts`、`tsconfig.json`、`tsconfig.node.json`、`public/`、`e2e/`、`scripts/`、`README.md`、`.vscode/`、`.gitignore`，内容与 ocr1 逐字节一致 [→ 用户原话 2026-12-11「A」]
+- 应用本体搬到 ocr2 仓库根：`src/`、`src-tauri/`、`package.json`、`package-lock.json`、`index.html`、`vite.config.ts`、`vitest.config.ts`、`playwright.config.ts`、`tsconfig.json`、`tsconfig.node.json`、`public/`、`e2e/`、`scripts/`、`.vscode/`、`.gitignore`，内容与 ocr1 逐字节一致 [→ 用户原话 2026-12-11「A」]
+- README 额外加一节「本地必需资源」（模型目录/图标目录各自从哪来、缺了会怎样），这一节不逐字节搬运 [→ 用户原话 2026-12-12 经 lead 转达「在 README（或 overlay 的「已知陷阱」）写一节「本地必需资源」」]
 - `ppocr-rs-local/` 搬到 `ocr2/ppocr-rs-local/`；`src-tauri/Cargo.toml` 的三处 path 依赖从 `../../ppocr-rs-local` 改成 `../ppocr-rs-local`（`src-tauri/Cargo.toml:32`、35、41）[→ 用户原话 2026-12-11「A」]
 - 构建期打包的 5 个模型搬到 `ocr2/src-tauri/resources/models/`，`src-tauri/build.rs:6` 的清单原样保留 [→ 用户原话 2026-12-11「你赶紧把源码和模型、脚本搬过去吧」]
 - `ocr1/models/`（原始 Paddle 导出 5 个文件）搬到 `ocr2/models/` [→ 用户原话 2026-12-11「A」]
@@ -88,6 +89,7 @@ worktree：`F:/programing/ocr2_wt/migrate-repo`
 - `Get-ChildItem ocr1/.../target/debug/deps | Measure-Object` → 0 个文件：这台机器上**没有跑过** `cargo test`。
 - `tests/ocr_models.rs` 调用 `ensure_bundled(&dir)`、`locate(Some(&dir))`、`OcrState::recognize(Some(&dir), &rgb)`，而 `src-tauri/src/models.rs` 与 `ocr.rs` 现行签名是 `ensure_bundled(app_data, kind)`、`locate(kind, app_data)`、`recognize(kind, app_data, rgb)`；`models.rs` 的 mtime（22:13）晚于该测试（20:18）。结论：`cargo test` 编译不过，**搬迁前就已如此**，不是本次搬坏的，也不在本次授权范围内（见 §2.6）。
 - `src-tauri/gen/android/app/src/main/jniLibs/**/{libocr_tauri_lib,libc++_shared}.so` 在 ocr1 是**软链**（分别指向 `ocr1/src-tauri/target/<android-triple>/release/` 与 `D:\AndroidSDK\ndk\...`），`app/.gitignore` 本来就把它们排除；按文件复制会把 137 MB 的链接目标实体拷贝进来，所以在 ocr2 侧直接剔除。
+- 复核提示（2026-12-12 00:45 审核者发现）：`ocr1\ocr-tauri\src-tauri\target` 在本次任务期间消失（该目录 mtime 2026-12-11 23:54:19），所以上面那条「46.3 GB target / 75,147,776 字节 exe」现在只能靠记录复核，不能再跑命令。同一份 exe 仍留在 `ocr1\dist-ppocr\PP-OCRv6-win-x64.exe`（75,147,776 字节，2026-12-11 21:01:33，与当时 target 里那份同尺寸同名次）。见 §4 对 F4 的交代。
 - ocr1 磁盘：F: 剩余 1.58 TB。工具链：node v26.14.0 / npm 11.21.3 / cargo 1.100.1 / rustc 1.100.1；ORT 二进制缓存 `C:\Users\1\AppData\Local\ort.pyke.io` 在位。
 
 **模型指纹（搬运前在 ocr1 侧算的 sha256，用于核对搬过来的是同一批字节）**
@@ -168,10 +170,12 @@ worktree：`F:/programing/ocr2_wt/migrate-repo`
 | 6 | 状态文档存在，含门禁与本次搬迁 | [→ 用户原话 2026-12-11「根据技能建立overlay、status文档」] | `(Select-String -Path .docs\STATUS.md -Pattern '门禁' -Quiet) -and (Select-String -Path .docs\STATUS.md -Pattern 'migrate-repo' -Quiet)` → True | 无 | 未拍板 |
 | 7 | overlay 门禁表第 1、2 条在 ocr2 里跑得通 | [→ 用户原话 2026-12-11「根据技能建立overlay、status文档」] | `npx tsc --noEmit` → 无输出、exit 0；`npm test` → 末行 `Tests  13 passed (13)`、exit 0 | 已 `npm ci` | 未拍板 |
 
+拍板那一列只能由用户填：以上七条是按用户 2026-12-11「§1.7 的验收指标必须是能机械判定的命令，我按那张表验收」写成可直接执行的命令；逐条拍板与 §5 的记录归用户与 lead，owner 不得代填（见 §4 F1）。
+
 ### 1.8 参考与交付
 
 - 参考文档：`.docs/subagent-overlay.md`（本项目门禁、热区、已知陷阱——本轮要按实测改它）；`README.md`（构建与打包命令，`npm run tauri build -- --no-bundle` 就是从这里来的）；`src-tauri/build.rs`（构建期到底打包哪 5 个模型）。
-- 交付物：搬迁后的仓库（140 个文件进提交，其中 12 个模型、14 个图标、16 个 android 图标 png、1 个 gradle-wrapper.jar 是二进制）；`.docs/STATUS.md`；填实后的 `.docs/subagent-overlay.md`；本任务文档 §1–§4。无外观产物，无截图。
+- 交付物：搬迁后的仓库（95 个源文件进提交，唯一二进制是 `gradle-wrapper.jar`；模型与图标按 2026-12-12 用户裁定不进版本库，只留在工作区）；`.docs/STATUS.md`；填实后的 `.docs/subagent-overlay.md`；本任务文档 §1–§4。无外观产物，无截图。
 
 ---
 
@@ -189,7 +193,7 @@ worktree：`F:/programing/ocr2_wt/migrate-repo`
 | `.docs/STATUS.md` | 新建状态文档（仓库布局、门禁、构建、二进制边界、搬迁记录） |
 | `.docs/subagent-overlay.md` | 门禁表按实测填实（6 条，末行与耗时都是真跑出来的）、已知陷阱补模型/图标位置与 android jniLibs 软链 |
 | `src-tauri/gen/android/gradle/wrapper/gradle-wrapper.jar` | 搬入（唯一进提交的二进制；`gradlew` 必需） |
-| 其余 97 个文本文件 | 从 ocr1 逐字节搬入，清单见 `git show --stat 3c3a8c4` |
+| 其余 95 个文本文件 | 从 ocr1 逐字节搬入，清单见 `git show --stat 0880503` |
 
 ### 2.2 新增/修改的测试及其守住的行为
 
@@ -206,6 +210,10 @@ exit 0
 $ npm test
  Test Files  2 passed (2)
       Tests  13 passed (13)
+exit 0
+
+$ npx playwright test                         # e2e，系统 Chrome
+  6 passed (8.7s)
 exit 0
 
 $ cargo test --manifest-path src-tauri\Cargo.toml --test merge
@@ -258,7 +266,7 @@ exit 1
 5. **注释 vs 事实**：逐个核过的 `file:line`：`src-tauri/build.rs:6`（MODELS 数组首行）、`src-tauri/Cargo.toml:32/35/41`、`src-tauri/src/models.rs:147`、`src-tauri/src/lib.rs:240`、`src-tauri/gen/android/app/build.gradle.kts:19`（`ndkVersion = "28.2.13676358"`）、`src-tauri/gen/android/app/src/main/java/com/ppocr/shell/MainActivity.kt:9`（`enableEdgeToEdge()`）。数字：12 个模型文件的字节数与 sha256（§1.2 表，`Get-FileHash` 两边比过 = True）、`Tests 13 passed`、构建 3m18s / 6m03s、`cargo test` 8m09s。
 6. **静默路径**：缺模型 → `build.rs` panic「读模型 resources/models/... 失败：…」（原文可见，不是静默跳过）；缺图标 → `tauri-build` 在 resource 嵌入阶段报错；path 依赖指错 → `cargo metadata` 直接报 `no matching package named ppocr-rs`。运行期模型缺失仍是既有的「未找到标准模型（det.onnx / rec.onnx / dict.bin）」。本次没有引入新的静默分支。
 7. **最薄弱的一处**：`src-tauri/src/models.rs:147` 改成 `../models` 之后指向 `ocr2/models/`，但 `files_at()` 找的是 `<档位目录>/{det.onnx,rec.onnx,dict.bin}`，而 `ocr2/models/` 里是 `PP-OCRv6_small_*_onnx/inference.onnx` —— 这条回退在新旧仓库里都不命中，是搬迁前就存在的死分支，而且没有任何测试覆盖，再挪错一层也没人会发现。我只保证层级正确，没有顺手改它的语义（那会改变运行期兜底行为）。
-8. **边界**：没有把 `ppocr-rs-local` 的内部当自己的改（一行未动）；没有触发重构条件；没改任何落盘格式（模型解压到应用数据目录的路径与 manifest 格式不变）；越界申报见 §1.3（不提交模型/图标，交用户裁定的结果已记在 §5）。
+8. **边界**：没有把 `ppocr-rs-local` 的内部当自己的改（一行未动）；没有触发重构条件；没改任何落盘格式（模型解压到应用数据目录的路径与 manifest 格式不变）；不提交模型/图标一事已由用户 2026-12-12 裁定（经 lead 转达），过程与原文见 §4 F2/F3。
 
 ### 2.6 顺带发现（不在本支修）
 
@@ -402,11 +410,28 @@ F9(P3) `playwright.config.ts:12`、`README.md:30`、`scripts/pack-android.ps1:11
 
 ## §4 修复记录
 
-<!-- owner 写。对每条 finding 的回应。 -->
-
 | F | 改了什么 | 钉住它的测试 | 变异证据 |
 |---|---|---|---|
+| F1(P0) | 不改代码：拍板是用户动作。技能 owner 卡「禁止自己定验收指标」、contracts §二「拍板 = 用户看过并选中，记时间与原话」——owner 代填等于把用户批准偷换成 owner 的。已在 §1.7 表下写明这一列只能由用户填，并请 lead 转请用户逐条拍板、由 lead 记进 §5 | — | — |
+| F2(P1) | 改写分支历史，把 3 个模型文本文件（`models/*/inference.yml`、`models/ppocrv6_dict.txt`）从提交里彻底去掉：历史重写为 `0880503`（搬入）+ `ed2da0d`（文档）。文件仍留在工作区，由 `.gitignore` 覆盖 | `git ls-files models/` → 无输出；`Test-Path models/ppocrv6_dict.txt` → True | 改写前 `git ls-files models/` = 3 行，改写后 = 0 行 |
+| F3(P1) | §1.1 里三条裁定的来源改标「2026-12-12 经 lead 转达」；§2.5 第 8 条改成指向本节；三条裁定的原文逐字抄在下面的「用户裁定原文」块里。§0 归 lead，我没有动——请 lead 把这三条追加进 §0，否则引用仍只能追到聊天记录 | — | — |
+| F4(P1) | 没有对 ocr1 执行过删除或 `cargo clean`：本任务在 ocr1 上只做过 `Get-ChildItem`/`Get-Content`/`Select-String`、只读 git 查询，以及 robocopy 的**源端**。§1.2 已补「复核提示」；§1.2 引用的那份 exe 仍可在 `ocr1\dist-ppocr\PP-OCRv6-win-x64.exe` 复核 | `Test-Path 'F:\programing\ocr1\dist-ppocr\PP-OCRv6-win-x64.exe'` → True（75,147,776 字节，2026-12-11 21:01:33） | 回收站最近条目是 2025-08-02（不是本次删除）；F: 空闲 23:25 → 00:47 增 35.3 GB |
+| F5(P2) | §1.1 把 README 从「逐字节一致」清单里摘出来单列一条，并标明那 13 行是 2026-12-12 用户要求加的；README 内容按用户要求保留 | — | `git diff --no-index ocr1/.../README.md README.md` 仍是 +13 行——文档现在与事实一致，不再是「说逐字节却多了 13 行」 |
+| F6(P2) | `playwright.config.ts:12` 的 `outputDir` 从 `"../.dsh-tmp/pw-results"` 改成 `".dsh-tmp/pw-results"`：文件从 `ocr-tauri/` 上了两层到仓库根，原来的 `../` 会落到仓库外。改完真跑了一遍 e2e | `npx playwright test` → `6 passed (8.7s)`，exit 0；产物落在 `<worktree>\.dsh-tmp\pw-results` | 跑前 overlay 门禁第 5 行没有任何产物；跑后 `.dsh-tmp\pw-results` 有结果且 `git status` 仍为空（被忽略） |
+| F7(P3) | §1.8 的交付数字改成与裁定一致：95 个源文件进提交，唯一二进制 `gradle-wrapper.jar` | `(git diff --name-only f62d523..HEAD \| Measure-Object).Count` = 95 | — |
+| F8(P3) | 不改：`models.rs:147` 那条回退是搬迁前的死分支，改它的语义属于功能变更，不在本任务授权内。已在 §2.5 第 7 条自认，建议进 §5 遗留 | — | — |
+| F9(P3) | 只修了其中能修的一条（`playwright.config.ts` 见 F6）；`README.md:30` 与 `scripts/pack-android.ps1` 的绝对路径按「逐字节一致」保留，已在 §2.6 申报 | — | — |
 
+### 用户裁定原文（2026-12-12，经 lead 转达，逐字）
+
+> 1. 模型：不提交进 git（后续模型会变，不想写进历史）。但文件仍要拷进 ocr2，放 .gitignore 里，构建照旧能用。
+> 2. 图标：也不提交。用户说现在是 tauri 原版图标，要做自己的图标——所以现有那套图标不进提交。
+> 3. gradle-wrapper.jar 你照常提交（那是构建必需，不是素材）。
+> 4. 验收 ① 跟着改：不再要求「空白 clone 能 build」，改成证明「构建所需输入全在 ocr2 目录里，ocr1 完全不参与」——比如把提交内容 + gitignore 的模型目录一起导到仓库外的空目录里构建。具体机制你定，§1.7 那条改掉后在 §2.8 写清怎么验的。
+> 5. 在 README（或 overlay 的「已知陷阱」）写一节「本地必需资源」：模型目录、图标目录，各自从哪来、缺了会怎样（模型缺 → build.rs panic；图标缺 → Windows 资源嵌入失败 / 安卓 manifest 找不到 mipmap）。一行一类，别写长。
+> 6. gen/android 里的手改件必须提交（它们是文本，不受二进制规矩约束）：app/src/main/java/com/ppocr/shell/MainActivity.kt（enableEdgeToEdge + setSystemBars）、app/build.gradle.kts 的 ndkVersion、proguard 相关文件。
+
+（这 6 条不在 §0 里——§0 归 lead 只写不补；引用它们时一律标「经 lead 转达」。）
 ---
 
 ## §5 收尾

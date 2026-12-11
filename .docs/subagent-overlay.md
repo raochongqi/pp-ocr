@@ -27,13 +27,13 @@ worktree 根固定 `F:\programing\ocr2_wt\<slug>`。删除分支另做 `git bran
 | 2 | 类型 | `npx tsc --noEmit` | 无输出，exit 0 |
 | 3 | 层依赖 | 无 | — |
 | 4 | Rust 单测 | `cargo test --manifest-path src-tauri/Cargo.toml --test merge` | `test result: ok. 2 passed`，exit 0 |
-| 5 | e2e | `npx playwright test`（需系统 Chrome，`channel: "chrome"`） | 全 passed；配置会自起 `npm run dev` |
+| 5 | e2e | `npx playwright test`（需系统 Chrome，`channel: "chrome"`，配置自起 `npm run dev`） | `6 passed`，exit 0；产物落 `.dsh-tmp/pw-results` |
 | 6 | 构建 | `npm run tauri build -- --no-bundle` | 出 `src-tauri/target/release/ocr-tauri.exe` |
 
 `cargo test`（不带 `--test`）**当前编译不过**：`src-tauri/tests/ocr_models.rs` 仍在调用旧的 `models`/`ocr` API。
 2026-12-11 搬迁前就是这样，不是本轮引入；要跑 Rust 测试走第 4 行那条子集，或先修该测试。
 
-时长（2026-12-11 实测）：1 约 1 s、2 约 3 s，4 首次编译较久（依赖 `ort` 与 `tauri`）；
+时长（2026-12-11 实测）：1 约 1 s、2 约 3 s、5 约 9 s，4 首次编译较久（依赖 `ort` 与 `tauri`）；
 6 在全新 target 上约 8–12 分钟（release 开了 fat LTO、`opt-level = "z"`）。1/2/4 可并行，6 要等 2。
 
 ## 截图与真机验证
