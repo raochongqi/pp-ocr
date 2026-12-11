@@ -507,6 +507,60 @@ F16(P3) 计数残留
 
 `check-alignment.ps1 -VerifyRefs` 现在只剩 2 条未通过（裸 `lib.rs`、裸 `models.rs`），全部来自己有的 §2.3 / §2.5 / §4 文本，不是 §3：行 254（§2.3 里的裸 `lib.rs` 行号）、259（§2.3 编译日志用反斜杠路径 `src\lib.rs` 加行号，工具只认出裸文件名）、279（§2.5 接线第 2 条的两处裸行号）、521（§4 F8 行的裸行号）。审核者不改别人的小节，按 owner 要求回报给它自己补全。
 
+### 3.4 第 3 轮判定（审核者 reviewer-1，2026-12-12T01:22+08:00）
+
+```
+判定：需修
+P0：1   P1：0   P2：0   P3：3（不打回）
+
+已测（本轮只核上一轮 findings + 增量 + 1 条新变异）：
+  C1 验收对账    F1 未变：§1.7 七行「拍板」仍全为「未拍板」，§5 仍是空模板；§1.7 的说明已如实标注那句「我按那张表验收」不在 §0 → 只剩「用户逐条拍板」这一个动作
+  C2 变异抽查    新变异 1 条：删掉 `.gitignore` 的 `/.dsh-tmp/` → `git check-ignore -v .dsh-tmp/pw-results` 退回到 `ocr2/.git/info/exclude:7`（红）；复原后回到 `.gitignore:27`，文件与 HEAD blob 逐字节一致、`git status` 空
+  C3 接线        本支自第 2 轮起只动过 `.gitignore` 与文档：`git diff --stat c15ff50 HEAD` = 2 个文件（`.gitignore` +3 行、任务文档 42 行）
+  C4 静默路径    无新增失败 / 拒绝 / 跳过路径
+  C5 话术核对    F10–F16 逐条核过（见下表）；两处新文案问题见 F17、F18
+  C6 复跑门禁    `npx tsc --noEmit` exit 0；`npm test` → Tests 13 passed；`.gitignore` 与 HEAD blob 逐字节相同；`git check-ignore` 三条模型规则与 `/.dsh-tmp/` 都由 `.gitignore` 命中；e2e 未重跑（playwright 配置自第 2 轮起未变，本轮只改忽略规则，不影响它）
+  C7 真机截图    N/A（无界面改动）
+  D1 设计一致    N/A（§1.1 写「外观：无」）
+  C8 模块边界    无代码改动；构建相关文件自第 2 轮核过的状态未变——`git diff --stat cbe6803 HEAD` 里与构建有关的只有 `playwright.config.ts` ±2 行和 3 个模型文本出库
+```
+
+**上一轮 findings 逐条核对**
+
+| F | 结论 | 证据 |
+|---|---|---|
+| F10 | 已修 | `git for-each-ref` 只剩 main / task/migrate-repo；`git rev-parse --verify backup-before-rewrite` → fatal；`git log --all -- models/` 无输出；`git rev-list --objects --all` 里没有模型 blob |
+| F11 | 已修 | `§2.6:291` 已改「已修，见 §4 F6」 |
+| F12 | 已修 | `§1.1:76` 把 `playwright.config.ts`、`.gitignore` 移出逐字节清单并注明改动见 §2.1 |
+| F13 | 已修 | `.gitignore:27:/.dsh-tmp/` 命中；变异证明靠的是版本库规则而不是本机 exclude |
+| F14 | 基本修 | 锚已改 `0880503`；但「副本为准的等价树」语义不清、「见下」无下文 → F17 |
+| F15 | 已修 | `§1.1:86/87` 改引 §0 原文（「模型先忽略，说不定后续会有什么变更」「目前models目录是暂时ignore的」「图标也先忽略，待会做一个就行了」）；§4 那块降级为执行口径 |
+| F16 | 已修 | §1.0「95 个：94 文本 + 1 个 jar」；§2.1「其余 94 个文本文件（外加 1 个 jar）」 |
+| F4 残余 | 关闭（转 §5） | `§1.2:109` 删掉随构建漂移的空闲空间数字；§4 F4 不再用回收站断言；lead 回「不是他删的」；剩「外部清理（来源不明）」要 §5 落一笔 → F19 |
+| 引用闸 | 通过 | `check-alignment.ps1 -VerifyRefs` → exit 0（15 条要求可追溯、引用目标都存在） |
+
+**本轮 findings（均为 P3）**
+
+F17(P3) `.docs/tasks/migrate-repo.md:323`（§2.8 指标 1）
+  repro: 读该单元格；`git diff --stat cbe6803 HEAD` → 现在 7 个文件（含 `.gitignore` +3 行）
+  期望: 措辞自洽，且「构建输入未变」可复现
+  实际: 「该提交…只存在于副本为准的等价树里」语义不清；「见下」后面没有对应内容；`§4:583` 的 stat 结论漏了本轮新增的 `.gitignore`
+  影响: 构建结论仍成立（构建相关只有 playwright 配置 ±2 行、3 个模型文本出库），但审计链读起来费劲。建议改成「锚 `0880503`；`cbe6803` 已无 ref 引用、gc 后不可复现，等价性见 §3.3 C8 与 §4 F14」，并把 stat 行贴出来
+
+F18(P3) `.docs/tasks/migrate-repo.md:259`（§2.3 日志）
+  repro: 该行现为 `--> src-tauri/src/lib.rs:240:31      # 原文是相对 crate 根的 src\lib.rs，这里按仓库路径写`
+  期望: 编译器原始输出保持原样，标注另起一行
+  实际: 日志行被就地改写并追加行内注释
+  影响: 读者可能把注释当成编译器输出。已注明来源、不算隐瞒，但引用原文时应原样保留
+
+F19(P3) `.docs/tasks/migrate-repo.md:600`（§5 收尾）
+  repro: 读 §5 → 仍是模板占位
+  期望: F1 的拍板结果与 F4 的「外部清理（来源不明）」在 §5 各有落点
+  实际: 都还没有（§5 归 lead）
+  影响: F4 的处置没有收口；合并后没人记得 ocr1 的 target 消失过。F1 不落，本支也不能合并
+
+**结论**：本支从第 2 轮起没有新的代码或行为问题，P1 / P2 已清零；剩 3 条 P3（文案）与 P0 的 F1。F1 落（用户逐条拍板进 §1.7 拍板列 + §5 记录）后，下一轮可直接给「可合并」。
+
 ---
 
 ## §4 修复记录
