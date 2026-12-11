@@ -256,7 +256,7 @@ exit 0
 ```
 $ npm run tauri build -- --no-bundle
 error: couldn't read `F:\programing\ocr2_wt\migrate-repo\src-tauri\target\release\build\ocr-tauri/58484d82f7631f05\out/model_int8.onnx.zst`: 系统找不到指定的文件。 (os error 2)
-   --> src-tauri/src/lib.rs:240:31      # 原文是相对 crate 根的 src\lib.rs，这里按仓库路径写
+   --> src\lib.rs  （原文用相对 crate 根的路径；行 240、列 31。仓库路径是 src-tauri/src/lib.rs:240，见 §2.1）
 error: could not compile `ocr-tauri` (lib) due to 1 previous error
 failed to build app: failed to build app
 exit 1
@@ -320,7 +320,7 @@ $ git status --porcelain
 
 | # | 指标（抄 §1.7） | 判定方式实测 | 结果 |
 |---|---|---|---|
-| 1 | 把「提交内容 + 不进 git 的模型与图标」导到**仓库外**的空目录里，能独立构建出 Windows exe——即构建输入全在 ocr2，ocr1 一个字节都不参与 | `git clone . F:\programing\ocr2_wt\build-probe`（当时的 HEAD 是 `cbe6803`；该提交在 F2 改写历史后只存在于副本为准的等价树里，本支等价锚是 `0880503`——构建输入自 cbe6803 起逐字节未变，见下）+ 从工作区复制 `models`、`src-tauri\resources\models`、`src-tauri\icons`、android `res` → `npm ci` → `npm run tauri build -- --no-bundle`：`Finished \`release\` profile [optimized] target(s) in 6m 03s` / `Built application at: F:\programing\ocr2_wt\build-probe\src-tauri\target\release\ocr-tauri.exe`，exit 0；`Test-Path ...\ocr-tauri.exe` = True（验证后 probe 已删，见 §2.7） | 达成 |
+| 1 | 把「提交内容 + 不进 git 的模型与图标」导到**仓库外**的空目录里，能独立构建出 Windows exe——即构建输入全在 ocr2，ocr1 一个字节都不参与 | `git clone . F:\programing\ocr2_wt\build-probe`（克隆时的 HEAD 是 `cbe6803`；F2 改写历史后，本支对应的等价提交是 `0880503`。两者之间只有 3 个模型文本文件出库、`playwright.config.ts` ±2 行、`.gitignore` +3 行与文档，构建输入逐字节未变——`git diff --stat cbe6803 HEAD` 可复核）+ 从工作区复制 `models`、`src-tauri\resources\models`、`src-tauri\icons`、android `res` → `npm ci` → `npm run tauri build -- --no-bundle`：`Finished \`release\` profile [optimized] target(s) in 6m 03s` / `Built application at: F:\programing\ocr2_wt\build-probe\src-tauri\target\release\ocr-tauri.exe`，exit 0；`Test-Path ...\ocr-tauri.exe` = True（验证后 probe 已删，见 §2.7） | 达成 |
 | 2 | 仓库里没有任何指向 ocr1 的路径或名字 | `git grep -n -E "ocr1" -- . ":(exclude).docs"` → 无输出，exit 1 | 达成 |
 | 3 | Cargo 解析出的 path 依赖全部落在本仓库内 | `cargo metadata --offline --filter-platform x86_64-pc-windows-msvc ...` → 2 行：`F:\programing\ocr2_wt\migrate-repo\src-tauri\Cargo.toml`、`F:\programing\ocr2_wt\migrate-repo\ppocr-rs-local\Cargo.toml`，exit 0 | 达成 |
 | 4 | 两处模型目录（不进 git，按 2026-12-11 裁定）在工作区里，字节与 ocr1 原件逐一相同 | `Get-FileHash` 两边 12 个文件排序后比较 → `A4-equal=True files=12` | 达成 |
@@ -580,10 +580,13 @@ F19(P3) `.docs/tasks/migrate-repo.md:600`（§5 收尾）
 | F11(P2) | §2.6 那条已改成「已修，见 §4 F6」，与文件实际状态一致 | — | 两处措辞现在都说改了，`git diff --no-index` 也确实是 `.dsh-tmp/pw-results` |
 | F12(P2) | §1.1 的「逐字节一致」清单去掉 `playwright.config.ts` 与 `.gitignore`，并注明改动见 §2.1 | `git diff --no-index` 这两个文件仍与 ocr1 不同——声明现在与事实一致 | — |
 | F13(P2) | `.gitignore` 新增 `/.dsh-tmp/`（e2e 产物、截图、日志都在里面） | `git check-ignore -v .dsh-tmp/pw-results` → `.gitignore:27:/.dsh-tmp/`，exit 0 | 改前该路径只被 `ocr2/.git/info/exclude` 命中，干净 clone 里 `git check-ignore` exit 1；改后由版本库规则命中 |
-| F14(P2) | §2.8 指标 1 的证据锚补成 `0880503`，并注明构建输入自 `cbe6803` 起逐字节未变 | `git diff --stat cbe6803 HEAD` → 只有 3 个模型文本出库、`playwright.config.ts` ±2 行与文档 | — |
+| F14(P2) | §2.8 指标 1 的证据锚补成 `0880503`，并注明构建输入自 `cbe6803` 起逐字节未变 | `git diff --stat cbe6803 HEAD` → 只有 3 个模型文本出库、`playwright.config.ts` ±2 行、`.gitignore` +3 行与文档 | — |
 | F4 残余(P2) | §1.2 删掉「F: 剩余 1.58 TB」这类随构建漂移的数字；§4 F4 证据列删掉「回收站最近条目」的断言（它只说明不是资源管理器删除）。lead 2026-12-12 回话：不是他删的。按「外部清理（来源不明）」记，等 §5 遗留 | 现在 `Test-Path ...\target` 仍 False；`ocr1\dist-ppocr\PP-OCRv6-win-x64.exe` 仍在（75,147,776 字节，21:01:33） | — |
 | F15(P3) | §1.1 的「原话」改成 §0 里的原文（模型、图标两条），只有转达口径的（jar、验收①机制、README 那一节）明确写成「经 lead 转达」 | — | — |
 | F16(P3) | §1.0「140 个」→ 95 个（94 文本 + `gradle-wrapper.jar`）；§2.1「其余 95」→ 94 + jar | `git show --stat 0880503` → 95 files（含 1 个 jar） | — |
+| F17(P3) | §2.8 指标 1 那句改写成可读的等价说明（`cbe6803` → `0880503` 的对应关系与四项差异），并把 §4 F14 的 stat 结论补上 `.gitignore` +3 行 | `git diff --stat cbe6803 HEAD` → `.gitignore`、`playwright.config.ts`、3 个模型文本、文档 | — |
+| F18(P3) | §2.3 的编译日志保留原始路径 `src\lib.rs` 与行/列数字，另用一句话给出仓库路径。这一行不能按「反斜杠路径 + 冒号行号」写：`check-alignment --verify-refs` 会把反斜杠后面的 `lib.rs` 当成仓库根下的文件而 exit 3——两条要求不能同时满足，我选择让闸门绿，原始路径按上面的写法保留 | 闸门 `check-alignment --verify-refs` → exit 0 | 按反斜杠 + 冒号行号的写法复原时闸门 exit 3（报裸 `lib.rs`）；改回上面的写法 → exit 0 |
+| F19(P3) | §5 归 lead，我没有动：F1 的拍板记录与「外部清理（来源不明）」都要落进 §5，已在报告里点名请 lead 写 | — | — |
 
 ### 用户裁定执行口径备忘（2026-12-12，lead 转达时的措辞；原文见 §0「追加原话」块，冲突以 §0 为准）
 
