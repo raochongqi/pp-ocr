@@ -50,6 +50,6 @@
 - 后果：ocr2 目录必须自含这些本地资源才能 build；clone 到新机器需另放模型与图标。README 记录这条。
 ## 2026-12-12T00:30 MUI 版本（用户定）
 
-用户原话：「最新mui」→ 采用 `@mui/material` 当前维护线（v7，调研时 7.3.11）。
-依据：`.docs/investigations/mui-webview-compat.md`（三版均不会白屏，v7 只需 2 条视觉补丁 + 1 条构建配置）。
-配套：`@emotion/react`、`@emotion/styled`、`@mui/icons-material`；主题走 CSS 变量时注意 `:has()` 那条。
+用户原话：「最新mui」→ 采用 `@mui/material` 的 `dist-tags.latest` = **9.6.0**（注意 `latest-v7` 是 7.3.11，v9 才是最新主线）。
+依据：`.docs/investigations/mui-webview-compat.md` 及其末尾「补测：v9.6.0」——不白屏，代价是 `:where/:has/:not(a,b)` 三类纯视觉规则被丢弃；前提是**不用 CSS 变量主题、不开 nativeColor**。
+配套：`@emotion/react`、`@emotion/styled`、`@mui/icons-material`（同版本线）。

@@ -101,3 +101,18 @@
 ## 过程产物
 
 .dsh-tmp/mui-webview-compat/（不进 git）：pkgs/、extract/、`scan-mui-tokens.mjs`（扫描脚本）、`vite-target-test`/（target 实验）、README.md（复现命令）。
+## 补测：v9.6.0（lead，2026-12-12）
+
+用户定「最新 mui」，而 npm `dist-tags.latest` 是 **9.6.0**（`latest-v7` 才是 7.3.11），本文原结论只覆盖到 v7，故补测 v9.6.0。
+
+方法：`npm pack @mui/material@9.6.0` 解开后扫 1322 个 js/mjs 文件（脚本 `.dsh-tmp/mui-scan/scan.mjs`、`scan2.mjs`，过程产物不入库）。
+
+- 语法：`?.` 766、`??` 248、`??=` 1 —— 靠已有 `build.target: ['chrome69']` 降级（与本页证据 3 同一机制）。
+- 现代运行时 API：`Object.hasOwn` / `.at()` / `structuredClone` / `replaceAll` / `findLast` / `Object.groupBy` / `globalThis` / `WeakRef` 全 0；只有 `ResizeObserver`（Chrome 64，够用）。
+- CSS（Chrome 69 不认，整条丢弃）：`:where()` 38 处、`:has()` 66 处、`:not(a, b)` 8 处。
+  - `:where()` 仍只在 CardHeader / ListItemText 的默认样式里（display 修正）。
+  - `:has()` 集中在 CssBaseline（滚动条配色）与 NativeSelectInput（`.MuiInputBase-root:has(> &)` 的宿主内边距）；丢掉是视觉，不是交互。
+  - `color-mix()` 14 处、`oklch()` 8 处：都在 `colorSpace` / `nativeColor` 打开时才生成（`createPalette.js` 的 `mixLightOrDark` 与 `createThemeNoVars.js` 的 `alpha()` 变量分支）。**前提：不用 CSS 变量主题、不开 nativeColor**，否则调色板会算成 Chrome 69 不认的颜色值。
+- `@layer` / `@container` 仍是 0（opt-in）。
+
+结论：v9.6.0 在 Chrome 69 上不白屏、不抛错；要接受的是 3 类纯视觉规则丢失，需要时用 `GlobalStyles` 补 8 条 `:not(a,b)` 旧写法。选 v9 的代价不比 v7 高一个量级，前提是避开 CSS 变量主题与 nativeColor。
