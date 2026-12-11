@@ -48,3 +48,8 @@
 - 图标：gitignore，本地保留（tauri 原版占位）。新图标另立 Q-04。
 - 只入库 gradle-wrapper.jar。
 - 后果：ocr2 目录必须自含这些本地资源才能 build；clone 到新机器需另放模型与图标。README 记录这条。
+## 2026-12-12T00:30 MUI 版本（用户定）
+
+用户原话：「最新mui」→ 采用 `@mui/material` 当前维护线（v7，调研时 7.3.11）。
+依据：`.docs/investigations/mui-webview-compat.md`（三版均不会白屏，v7 只需 2 条视觉补丁 + 1 条构建配置）。
+配套：`@emotion/react`、`@emotion/styled`、`@mui/icons-material`；主题走 CSS 变量时注意 `:has()` 那条。
