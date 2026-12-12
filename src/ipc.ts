@@ -76,16 +76,29 @@ export function recognizeDataUrl(input: { dataUrl: string; model: ModelKind; lay
   });
 }
 
+/** 系统栏配色：两条栏各自的底色与图标亮度 */
+export type SystemBars = {
+  /** 状态栏 0xRRGGBB，与顶栏同色 */
+  status: number;
+  /** 导航栏 0xRRGGBB，与页面底色同色 */
+  nav: number;
+  /** 状态栏用深色图标（底色浅时 true） */
+  statusLight: boolean;
+  /** 导航栏用深色图标（底色浅时 true） */
+  navLight: boolean;
+};
+
 /**
  * 让系统状态栏 / 导航栏跟随应用主题（仅 Android 生效）。
  *
- * @param input 颜色（0xRRGGBB）与是否用深色图标
+ * @param input 两条栏各自的颜色与图标亮度
  */
-export function setSystemBars(input: { status: number; nav: number; light: boolean }): Promise<void> {
+export function setSystemBars(input: SystemBars): Promise<void> {
   return tauriInvoke<void>(COMMANDS.setSystemBars, {
     status: input.status,
     nav: input.nav,
-    light: input.light,
+    statusLight: input.statusLight,
+    navLight: input.navLight,
   });
 }
 

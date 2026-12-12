@@ -13,6 +13,7 @@ const backend = vi.hoisted(() => ({
   readClipboardImage: vi.fn(),
   pickImageAsDataUrl: vi.fn(),
   appPhase: vi.fn(),
+  setSystemBars: vi.fn(),
   setBackConsumable: vi.fn(),
   /** 捕获 listenBack 的回调，用例里手动触发返回键 */
   backHandler: null as null | (() => void),
@@ -30,6 +31,7 @@ vi.mock("../ipc", async (importOriginal) => {
     pickImageAsDataUrl: backend.pickImageAsDataUrl,
     appPhase: backend.appPhase,
     recognizeDataUrl: backend.recognize,
+    setSystemBars: backend.setSystemBars,
     setBackConsumable: backend.setBackConsumable,
     listenBack: async (handler: () => void) => {
       backend.backHandler = handler;
@@ -47,7 +49,6 @@ export function getBackend() {
 
 /** 把后端替身复位到「浏览器演示模式 + 默认回包」 */
 export function resetBackend() {
-  stubSafeArea(0, 0);
   backend.tauri = false;
   backend.imageSize.mockResolvedValue({ w: 800, h: 1000 });
   backend.blobToDataUrl.mockResolvedValue("data:image/png;base64,AA");
@@ -55,6 +56,7 @@ export function resetBackend() {
   backend.readClipboardImage.mockResolvedValue(null);
   backend.pickImageAsDataUrl.mockResolvedValue(null);
   backend.appPhase.mockResolvedValue({ ocr: true, layout: "ready" });
+  backend.setSystemBars.mockResolvedValue(undefined);
   backend.setBackConsumable.mockResolvedValue(undefined);
   backend.backHandler = null;
   backend.recognize.mockResolvedValue({
@@ -70,37 +72,6 @@ export function resetBackend() {
     },
     regions: [{ order: 1, class: "text", x: 0.1, y: 0.1, w: 0.4, h: 0.2, lines: [0, 1] }],
   });
-}
-
-/** jsdom 算不出 env(safe-area-inset-*)，用这组数字代替（默认 0，等于旧内核） */
-const safeArea = { top: 0, bottom: 0 };
-let patched = false;
-
-/**
- * 给 jsdom 一个安全区桩。
- *
- * App 用「探针元素的 height = env(...)」来读，所以按探针的 cssText 返回对应高度；
- * 只装一次补丁，具体数值由 {@link stubSafeArea} 改、由 {@link resetBackend} 归零。
- *
- * @param top 上安全区
- * @param bottom 下安全区
- */
-export function stubSafeArea(top: number, bottom: number) {
-  safeArea.top = top;
-  safeArea.bottom = bottom;
-  if (patched) return;
-  patched = true;
-  const original = HTMLElement.prototype.getBoundingClientRect;
-  HTMLElement.prototype.getBoundingClientRect = function (this: HTMLElement) {
-    const css = this.style?.cssText ?? "";
-    if (css.includes("safe-area-inset-top")) {
-      return { height: safeArea.top, width: 1, top: 0, bottom: 0, left: 0, right: 1, x: 0, y: 0, toJSON: () => ({}) } as DOMRect;
-    }
-    if (css.includes("safe-area-inset-bottom")) {
-      return { height: safeArea.bottom, width: 1, top: 0, bottom: 0, left: 0, right: 1, x: 0, y: 0, toJSON: () => ({}) } as DOMRect;
-    }
-    return original.call(this);
-  };
 }
 
 /** 设定视口与 UA（App 挂载时读这两处） */

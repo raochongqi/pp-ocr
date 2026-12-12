@@ -7,6 +7,7 @@ import MoreHorizIcon from "@mui/icons-material/MoreHoriz";
 import LightModeIcon from "@mui/icons-material/LightMode";
 import DarkModeIcon from "@mui/icons-material/DarkMode";
 import { keyframes } from "@mui/material/styles";
+import { topBarColor } from "../lib/system-bars";
 
 /** 状态点呼吸（动效 A1）：1200ms ease-in-out 循环 */
 const breathe = keyframes`
@@ -30,10 +31,6 @@ export type TopBarProps = {
   running: boolean;
   /** 当前是否深色（决定主题按钮图标） */
   dark: boolean;
-  /** 顶栏总高（含上安全区） */
-  height: number;
-  /** 上安全区高度 */
-  safeTop: number;
   onToggleTheme: () => void;
   onOpenSettings: () => void;
 };
@@ -45,14 +42,19 @@ export type TopBarProps = {
  */
 export function TopBar(props: TopBarProps) {
   return (
-    <AppBar position="static" elevation={0} data-testid="topbar" sx={{ flex: "0 0 auto" }}>
+    <AppBar
+      position="static"
+      elevation={0}
+      data-testid="topbar"
+      // 底色与状态栏同源：浅色 primary、深色页面底色（见 topBarColor）
+      sx={(theme) => ({ flex: "0 0 auto", bgcolor: topBarColor(theme) })}
+    >
       <Toolbar
         disableGutters
         data-testid="topbar-toolbar"
         sx={{
-          // MUI 默认手机 56 / 桌面 64，媒体查询会压过普通 sx；固定 64（用户 2026-12-12 定）
+          // MUI 默认手机 56 / 桌面 64（横屏还有 48），媒体查询会压过普通 sx；钉成 64（用户 2026-12-12）
           minHeight: "64px !important",
-          pt: `${props.safeTop}px`,
           px: 2.5,
           gap: 1.25,
           position: "relative",

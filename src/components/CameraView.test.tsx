@@ -25,7 +25,7 @@ describe("CameraView", () => {
   it("打不开相机时在取景区里给一句话原因，仍可关闭", async () => {
     stubCamera(() => Promise.reject(new Error("Permission denied")));
     const onClose = vi.fn();
-    renderWithTheme(<CameraView safeBottom={0} onCapture={vi.fn()} onClose={onClose} />);
+    renderWithTheme(<CameraView onCapture={vi.fn()} onClose={onClose} />);
     await waitFor(() => expect(screen.getByTestId("camera-error")).toHaveTextContent("Permission denied"));
     await userEvent.click(screen.getByTestId("camera-close"));
     expect(onClose).toHaveBeenCalledTimes(1);
@@ -33,7 +33,7 @@ describe("CameraView", () => {
 
   it("预览未就绪前快门不可用", async () => {
     stubCamera(() => Promise.reject(new Error("no device")));
-    renderWithTheme(<CameraView safeBottom={0} onCapture={vi.fn()} onClose={vi.fn()} />);
+    renderWithTheme(<CameraView onCapture={vi.fn()} onClose={vi.fn()} />);
     expect(screen.getByTestId("camera-shutter")).toBeDisabled();
   });
 
@@ -42,7 +42,7 @@ describe("CameraView", () => {
     vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({ drawImage: () => {} } as never);
     vi.spyOn(HTMLCanvasElement.prototype, "toDataURL").mockReturnValue("data:image/jpeg;base64,AA");
     const onCapture = vi.fn();
-    renderWithTheme(<CameraView safeBottom={0} onCapture={onCapture} onClose={vi.fn()} />);
+    renderWithTheme(<CameraView onCapture={onCapture} onClose={vi.fn()} />);
     const video = screen.getByTestId("camera-video") as HTMLVideoElement;
     Object.defineProperty(video, "videoWidth", { configurable: true, value: 640 });
     Object.defineProperty(video, "videoHeight", { configurable: true, value: 480 });
@@ -56,7 +56,7 @@ describe("CameraView", () => {
   it("关闭时停掉所有视频轨，不留后台采集", async () => {
     const stop = vi.fn();
     stubCamera(() => Promise.resolve({ getTracks: () => [{ stop }] } as unknown as MediaStream));
-    const { unmount } = renderWithTheme(<CameraView safeBottom={0} onCapture={vi.fn()} onClose={vi.fn()} />);
+    const { unmount } = renderWithTheme(<CameraView onCapture={vi.fn()} onClose={vi.fn()} />);
     await waitFor(() => expect(navigator.mediaDevices.getUserMedia).toHaveBeenCalled());
     unmount();
     expect(stop).toHaveBeenCalled();

@@ -254,14 +254,19 @@ pub enum LayoutPhase {
 /**
  * 设置状态栏与导航栏颜色，让系统栏跟随应用主题。
  *
- * @param color 0xRRGGBB 颜色，透明度固定为不透明
- * @param light 是否用深色图标（浅色背景时传 true）
+ * 两条栏各有底色与图标亮度：关掉 edge-to-edge 之后它们由系统绘制，
+ * 不再被 WebView 盖住，所以底色要让它们各自跟自己旁边的那一块对齐。
+ *
+ * @param status 状态栏 0xRRGGBB，与顶栏同色（否则顶部横一条色差）
+ * @param nav 导航栏 0xRRGGBB，与页面底色同色
+ * @param status_light 状态栏是否用深色图标（浅色底传 true）
+ * @param nav_light 导航栏是否用深色图标
  */
 #[tauri::command]
-fn set_system_bars(color: u32, light: bool) -> Result<(), String> {
+fn set_system_bars(status: u32, nav: u32, status_light: bool, nav_light: bool) -> Result<(), String> {
     #[cfg(target_os = "android")]
     {
-        let r = android::set_system_bars(color, light);
+        let r = android::set_system_bars(status, nav, status_light, nav_light);
         if let Err(e) = &r {
             eprintln!("系统栏配色失败：{e}");
         }
@@ -269,7 +274,7 @@ fn set_system_bars(color: u32, light: bool) -> Result<(), String> {
     }
     #[cfg(not(target_os = "android"))]
     {
-        let _ = (color, light);
+        let _ = (status, nav, status_light, nav_light);
         Ok(())
     }
 }
@@ -282,15 +287,18 @@ mod android {
     /**
      * 调用主 Activity 暴露的静态方法改系统栏配色。
      *
-     * @param color 0xRRGGBB
-     * @param light 是否使用深色图标
+     * @param status 状态栏 0xRRGGBB
+     * @param nav 导航栏 0xRRGGBB
+     * @param status_light 状态栏是否用深色图标
+     * @param nav_light 导航栏是否用深色图标
      * @returns 调用失败时的错误描述
      */
-    pub fn set_system_bars(color: u32, light: bool) -> Result<(), String> {
+    pub fn set_system_bars(status: u32, nav: u32, status_light: bool, nav_light: bool) -> Result<(), String> {
         let ctx = ndk_context::android_context();
         let vm = unsafe { jni::JavaVM::from_raw(ctx.vm().cast()) }.map_err(|e| e.to_string())?;
         let mut env = vm.attach_current_thread().map_err(|e| e.to_string())?;
-        match call(&mut env, unsafe { JObject::from_raw(ctx.context().cast()) }, color, light) {
+        let ctx_obj = unsafe { JObject::from_raw(ctx.context().cast()) };
+        match call(&mut env, ctx_obj, status, nav, status_light, nav_light) {
             Ok(()) => Ok(()),
             Err(e) => {
                 // 把 Java 侧异常栈打到 logcat，便于定位
@@ -300,7 +308,14 @@ mod android {
         }
     }
 
-    fn call(env: &mut JNIEnv<'_>, context: JObject<'_>, color: u32, light: bool) -> Result<(), String> {
+    fn call(
+        env: &mut JNIEnv<'_>,
+        context: JObject<'_>,
+        status: u32,
+        nav: u32,
+        status_light: bool,
+        nav_light: bool,
+    ) -> Result<(), String> {
         let loader = env
             .call_method(&context, "getClassLoader", "()Ljava/lang/ClassLoader;", &[])
             .and_then(|v| v.l())
@@ -319,12 +334,17 @@ mod android {
             .map_err(|e| format!("加载类：{e}"))?;
 
         let class = JClass::from(class);
-        let argb = (0xFF00_0000u32 | (color & 0x00FF_FFFF)) as i32;
+        let opaque = |color: u32| (0xFF00_0000u32 | (color & 0x00FF_FFFF)) as i32;
         env.call_static_method(
             class,
             "setSystemBars",
-            "(IZ)V",
-            &[JValue::Int(argb), JValue::Bool(u8::from(light))],
+            "(IIZZ)V",
+            &[
+                JValue::Int(opaque(status)),
+                JValue::Int(opaque(nav)),
+                JValue::Bool(u8::from(status_light)),
+                JValue::Bool(u8::from(nav_light)),
+            ],
         )
         .map(|_| ())
         .map_err(|e| format!("调用 setSystemBars：{e}"))
@@ -435,7 +455,10 @@ fn set_back_consumable(consumable: bool) {
 /**
  * Android 返回键的 JNI 入口（由 `MainActivity.nativeBack` 调用）。
  *
- * @returns 前端会处理返回 true（并已投递 `app-back` 事件）；否则 false，由 Activity 交还系统
+ * 事件不能在按键分发的调用栈里同步投递：那一刻 WebView 正在派发这个按键，
+ * 重入会让页面整屏变白（真机复现过）。这里另起一条线程发，调用方只拿布尔值。
+ *
+ * @returns 前端会处理返回 true（`app-back` 事件随后投递）；否则 false，由 Activity 交还系统
  */
 #[cfg(target_os = "android")]
 #[unsafe(no_mangle)]
@@ -445,8 +468,10 @@ pub extern "system" fn Java_com_ppocr_shell_MainActivity_nativeBack(
 ) -> jni::sys::jboolean {
     let consumed = BACK_CONSUMABLE.load(std::sync::atomic::Ordering::SeqCst);
     if consumed {
-        if let Some(app) = APP_HANDLE.get() {
-            let _ = tauri::Emitter::emit(app, "app-back", ());
+        if let Some(app) = APP_HANDLE.get().cloned() {
+            std::thread::spawn(move || {
+                let _ = tauri::Emitter::emit(&app, "app-back", ());
+            });
         }
     }
     jni::sys::jboolean::from(consumed)

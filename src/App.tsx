@@ -5,6 +5,8 @@ import { ThemeProvider } from "@mui/material/styles";
 import { createAppTheme } from "./theme";
 import { computeLayout, readLayoutEnv } from "./lib/layout";
 import { readStoredMode, resolveThemeMode, supportsSystemTheme, toggleMode, writeStoredMode } from "./lib/theme-mode";
+import { systemBars, topBarColor } from "./lib/system-bars";
+import { resolveBack, type BackAction } from "./lib/back-priority";
 import * as ipc from "./ipc";
 import { DEMO_IMAGE, demoResult } from "./lib/demo";
 import { copyPayload, statusText, type ViewMode } from "./lib/result";
@@ -35,30 +37,9 @@ type Meta = { rows: number; seconds: number; width: number; height: number };
 /** 演示用的初始元信息 */
 const EMPTY_META: Meta = { rows: 0, seconds: 0, width: 1200, height: 1700 };
 
-/**
- * 安全区：Android 侧已关掉 edge-to-edge（用户 2026-12-12 定），系统把 WebView 让到
- * 状态栏 / 导航栏之下，window.innerHeight 本身就是内容高，前端不需要任何 inset。
- */
-const SAFE = { top: 0, bottom: 0 };
-
-/**
- * 把 MUI 调色板里的颜色转成系统栏要的 0xRRGGBB。
- *
- * 要处理三位缩写（`#fff`）——直接把 "fff" 当六位解析会得到 0x000FFF 这种亮蓝色。
- *
- * @param hex 形如 #fff / #1976d2 / rgb(...) 的颜色字符串
- * @returns 0xRRGGBB
- */
-function colorToInt(hex: string): number {
-  const raw = hex.trim().replace("#", "");
-  const six = raw.length === 3 ? raw.split("").map((c) => c + c).join("") : raw.slice(0, 6);
-  return parseInt(six, 16) || 0;
-}
-
 /** 应用外壳：状态、布局与三态迁移都在这一层，组件只负责摆与报回调 */
 export default function App() {
   const [viewport, setViewport] = useState({ width: window.innerWidth, height: window.innerHeight });
-  const safe = SAFE;
   const [storedMode, setStoredMode] = useState(() => readStoredMode(window.localStorage));
   const [systemDark, setSystemDark] = useState(false);
   const [mqSupported, setMqSupported] = useState(false);
@@ -99,16 +80,10 @@ export default function App() {
   const layout = useMemo(
     () =>
       computeLayout(
-        readLayoutEnv({
-          width: viewport.width,
-          height: viewport.height,
-          userAgent: navigator.userAgent,
-          safeTop: safe.top,
-          safeBottom: safe.bottom,
-        }),
+        readLayoutEnv({ width: viewport.width, height: viewport.height, userAgent: navigator.userAgent }),
         { importPanelH },
       ),
-    [viewport, safe, importPanelH],
+    [viewport, importPanelH],
   );
 
   // 量导入面板：面板是内容撑开的，布局拿它的实测高算取景区与底层垫高
@@ -144,12 +119,10 @@ export default function App() {
   useEffect(() => {
     if (!ipc.isTauri()) return;
     ipc
-      .setSystemBars({
+      .setSystemBars(
         // 状态栏与顶栏同色（否则顶部会横着一条色差）；导航栏跟随页面底色
-        status: colorToInt(theme.palette.primary.main),
-        nav: colorToInt(theme.palette.background.default),
-        light: themeMode !== "dark",
-      })
+        systemBars({ topBar: topBarColor(theme), page: theme.palette.background.default }),
+      )
       .catch(() => {});
   }, [themeMode, theme]);
 
@@ -375,18 +348,33 @@ export default function App() {
     setModel((current) => (current === next ? current : next));
   }, []);
 
-  /** Android 返回键：竖屏结果态回选择器，横屏 / 桌面切回导入页签（用户 2026-12-12） */
-  const handleBack = useCallback(() => {
-    if (layout.mode === "drawer" && screen === "result") {
-      reset();
-      return;
-    }
-    if (layout.mode === "panes" && tab !== "import") setTab("import");
-  }, [layout.mode, screen, tab, reset]);
+  /** 返回键 / Esc 共用：先关最上层浮层，再看结果与页签，都没有就交还系统（用户 2026-12-12T15:18） */
+  const backAction = resolveBack({ cameraOpen, settingsOpen, mode: layout.mode, screen, tab });
 
-  // 告诉后端这一屏的返回键归不归前端管；管不了就交还系统（Activity finish）
-  const backConsumable =
-    (layout.mode === "drawer" && screen === "result") || (layout.mode === "panes" && tab !== "import");
+  const runBackAction = useCallback(
+    (action: BackAction) => {
+      switch (action) {
+        case "close-camera":
+          setCameraOpen(false);
+          return;
+        case "close-settings":
+          setSettingsOpen(false);
+          return;
+        case "back-to-picker":
+          reset();
+          return;
+        case "switch-to-import":
+          setTab("import");
+          return;
+        case "system":
+          return;
+      }
+    },
+    [reset],
+  );
+
+  /** 告诉后端这一屏的返回键归不归前端管；管不了就交还系统（Activity finish） */
+  const backConsumable = backAction !== "system";
   useEffect(() => {
     if (!ipc.isTauri()) return;
     void ipc.setBackConsumable(backConsumable).catch(() => {});
@@ -397,7 +385,7 @@ export default function App() {
     let stop: (() => void) | undefined;
     let cancelled = false;
     void ipc
-      .listenBack(() => handleBack())
+      .listenBack(() => runBackAction(backAction))
       .then((unlisten) => {
         if (cancelled) unlisten();
         else stop = unlisten;
@@ -407,25 +395,17 @@ export default function App() {
       cancelled = true;
       stop?.();
     };
-  }, [handleBack]);
+  }, [backAction, runBackAction]);
 
-  // Esc：先关最上层浮层，其次回选择器（设计稿 §3.2）
+  // Esc 与 Android 返回键同义：同一个 resolveBack 定动作（设计稿 §3.2 + 用户 2026-12-12T15:18）
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== "Escape") return;
-      if (cameraOpen) {
-        setCameraOpen(false);
-        return;
-      }
-      if (settingsOpen) {
-        setSettingsOpen(false);
-        return;
-      }
-      if (screen !== "picker") reset();
+      runBackAction(backAction);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [cameraOpen, settingsOpen, screen, reset]);
+  }, [backAction, runBackAction]);
 
   // 桌面粘贴：Ctrl+V 与 paste 事件；识别中不可再触发（设计稿 §5.8）
   useEffect(() => {
@@ -473,7 +453,7 @@ export default function App() {
       onPick={(source) => void runOcr(source)}
     />
   );
-  const runningBlock = <RunningBlock safeBottom={safe.bottom} onCancel={reset} />;
+  const runningBlock = <RunningBlock onCancel={reset} />;
   const resultPane = (
     <>
       <ResultHead
@@ -497,7 +477,7 @@ export default function App() {
         onCopy={copyLine}
         onToggleExpand={toggleExpand}
       />
-      <Foot disabled={lines.length === 0} copiedAll={copiedAll} safeBottom={safe.bottom} onCopyAll={copyAll} />
+      <Foot disabled={lines.length === 0} copiedAll={copiedAll} onCopyAll={copyAll} />
     </>
   );
   const sideResult = screen === "running" ? runningBlock : resultPane;
@@ -532,8 +512,6 @@ export default function App() {
           loading={loading}
           running={running}
           dark={themeMode === "dark"}
-          height={layout.topBarH}
-          safeTop={safe.top}
           onToggleTheme={toggleTheme}
           onOpenSettings={() => {
             setCameraOpen(false);
@@ -541,7 +519,7 @@ export default function App() {
           }}
         />
         <ErrorBar message={error} onClose={() => setError("")} topBarH={layout.topBarH} />
-        <Box sx={{ flex: 1, minHeight: 0, display: "flex", position: "relative", pb: `${safe.bottom}px` }}>
+        <Box sx={{ flex: 1, minHeight: 0, display: "flex", position: "relative" }}>
           {layout.mode === "panes" ? (
             <>
               <Stage
@@ -604,7 +582,7 @@ export default function App() {
                     {running ? runningBlock : importPanel}
                   </Box>
                 </Box>
-                <Sheet height={drawerH} handle={drawerH > 0} safeBottom={safe.bottom} onDragClose={reset}>
+                <Sheet height={drawerH} handle={drawerH > 0} onDragClose={reset}>
                   {resultPane}
                 </Sheet>
               </Box>
@@ -621,7 +599,6 @@ export default function App() {
         />
         {cameraOpen && (
           <CameraView
-            safeBottom={safe.bottom}
             onCapture={(dataUrl) => {
               setCameraOpen(false);
               void processDataUrl(dataUrl);

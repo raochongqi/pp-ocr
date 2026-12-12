@@ -10,7 +10,6 @@ export type CameraViewProps = {
   onCapture: (dataUrl: string) => void;
   onClose: () => void;
   /** 下安全区，底部条让位 */
-  safeBottom: number;
 };
 
 /**
@@ -75,7 +74,7 @@ export function CameraView(props: CameraViewProps) {
           相机打不开：{error}
         </Typography>
       )}
-      <Box sx={(theme) => ({ position: "absolute", left: 0, right: 0, bottom: 0, height: theme.spacing(11), display: "flex", alignItems: "center", justifyContent: "space-between", px: 2.75, pb: `${props.safeBottom}px`, background: "linear-gradient(rgba(0,0,0,0), rgba(0,0,0,.55))" })}>
+      <Box sx={(theme) => ({ position: "absolute", left: 0, right: 0, bottom: 0, height: theme.spacing(11), display: "flex", alignItems: "center", justifyContent: "space-between", px: 2.75, background: "linear-gradient(rgba(0,0,0,0), rgba(0,0,0,.55))" })}>
         <Button data-testid="camera-close" onClick={props.onClose} sx={{ color: "common.white" }}>
           关闭
         </Button>

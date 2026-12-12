@@ -140,6 +140,7 @@ worktree：`F:/programing/ocr2_wt/mui-rewrite`
 - D1 顶栏改成 64（原生 MUI 高度不足以覆盖手机，需显式钉住） [→ 用户原话 2026-12-12T14:3x（「行吧，就64+a了」）]
 - D2 接 Android 系统返回键：竖屏结果态回选择器并留图；横屏 / 桌面切回「导入」页签；已在导入页签时交还系统 [→ 用户原话 2026-12-12T14:3x]
 - D3 关掉 edge-to-edge，由系统让位安全区；前端不读 `env()`、不写 inset 常量 [→ 用户原话 2026-12-12T14:3x（「你试试1吧」）]
+- D4 系统返回键与 Esc 同义，一套优先级：相机层 → 设置浮层 → 竖屏结果态回选择器 → 分栏结果页签切回「导入」→ 已经在导入页签且无浮层则交还系统 [→ 用户原话 2026-12-12T15:18（「a」）]
 
 外观：有 .docs/design/ui-design-spec/mock.html
 
@@ -207,6 +208,18 @@ depends: 同目录 wire.css（线框样式，被 mock.html 引用但不单独锁
 | 39 | 复制失败提示 | 失败被吞（App.tsx@04da8bc:1026、1032 的 catch 空实现） | 覆盖 §5.3（补齐） | ② 按 §5.3 |
 
 ③ 三项已由用户 2026-12-12 裁定（长按只保留选文本，双击与右键不做）；① 项按现状实现并在 §2 记录「沿用」；② 项按设计件实现，由 1.7 的验收咬住。
+
+#### 1.1.3 建议·待批（2026-12-12，等用户裁定；未做）
+
+**Android 15 起「关掉 edge-to-edge」被系统拦住，顶栏会被状态栏压住**
+
+- 事实：应用 `targetSdk = 37`。Android 15 起，targetSdk ≥ 35 的应用由系统强制 edge-to-edge，删掉 `enableEdgeToEdge()` 回不去；`android:windowOptOutEdgeToEdgeEnforcement` 只在 targetSdk ≤ 35 时有效（36 起被忽略）。CSS 的 `env(safe-area-inset-*)` 在 Android WebView 里只反映刘海裁切，不反映状态栏 / 导航栏，所以也兜不住。
+- 真机两档（证据见 §2.4）：emulator-5554（Android 8.0 / Chrome 69）WebView 矩形 `[0,48][2560,1504]` → CSS 1280×728，方案 1 生效；emulator-5556（Android 15 / WebView 124）WebView 矩形 `[0,0][1080,2400]` → CSS 411×914，方案 1 失效，顶栏落进状态栏区域。
+- 处置候选（都没动手）：
+  1. **hybrid 最小实现**：保留方案 1，另加一条只读命令 `system_insets` → 返回系统状态栏 / 导航栏换算成 CSS px 的高度；前端在挂载与 resize 时读一次，只在值 > 0 时给内容容器补上下留白、并把 H 按它减掉（其余算式不变）。代价：Rust + Kotlin 各一个函数、一条 ipc 及其用例、`computeLayout` 多一个入参；收益：Android 15 / 16 也正确。
+  2. 把 `targetSdk` 降到 34：系统不再强制，方案 1 全平台生效。代价：应用商店合规、以后要升；该值在 `src-tauri/gen/android/app/build.gradle.kts`（热区）。
+  3. 接受现状：Android ≤ 14 正确，Android 15+ 顶栏压在状态栏下（本支交付就是这个状态）。
+- 定级影响：1 与 2 都超出本次三条裁决的范围，属新增范围，需用户拍板才做（§1.7 十项验收都不依赖它）。
 
 ### 1.2 事实核对
 
@@ -514,8 +527,132 @@ $ git status --porcelain
 | 37 | 旋转 / 缩放 | `integration/layout.test.tsx`「窗口缩放只换骨架，不丢结果」 |
 | 38 | 图片点击 / 缩放 | ① 不做（§8.2 明确不覆盖） |
 | 39 | 复制失败提示 | `integration/results.test.tsx`「复制失败时给错误条，结果不动」 |
+| 40 | Android 系统返回键：竖屏结果态 → 回选择器 | `integration/shell.test.tsx`「竖屏结果态按返回：回选择器，图保留」；`lib/back-priority.test.ts` |
+| 41 | Android 系统返回键：分栏结果页签 → 切「导入」 | `integration/shell.test.tsx`「横屏结果态按返回：切回导入页签（不退出）」 |
+| 42 | Android 系统返回键：浮层开着 → 先关浮层 | `integration/shell.test.tsx`「设置浮层开着按返回：先关浮层，结果不动」「相机层开着按返回：关相机层，不退出」 |
+| 43 | Android 系统返回键：导入页签 / 选择器 → 交还系统 | `integration/shell.test.tsx`「选择器态把返回键交还系统（consumable=false）」+ `lib/back-priority.test.ts`「已经在导入页签、没有浮层：交还系统」 |
+| 44 | Esc 与返回键同义 | `integration/shell.test.tsx`「竖屏结果态按 Esc 与按返回同义：回选择器」+ `lib/back-priority.test.ts` 六条 |
 
 #19 / #29 / #24 / #38 是「无对应用例或不可断言」的四条，如实列在这里，不凑数。
+## 2.9 第 4 轮（2026-12-12 三条新裁决 + 中断接管）
+
+上一任在三条新裁决做到一半时中断，`0988eb2` 是抢救提交（当时编译不过）。本轮从它接着做，没有推倒重来。
+
+### 2.9.1 改动清单
+
+| 区域 | 文件 | 为什么 |
+|---|---|---|
+| 顶栏 64 | `src/lib/layout.ts`、`src/components/TopBar.tsx`、`.docs/design/ui-design-spec/spec.md` | `TOP_BAR` 54 → 64；Toolbar 用 `min-height: 64px !important` 压掉 MUI 自带的 56 / 64 / 48 三条媒体查询；规格 §0.3 / §1.1 / §1.2 / §1.3 / §5.4 / §7.4 的 54 与换算示例一并改成 64、H = 728 [→ D1] |
+| 返回键 | `src/lib/back-priority.ts`（新）、`src/App.tsx`、`src/ipc.ts`、`src-tauri/src/lib.rs`、`src-tauri/gen/android/.../MainActivity.kt` | 一套优先级 `resolveBack`，Esc 与系统返回键都调它；`set_back_consumable` 告诉原生「这一下归不归前端」；JNI 入口 `nativeBack` 消费或交还系统 [→ D2 / D4] |
+| 关 edge-to-edge | `MainActivity.kt`、`src/App.tsx`、`src/lib/layout.ts`、`src/components/{TopBar,Sheet,Foot,RunningBlock,CameraView}.tsx` | 删 `enableEdgeToEdge()`；前端不再读 `env()`、不再传 `safeTop` / `safeBottom`（五个组件的 props 与 `computeLayout` 的入参一起删掉，`contentH` 直接取视口高） [→ D3] |
+| 系统栏配色 | `src/lib/system-bars.ts`（新）、`src/components/TopBar.tsx`、`src/App.tsx`、`src-tauri/src/lib.rs`、`MainActivity.kt` | 两条栏各自的底色与图标亮度：状态栏贴顶栏（浅色 primary / 深色页面底色）、导航栏贴页面底色；顶栏底色由 `topBarColor` 统一给出，与状态栏同源，不可能再裂一条缝 |
+| 旧内核兼容 | `src/lib/compat.ts`（新）、`src/main.tsx` | Chrome 69 没有 `queueMicrotask`，MUI 内部直接调用它：切页签 / 关浮层时抛 ReferenceError，React 19 把整棵树卸掉 → 真机整屏白页。补一个 Promise 版实现 |
+| 测试 | `src/lib/{back-priority,system-bars,compat}.test.ts`（新）、`integration/{shell,theme}.test.tsx`、`components/{TopBar,CameraView,RunningBlock}.test.tsx`、`lib/layout.test.ts`、`integration/helpers.tsx` | 优先级、配色换算、兼容补齐、返回键四条路径、系统栏两条、去掉安全区后的算式 |
+
+**热区改动申报（已由 lead 追认）**：`src-tauri/gen/android/app/src/main/java/com/ppocr/shell/MainActivity.kt` —— ① 删掉 `enableEdgeToEdge()`；② 加 `OnBackPressedDispatcher` 回调 + `private external fun nativeBack(): Boolean`；③ `setSystemBars` 从「一条颜色 + 一条亮度」改成「两条颜色 + 两条亮度」。`tauri android init` 会覆盖这个文件，重跑 init 后要按本表把三处加回。
+
+### 2.9.2 新增/修改的测试
+
+| 层 | 文件（条数） | 守住什么 |
+|---|---|---|
+| lib 单测 | `lib/back-priority.test.ts`(6)、`lib/system-bars.test.ts`(5)、`lib/compat.test.ts`(2)、`lib/layout.test.ts`(16) | 返回键优先级六档；颜色换算与两条栏的图标亮度；queueMicrotask 补齐；H = 视口高的算式（800 与 728 两组） |
+| 组件 jsdom | `components/TopBar.test.tsx`(7) | 顶栏钉死 64；顶栏底色与状态栏同源 |
+| 页面级集成 | `integration/shell.test.tsx`(27)、`integration/theme.test.tsx`(7) | 返回键四条路径（结果态回选择器 / 分栏切页签 / 浮层先关 / 交还系统）、Esc 与返回同义、系统栏两条的配色与图标亮度 |
+
+**变异证据（本轮新断言，逐条改坏一次）**：
+
+| # | 改坏什么 | 期望红在哪 | 实际 |
+|---|---|---|---|
+| 1 | `TOP_BAR` 改回 54 | `lib/layout.test.ts`「视口 800：抽屉 2H/3、取景区 H/3 − 顶栏 64」 | 红（`expected 54 to be 64`） |
+| 2 | `resolveBack` 把浮层判断挪到最后 | `lib/back-priority.test.ts` 两条 + `integration/shell.test.tsx` 两条浮层用例 | 红 |
+| 3 | `topBarColor` 深色档也返回 primary | `lib/system-bars.test.ts`「深色主题下两条栏的图标亮度与浅色主题相反」+ `integration/theme.test.tsx`「深色下系统栏」 | 红 |
+| 4 | 删掉 `installMicrotaskCompat` 的调用 | `lib/compat.test.ts` 第一条 | 红（`expected undefined to be function`） |
+| 5 | `setBackConsumable` 恒传 false | `integration/shell.test.tsx`「结果态告诉后端这一下我能处理」 | 红 |
+### 2.9.3 门禁输出
+
+```
+$ npx tsc --noEmit                    → exit 0（无输出）
+$ npx vitest run                      → Test Files 32 passed (32) / Tests 202 passed (202)
+$ npm run test:cov                    → All files 90.28 | 84.52 | 87.03 | 93.37（阈值 85/80/80/85）exit 0
+$ npm run build                       → 543 modules，dist/assets/index-CXdfgyLq.js 479.76 kB（gzip 150.20 kB），exit 0
+$ npx playwright test                 → 2 passed (3.3s)
+$ cargo test -j 1 --manifest-path src-tauri/Cargo.toml → layout 1 / merge 2 / ocr_models 8+1 ignored / seam 8，全 test result: ok，exit 0（并行跑会撞 cargo 的产物竞态，见 2.9.3.1）
+$ npm run tauri android build -- --target x86_64 → 出 app-universal-release-unsigned.apk；pack-android.ps1 签名出 87.1 MB APK
+$ check-alignment.ps1 … --design-lock … --verify-refs → 25 条要求全部可追溯 / 设计锁一致 / exit 0
+```
+
+#### 2.9.3.1 cargo 那一条的周折（如实记）
+
+结论：**`cargo test -j 1` exit 0，全部 target ok**（layout 1 / merge 2 / ocr_models 8 + 1 ignored / seam 8 / lib 与 main 与 doc-tests 各 0 条）。
+
+周折与事实（如实记，别当成干净的一跑）：
+
+1. 第一次跑时另有一个 cargo 进程占着 build 锁，我的命令超时被打断，之后 `cargo test` 报 `can't find crate for ocr_tauri_lib`。
+2. `cargo clean --profile dev`（只清 dev，Android 的 release 产物不动）后冷编，仍报 `found staticlib zerocopy.ddl.lib instead of rlib`、`crate webview2_com_sys required to be available in rlib format` 一类的错，且每次失败的 crate 都不一样（zerocopy / windows / rustls / static_vcruntime）。
+3. 同一台机器上 `cargo build --lib`、`cargo build --bin ocr-tauri`、`cargo test --test merge`、`cargo test --tests` 都能过；只有「所有 target 并行一起编」会撞上。`-j 1` 串行就没有这个错。判断是 cargo 1.100 在本机的产物布局（proc-macro 的 `build/<crate>/<hash>/out/*.dll.lib`）与并行调度之间的竞态，与本支改动无关（本支只改了 `lib.rs` 里一个命令签名与一个 JNI 函数）。
+4. 顺带发现并修好：`tests/seam.rs` 的参数契约用例还在断言旧参数 `color` / `light`，本支把命令改成 `status` / `nav` / `status_light` / `nav_light` 后它红了——这正是接缝用例该起的作用。已更新为八个参数（含 `consumable`），现在绿。
+
+### 2.9.4 真机实测（对应用户要的 5 项）
+
+两台模拟器，用 `adb` + WebView DevTools（`webview_devtools_remote`）直接在页面里读 `window.innerWidth / innerHeight / devicePixelRatio` 与组件矩形；截图落 `.dsh-tmp/mui-rewrite/dev/`（不进 git）。
+
+| # | 项 | emulator-5554（Android 8.0 / Chrome 69，2560×1600 @2） | emulator-5556（Android 15 / WebView 124，1080×2400 @2.625） |
+|---|---|---|---|
+| ① | `innerWidth × innerHeight × dpr` | **1280 × 728 × 2** —— 正好是 800 − 24 − 48 | **412 × 915 × 2.625** —— 全屏，没扣系统栏 |
+| ② | 顶栏有没有被状态栏压住 | 没有：WebView 矩形 `[0,48][2560,1504]`，顶栏从 y=48（24 CSS）开始，实测高 128 px = **64 CSS** | **压住了**：WebView 矩形 `[0,0][1080,2400]`，顶栏从 y=0 开始，状态栏时钟画在顶栏上（`f-5556-picker.png`、`f-5556-threebutton.png`） |
+| ③ | 状态栏与顶栏同色、有没有接缝 | 有：浅色两条都是 `#1976d2`、深色两条都是 `#121212`（逐列取色，见下） | 不成立（顶栏被压在底下） |
+| ④ | 两条栏的图标可读 | 浅色：状态栏白图标 / `#1976d2`、导航栏深色图标 / `#ffffff`；深色：状态栏白图标 / `#121212`、导航栏白图标 / `#121212`（`f-5554-picker.png`、`f-5554-dark.png`） | 同左（图标可读，但状态栏压在顶栏上） |
+| ⑤ | 三键 / 手势两种导航各一次 | Android 8.0 只有三键导航：导航栏 48 CSS、内容 728 | 手势（默认）与三键各拍一张：`f-5556-picker.png` / `f-5556-threebutton.png`。两种下 `innerHeight` 都是 915 —— 系统栏高度变了、前端尺寸不变，说明「读不到就让位」这条在新系统上根本没发生 |
+
+逐列取色（`.dsh-tmp/mui-rewrite/dev/colruns.py`，x=200，浅 / 深两套主题，5554）：
+
+```
+浅色： y 0-47  #1976d2（状态栏）  y 48-175 #1976d2（顶栏，128px = 64 CSS）  y 178-1599 #ffffff（页面 + 导航栏）
+深色： y 0-47  #121212（状态栏）  y 48-175 #121212（顶栏）                   y 178-1599 #121212（页面 + 导航栏）
+```
+
+返回键四条路径（真机，`adb shell input keyevent KEYCODE_BACK`）：
+
+| 起手状态 | 期望（D4） | 实测 |
+|---|---|---|
+| 分栏形态 · 结果页签（5554） | 切回「导入」页签，结果留着 | 右栏变「导入」并列出「重新识别此图片 / 拍照 / 从相册选择 / 从剪贴板粘贴」，左图与 `data-screen=result` 都在 |
+| 同上，再按一次 | 交还系统（退出） | 焦点回到 NexusLauncher，应用退出 |
+| 相机层开着（5554） | 先关相机层 | 相机预览消失、回到选择器态、应用仍在前台 |
+| 抽屉形态 · 结果态（5556） | 回选择器，图保留 | `data-screen=picker`，「重新识别此图片」在，抽屉高 0 |
+
+**Android 15 上的结论（要用户拍板的那条）**：删掉 `enableEdgeToEdge()` 之后，Android 8.0 上系统把 WebView 让到系统栏之内（728 = 800 − 24 − 48），方案 1 成立；Android 15 上 `targetSdk = 37 ≥ 35`，系统强制 edge-to-edge，WebView 仍是全屏 `[0,0][1080,2400]`，顶栏落进状态栏区域。两条处置候选写在 §1.1.3，未实现。
+### 2.9.5 自审（T3，八条）
+
+1. **变异**：本轮 5 条新断言逐条改坏过（见 2.9.2 表），5 条都红；上两轮那 14 条仍然有效，未重跑。
+2. **接线**：返回键接在 `MainActivity.onBackPressedDispatcher` → `nativeBack`（JNI）→ `BACK_CONSUMABLE` 原子位 → `app-back` 事件 → `resolveBack`；把 `set_back_consumable` 的调用删掉，真机上返回键就只剩「退出应用」一种行为（用例 5 覆盖）。顶栏 64 接在 `min-height: 64px !important` 一行，删掉它手机会回到 MUI 默认 56（真机 128 px 量测覆盖）。
+3. **用例名 vs 断言**：新增用例名里的动词都能在断言里找到对应（「回选择器」→ `data-screen=picker`；「切回导入」→ `tab-import` 的 `aria-selected`）。
+4. **测试的价值**：queueMicrotask 那条对应「切页签整屏白」这个真机现象；返回键四条对应「按返回没反应 / 直接退出」；顶栏 64 对应「顶栏高度跳一下」。
+5. **注释 vs 事实**：规格里的 64 / 728 / 485.3 / 178.7 与 `layout.test.ts` 的断言同源；`spec §5.4` 新增的 Android 15 边界与本轮真机量测一致。
+6. **静默路径**：返回键交还系统时用户看到的是应用退出（不是无反应）；`setBackConsumable` 失败被 `.catch(() => {})` 吞掉——那时返回键退回「全部交还系统」，与改动前一致，不是新缺陷。
+7. **最薄弱的一处**：JNI 事件投递放在另一条线程（`std::thread::spawn`），没有 A/B 证明「同步投递必然会白屏」——当时看到的白屏后来查明是 `queueMicrotask` 缺失。也就是说这段推迟可能是多余的防御；保留的理由只是「不在按键分发栈里同步 eval」，我没做反证。
+8. **边界**：没有跨模块 reach-in（颜色换算在 `lib/system-bars`、优先级在 `lib/back-priority`、兼容在 `lib/compat`）；落盘格式没改；`computeLayout` 的入参少了两项，调用点只有 App 一处。
+
+### 2.9.6 顺带发现
+
+- **已修**：Chrome 69 缺 `queueMicrotask` → MUI 解绑 ref 时抛错 → React 19 卸整棵树 → 整屏白页。这条在上一轮「已通过审查」的构建里就存在，桌面浏览器测不出来，只有真机 Chrome 69 撞得上。
+- **已修**：浅色主题下导航栏被涂成亮蓝——`background.default` 是 `#fff`，旧 `colorToInt` 把 `fff` 当六位解析成 `0x000fff`。
+- **已修**：深色主题下状态栏是浅蓝 `#90caf9`、顶栏是 `#121212`，中间横一条色差；现在两条栏同源。
+- **未修（Tauri 注入）**：`index.html` 里 Tauri 注入的内联脚本用了 `?.` / `??`，Chrome 69 解析失败，控制台有两条 `SyntaxError: Unexpected token .`，不影响功能（那段只管外链点击）。属 CLI 产物，不是本支代码。
+- **未修（平台）**：Android 15 强制 edge-to-edge，见 §1.1.3。
+- **未修（旧）**：`src/App.css` 死文件、`vite.config.ts` 的 esbuild target 在 Vite 8 被忽略——沿用上轮记录。
+- **已解决（上一轮的 TODO）**：相机层 / 设置浮层开着时按返回，按 D4 先关浮层，不再挂待裁定。
+
+### 2.9.7 本轮涉及到的验收（其余条目不变）
+
+| # | 指标 | 本轮实测 | 结果 |
+|---|---|---|---|
+| 1 | 前端 jsdom 行为测试全绿 | `npx vitest run` → 32 files / 202 passed，exit 0 | 达成 |
+| 2 | 覆盖率与组件用例守卫 | `npm run test:cov` → 90.28 / 84.52 / 87.03 / 93.37，exit 0 | 达成 |
+| 5 | 前端集成测试覆盖可见操作 | 返回键四条 + Esc 同义 + 系统栏两条进 `integration/*.test.tsx`；§2.8.1 的对照表新增 5 行（#40–#44） | 达成 |
+| 6 | 布局算式与设计件一致 | `lib/layout.test.ts` 16 条含顶栏 64 的两组视口；真机 5554 实测 728（分栏形态取 H − 顶栏）；5556 实测 915 → 抽屉 610 / 取景区 241 | 达成（Android 15 的系统栏让位不成立，见 §1.1.3） |
+| 7 | 深 / 浅色跟随系统、可手动覆盖并记住 | `integration/theme.test.tsx` 7 条；真机两套主题都拍了图 | 达成 |
+| 8 | 写死 px 只剩 §5.9 清单里的值 | `lib/style-guard.test.ts` 绿；白名单 `0/1/2/3/16/26/34/44/60/64/74` | 达成 |
+| 10 | 与设计锁一致、未被批准的偏离为零 | `check-alignment --design-lock --verify-refs` → exit 0；偏离：无（`src-tauri/gen/android/**` 属热区改动，已申报并被 lead 追认） | 达成 |
 
 ## §3 审查意见（审核者 reviewer-mui@2026-12-12T13:06+08:00）
 
@@ -847,3 +984,18 @@ landscape: topbar{h:78} side{w:320} resultHead{w:319,h:68}（320 栏宽下折成
 | spec 同步改写 | `spec.md` 17 处（见 §4.2 第 5 条） | `check-alignment --design-lock` 仍 exit 0 | — |
 
 5. **设计件已按用户 2026-12-12 裁决改写**：`spec.md` 改了 17 处——换一张移除（§2.5 §3.2）、导入面板自适应（§1.1 §0.3 §2.3 §5.3）、安全区运行时读 env 且三等分基数改成内容高（§0.2 §5.4 §5.9 §7.4）。这些不是我自己发挥，是用户当天的裁决；改完 `check-alignment --design-lock` 仍 exit 0（锁只锁 mock.html）。
+### 4.6 第 4 轮（三条新裁决 + 中断接管）
+
+起点是抢救提交 `0988eb2`（当时编译不过：`src/ipc.test.ts` 还在传旧字段 `color`，而 `ipc.ts` 已改成 `status` / `nav`）。逐项处置：
+
+| 项 | 改了什么 | 钉住它的测试 | 证据 |
+|---|---|---|---|
+| 接缝断裂（编译不过） | `set_system_bars` 三端对齐成「状态栏色 + 导航栏色 + 两条图标亮度」：Rust 命令与 JNI 调用签名 `(IIZZ)V`、Kotlin `setSystemBars(status, nav, statusLight, navLight)`、TS `SystemBars` 四字段 | `ipc.test.ts`「set_system_bars 传两条栏各自的颜色与图标亮度」 | 真机：浅色状态栏 `#1976d2` 与顶栏同色；深色 `#121212` 与顶栏同色（2.9.4 取色） |
+| D1 顶栏 64 | `TOP_BAR = 64`；Toolbar `min-height: 64px !important`；规格 54 → 64 与 H = 728 的换算示例 | `lib/layout.test.ts` 16 条；`components/TopBar.test.tsx`「顶栏钉死 64」 | 真机 128 px @2 = 64 CSS |
+| D2 + D4 返回键 | `lib/back-priority.ts` 一套优先级；Esc 与 `app-back` 事件都调 `resolveBack`；`set_back_consumable` 同步「这一下归不归前端」；JNI `nativeBack` 消费或交还系统；事件投递另起线程，不在按键分发栈里同步 eval | `lib/back-priority.test.ts` 6 条；`integration/shell.test.tsx` 6 条 | 真机四条路径（2.9.4 表）全通 |
+| D3 关 edge-to-edge | 删 `enableEdgeToEdge()`；删掉前端的 `env()` 探针与 `safeTop` / `safeBottom`（五个组件 props + `computeLayout` 入参） | `lib/layout.test.ts`（800 与 728 两组）、`integration/layout.test.tsx` | 真机 5554：WebView `[0,48][2560,1504]`、`innerHeight = 728` |
+| 打断视线的一条：切换页签整屏白 | 补 `queueMicrotask`（Chrome 69 没有；MUI 直接调用 → ReferenceError → React 19 卸整棵树） | `lib/compat.test.ts` 2 条 | 真机：补之前切页签必白，补之后正常（先通过 WebView DevTools 注入 polyfill 复现并消除，再落到源码） |
+| 上一轮 F16 那类安全区补偿 | 随方案 1 一起消失：`contentH` 直接取视口高，抽屉 / 取景区不再减安全区 | `integration/layout.test.tsx`「竖屏（系统已让位）」 | 真机 5554 分栏形态；5556 抽屉 610 = 2/3 × 915（真机实测） |
+
+**没做（等裁定）**：Android 15+ 的原生 inset 上报（hybrid）或降 `targetSdk`，两条都写在 §1.1.3。
+

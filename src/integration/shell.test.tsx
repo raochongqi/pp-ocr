@@ -222,7 +222,7 @@ describe("设置与主题（§2.10 / §5.5）", () => {
     await waitFor(() => expect(screen.getByTestId("btn-theme")).toHaveAttribute("aria-label", "切换到浅色"));
   });
 
-  it("Esc 先关最上层浮层，再收结果（§3.2）", async () => {
+  it("Esc 先关最上层浮层，再把页签拨回「导入」（§3.2 + 用户 2026-12-12T15:18）", async () => {
     const click = user();
     renderApp();
     await click.click(screen.getByTestId("import-file"));
@@ -232,7 +232,8 @@ describe("设置与主题（§2.10 / §5.5）", () => {
     expect(screen.queryByRole("dialog", { name: "设置" })).toBeNull();
     expect(screen.getByTestId("app")).toHaveAttribute("data-screen", "result");
     await click.keyboard("{Escape}");
-    await waitFor(() => expect(screen.getByTestId("app")).toHaveAttribute("data-screen", "picker"));
+    await waitFor(() => expect(screen.getByTestId("tab-import")).toHaveAttribute("aria-selected", "true"));
+    expect(screen.getByTestId("app")).toHaveAttribute("data-screen", "result");
   });
 });
 
@@ -271,6 +272,57 @@ describe("Android 返回键（用户 2026-12-12 新范围）", () => {
     renderApp();
     await waitFor(() => expect(getBackend().setBackConsumable).toHaveBeenCalled());
     expect(getBackend().setBackConsumable).toHaveBeenLastCalledWith(false);
+  });
+
+  it("结果态告诉后端「这一下我能处理」（consumable=true）", async () => {
+    const click = user();
+    setEnv(360, 800, ANDROID_UA);
+    getBackend().tauri = true;
+    getBackend().pickImageAsDataUrl.mockResolvedValue("data:image/png;base64,AA");
+    renderApp();
+    await click.click(screen.getByTestId("import-file"));
+    await finishRecognition();
+    await waitFor(() => expect(getBackend().setBackConsumable).toHaveBeenLastCalledWith(true));
+  }, 15000);
+
+  it("设置浮层开着按返回：先关浮层，结果不动（与 Esc 同义）", async () => {
+    const click = user();
+    setEnv(360, 800, ANDROID_UA);
+    renderApp();
+    await click.click(screen.getByTestId("import-file"));
+    await finishRecognition();
+    await click.click(screen.getByTestId("btn-settings"));
+    await waitFor(() => expect(getBackend().backHandler).not.toBeNull());
+    await act(async () => {
+      getBackend().backHandler?.();
+    });
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "设置" })).toBeNull());
+    expect(screen.getByTestId("app")).toHaveAttribute("data-screen", "result");
+  });
+
+  it("相机层开着按返回：关相机层，不退出", async () => {
+    const click = user();
+    setEnv(360, 800, ANDROID_UA);
+    renderApp();
+    await click.click(screen.getByTestId("import-camera"));
+    expect(screen.getByTestId("camera")).toBeInTheDocument();
+    await waitFor(() => expect(getBackend().backHandler).not.toBeNull());
+    await act(async () => {
+      getBackend().backHandler?.();
+    });
+    await waitFor(() => expect(screen.queryByTestId("camera")).toBeNull());
+    expect(screen.getByTestId("app")).toHaveAttribute("data-screen", "picker");
+  });
+
+  it("竖屏结果态按 Esc 与按返回同义：回选择器", async () => {
+    const click = user();
+    setEnv(360, 800, ANDROID_UA);
+    renderApp();
+    await click.click(screen.getByTestId("import-file"));
+    await finishRecognition();
+    await click.keyboard("{Escape}");
+    await waitFor(() => expect(screen.getByTestId("app")).toHaveAttribute("data-screen", "picker"));
+    expect(screen.getByTestId("import-rerun")).toBeInTheDocument();
   });
 });
 

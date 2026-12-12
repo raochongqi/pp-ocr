@@ -7,7 +7,6 @@ import LinearProgress from "@mui/material/LinearProgress";
 export type RunningBlockProps = {
   onCancel: () => void;
   /** 下安全区，按钮让位 */
-  safeBottom: number;
 };
 
 /**
@@ -19,7 +18,7 @@ export function RunningBlock(props: RunningBlockProps) {
   return (
     <Box
       data-testid="running-block"
-      sx={{ display: "flex", flexDirection: "column", flex: 1, minHeight: 0, pb: `${props.safeBottom}px` }}
+      sx={{ display: "flex", flexDirection: "column", flex: 1, minHeight: 0 }}
     >
       <Box sx={{ display: "flex", alignItems: "baseline", gap: 1, px: 2.5, pt: 2 }}>
         <Typography variant="h6" component="span" data-testid="running-title">

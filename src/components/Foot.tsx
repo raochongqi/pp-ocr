@@ -7,7 +7,6 @@ export type FootProps = {
   disabled: boolean;
   /** 刚复制过：文案变「已复制」 */
   copiedAll: boolean;
-  safeBottom: number;
   onCopyAll: () => void;
 };
 
@@ -20,14 +19,13 @@ export function Foot(props: FootProps) {
   return (
     <Box
       data-testid="foot"
-      sx={(theme) => ({
+      sx={{
         flex: "0 0 auto",
         borderTop: 1,
         borderColor: "divider",
         p: 1.75,
-        pb: `calc(${theme.spacing(1.75)} + ${props.safeBottom}px)`,
         bgcolor: "background.paper",
-      })}
+      }}
     >
       <Button fullWidth variant="contained" data-testid="btn-copy-all" disabled={props.disabled} onClick={props.onCopyAll} sx={{ minHeight: 44 }}>
         {props.copiedAll ? "已复制" : "复制全部"}

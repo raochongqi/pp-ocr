@@ -12,7 +12,6 @@ export type SheetProps = {
   height: number;
   /** 是否显示把手（竖屏结果态） */
   handle: boolean;
-  safeBottom: number;
   /** 下拉超过阈值时回调，由 App 回选择器 */
   onDragClose: () => void;
   children: ReactNode;

@@ -57,11 +57,29 @@ fn frontend_commands_are_registered_in_backend() {
 #[test]
 fn frontend_arguments_use_camel_case_mapped_to_snake_case() {
     let ipc = read("src/ipc.ts");
-    for arg in ["dataUrl", "model", "layout", "color", "light"] {
+    for arg in [
+        "dataUrl",
+        "model",
+        "layout",
+        "status",
+        "nav",
+        "statusLight",
+        "navLight",
+        "consumable",
+    ] {
         assert!(ipc.contains(&format!("{arg}:")), "ipc.ts 里没有参数 {arg}");
     }
     let lib = read("src-tauri/src/lib.rs");
-    for param in ["data_url: String", "model: String", "layout: bool", "color: u32", "light: bool"] {
+    for param in [
+        "data_url: String",
+        "model: String",
+        "layout: bool",
+        "status: u32",
+        "nav: u32",
+        "status_light: bool",
+        "nav_light: bool",
+        "consumable: bool",
+    ] {
         assert!(lib.contains(param), "lib.rs 的命令签名里没有 {param}");
     }
 }

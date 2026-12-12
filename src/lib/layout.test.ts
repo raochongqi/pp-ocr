@@ -1,14 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { MIN_BODY, TOP_BAR, computeLayout, readLayoutEnv } from "./layout";
 
-/** 造一份竖屏 Android 环境；安全区默认 0（旧内核读不到 env 时就是这个样子） */
+/** 造一份竖屏 Android 环境；视口高就是内容高（系统栏已由系统让位） */
 const portrait = (over: Partial<Parameters<typeof computeLayout>[0]> = {}) => ({
   width: 360,
   height: 800,
   android: true,
   landscape: false,
-  safeTop: 0,
-  safeBottom: 0,
   ...over,
 });
 
@@ -28,42 +26,36 @@ describe("computeLayout 形态判定", () => {
 });
 
 describe("computeLayout 竖屏算式（设计稿 §5.4）", () => {
-  it("没有安全区时回到设计件的数字：抽屉 2H/3、取景区 H/3 − 顶栏", () => {
+  it("视口 800：抽屉 2H/3、取景区 H/3 − 顶栏 64", () => {
     const l = computeLayout(portrait());
-    expect(l.topBarH).toBe(TOP_BAR);
+    expect(l.topBarH).toBe(64);
+    expect(TOP_BAR).toBe(64);
     expect(l.contentH).toBe(800);
-    expect(l.bodyH).toBe(800 - TOP_BAR);
+    expect(l.bodyH).toBe(800 - 64);
     expect(l.drawerH).toBeCloseTo(533.33, 1);
-    expect(l.stageH).toBeCloseTo(800 - TOP_BAR - 533.33, 1);
-    expect(l.stageH + l.drawerH).toBeCloseTo(800 - TOP_BAR, 1);
+    expect(l.stageH).toBeCloseTo(800 / 3 - 64, 1);
+    expect(l.stageH + l.drawerH).toBeCloseTo(800 - 64, 1);
   });
 
-  it("三等分的基数是扣掉上下安全区之后的内容高（用户 2026-12-12 裁决）", () => {
-    const l = computeLayout(portrait({ safeTop: 24, safeBottom: 48 }));
+  it("真机让位后视口 728：抽屉 485.33、取景区 178.67（顶栏 64 算在 1/3 里）", () => {
+    const l = computeLayout(portrait({ height: 728 }));
     expect(l.contentH).toBe(728);
-    expect(l.topBarH).toBe(TOP_BAR + 24);
-    expect(l.bodyH).toBe(728 - TOP_BAR);
+    expect(l.topBarH).toBe(64);
     expect(l.drawerH).toBeCloseTo(485.33, 1);
-    expect(l.stageH).toBeCloseTo(728 - TOP_BAR - 485.33, 1);
-  });
-
-  it("安全区高度是运行时读出来的，不是常量：换一组安全区，尺寸跟着变", () => {
-    const gesture = computeLayout(portrait({ safeTop: 28, safeBottom: 20 }));
-    const threeKeys = computeLayout(portrait({ safeTop: 24, safeBottom: 48 }));
-    expect(gesture.contentH).toBe(752);
-    expect(threeKeys.contentH).toBe(728);
-    expect(gesture.drawerH).not.toBeCloseTo(threeKeys.drawerH, 1);
+    expect(l.stageH).toBeCloseTo(728 / 3 - 64, 1);
+    expect(l.stageH).toBeCloseTo(178.67, 1);
   });
 
   it("导入面板是内容撑开的：面板高进算式，取景区与底层垫高跟着变", () => {
-    const l = computeLayout(portrait({ safeTop: 24, safeBottom: 48 }), { importPanelH: 367 });
-    expect(l.pickerStageH).toBe(728 - TOP_BAR - 367);
+    const l = computeLayout(portrait({ height: 728 }), { importPanelH: 367 });
+    expect(l.pickerStageH).toBe(728 - 64 - 367);
     expect(l.basePad).toBeCloseTo(485.33 - 367, 1);
+    expect(l.importMaxH).toBeCloseTo((728 * 2) / 3, 1);
   });
 
   it("量不到面板高（如还没渲染）时按 0 算，不会算成负数", () => {
     const l = computeLayout(portrait());
-    expect(l.pickerStageH).toBe(800 - TOP_BAR);
+    expect(l.pickerStageH).toBe(800 - 64);
     expect(l.basePad).toBeCloseTo(533.33, 1);
   });
 
@@ -98,7 +90,7 @@ describe("computeLayout 分栏算式（设计稿 §1.2）", () => {
   });
 
   it("分栏形态没有抽屉与垫高", () => {
-    const l = computeLayout(portrait({ width: 1280, height: 800, android: false, safeTop: 24, safeBottom: 48 }), { importPanelH: 300 });
+    const l = computeLayout(portrait({ width: 1280, height: 800, android: false }), { importPanelH: 300 });
     expect(l.drawerH).toBe(0);
     expect(l.basePad).toBe(0);
     expect(l.stageH).toBe(l.bodyH);
@@ -106,22 +98,16 @@ describe("computeLayout 分栏算式（设计稿 §1.2）", () => {
 });
 
 describe("readLayoutEnv", () => {
-  it("按 UA 认 Android、按宽高认横屏，安全区原样传", () => {
-    const env = readLayoutEnv({
-      width: 800,
-      height: 360,
-      userAgent: "Mozilla/5.0 (Linux; Android 9; Pixel)",
-      safeTop: 24,
-      safeBottom: 48,
-    });
-    expect(env).toEqual({ width: 800, height: 360, android: true, landscape: true, safeTop: 24, safeBottom: 48 });
+  it("按 UA 认 Android、按宽高认横屏", () => {
+    const env = readLayoutEnv({ width: 800, height: 360, userAgent: "Mozilla/5.0 (Linux; Android 9; Pixel)" });
+    expect(env).toEqual({ width: 800, height: 360, android: true, landscape: true });
   });
 
   it("桌面 UA 不算 Android，宽高比照样判横竖", () => {
-    const wide = readLayoutEnv({ width: 1280, height: 800, userAgent: "Mozilla/5.0 (Windows NT 10.0)", safeTop: 0, safeBottom: 0 });
+    const wide = readLayoutEnv({ width: 1280, height: 800, userAgent: "Mozilla/5.0 (Windows NT 10.0)" });
     expect(wide.android).toBe(false);
     expect(wide.landscape).toBe(true);
-    const tall = readLayoutEnv({ width: 800, height: 1200, userAgent: "Mozilla/5.0 (Windows NT 10.0)", safeTop: 0, safeBottom: 0 });
+    const tall = readLayoutEnv({ width: 800, height: 1200, userAgent: "Mozilla/5.0 (Windows NT 10.0)" });
     expect(tall.landscape).toBe(false);
   });
 });

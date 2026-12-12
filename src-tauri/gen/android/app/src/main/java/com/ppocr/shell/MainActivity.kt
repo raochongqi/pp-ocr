@@ -26,22 +26,30 @@ class MainActivity : TauriActivity() {
     private var instance: MainActivity? = null
 
     /**
-     * 设置状态栏与导航栏颜色。
+     * 设置状态栏与导航栏的颜色与图标亮度。
      *
-     * @param color 0xRRGGBB
-     * @param light 是否使用深色图标
+     * 关掉 edge-to-edge 后两条栏由系统绘制、不再被 WebView 盖住，
+     * 所以各自跟自己旁边那一块对齐：状态栏贴顶栏，导航栏贴页面底色。
+     *
+     * @param status 状态栏颜色 0xAARRGGBB
+     * @param nav 导航栏颜色 0xAARRGGBB
+     * @param statusLight 状态栏是否用深色图标（浅色底传 true）
+     * @param navLight 导航栏是否用深色图标
      */
     @JvmStatic
-    fun setSystemBars(color: Int, light: Boolean) {
+    fun setSystemBars(status: Int, nav: Int, statusLight: Boolean, navLight: Boolean) {
       val activity = instance ?: return
       activity.runOnUiThread {
         val window = activity.window
-        window.statusBarColor = color
-        window.navigationBarColor = color
-        val flags = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
+        window.statusBarColor = status
+        window.navigationBarColor = nav
         val current = window.decorView.systemUiVisibility
-        window.decorView.systemUiVisibility =
-          if (light) current or flags else current and flags.inv()
+        val statusFlag = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
+        val navFlag = View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
+        var flags = current
+        flags = if (statusLight) flags or statusFlag else flags and statusFlag.inv()
+        flags = if (navLight) flags or navFlag else flags and navFlag.inv()
+        window.decorView.systemUiVisibility = flags
       }
     }
   }

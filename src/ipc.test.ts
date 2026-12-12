@@ -44,10 +44,15 @@ describe("命令调用形状（接缝：前端 → 后端）", () => {
     });
   });
 
-  it("set_system_bars 传 color / light", async () => {
+  it("set_system_bars 传两条栏各自的颜色与图标亮度", async () => {
     invokeMock.mockResolvedValue(null);
-    await setSystemBars({ color: 0x15171b, light: false });
-    expect(invokeMock).toHaveBeenCalledWith("set_system_bars", { color: 0x15171b, light: false });
+    await setSystemBars({ status: 0x15171b, nav: 0xfafafa, statusLight: false, navLight: true });
+    expect(invokeMock).toHaveBeenCalledWith("set_system_bars", {
+      status: 0x15171b,
+      nav: 0xfafafa,
+      statusLight: false,
+      navLight: true,
+    });
   });
 
   it("命令名表就是后端 handler 表里那几条", () => {

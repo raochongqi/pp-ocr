@@ -10,17 +10,20 @@ const bar = (over: Partial<Parameters<typeof TopBar>[0]> = {}) => ({
   loading: false,
   running: false,
   dark: false,
-  height: 54,
-  safeTop: 0,
   onToggleTheme: vi.fn(),
   onOpenSettings: vi.fn(),
   ...over,
 });
 
 describe("TopBar", () => {
-  it("顶栏固定 64（MUI 默认手机 56，媒体查询会被 !important 压住）", () => {
-    renderWithTheme(<TopBar {...bar({ height: 64, safeTop: 0 })} />);
+  it("顶栏钉死 64（MUI 默认手机 56 / 横屏 48，媒体查询会被 !important 压住）", () => {
+    renderWithTheme(<TopBar {...bar()} />);
     expect(getComputedStyle(screen.getByTestId("topbar-toolbar")).minHeight).toBe("64px");
+  });
+
+  it("顶栏底色与状态栏同源：浅色取 primary，深色取页面底色", () => {
+    renderWithTheme(<TopBar {...bar()} />);
+    expect(getComputedStyle(screen.getByTestId("topbar")).backgroundColor).toBe("rgb(25, 118, 210)");
   });
 
   it("显示应用名与状态文案", () => {

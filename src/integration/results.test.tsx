@@ -113,12 +113,13 @@ describe("结果区（§2.5 / §2.6 / §2.15）", () => {
     expect(getComputedStyle(screen.getByTestId("result-count")).userSelect).not.toBe("text");
   });
 
-  it("按 Esc 回选择器，图片保留可重新识别（T5；用户 2026-12-12 定：没有「换一张」）", async () => {
+  it("按 Esc 把页签拨回「导入」，结果不丢（T5；用户 2026-12-12 定：没有「换一张」）", async () => {
     const click = user();
     await openResult(click);
     expect(screen.queryByTestId("btn-swap")).toBeNull();
     await click.keyboard("{Escape}");
-    await waitFor(() => expect(screen.getByTestId("app")).toHaveAttribute("data-screen", "picker"));
+    await waitFor(() => expect(screen.getByTestId("tab-import")).toHaveAttribute("aria-selected", "true"));
+    expect(screen.getByTestId("app")).toHaveAttribute("data-screen", "result");
     expect(screen.getByTestId("import-rerun")).toBeInTheDocument();
   });
 

@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { renderApp, resetBackend, setEnv } from "./helpers";
+import { getBackend, renderApp, resetBackend, setEnv } from "./helpers";
 
 const user = () => userEvent.setup();
 
@@ -56,5 +56,32 @@ describe("深 / 浅色（§5.5）", () => {
     window.matchMedia = undefined as unknown as typeof window.matchMedia;
     renderApp();
     expect(screen.getByTestId("btn-theme")).toHaveAttribute("aria-label", "切换到深色");
+  });
+
+  it("浅色下系统栏：状态栏贴顶栏的 primary，导航栏贴页面白底，图标都够对比", async () => {
+    const backend = getBackend();
+    backend.tauri = true;
+    renderApp();
+    await waitFor(() => expect(backend.setSystemBars).toHaveBeenCalled());
+    expect(backend.setSystemBars).toHaveBeenLastCalledWith({
+      status: 0x1976d2,
+      nav: 0xffffff,
+      statusLight: false,
+      navLight: true,
+    });
+  });
+
+  it("深色下系统栏：状态栏贴顶栏的页面底色，不是浅色的 primary", async () => {
+    window.localStorage.setItem("ppocr-theme", "dark");
+    const backend = getBackend();
+    backend.tauri = true;
+    renderApp();
+    await waitFor(() => expect(backend.setSystemBars).toHaveBeenCalled());
+    expect(backend.setSystemBars).toHaveBeenLastCalledWith({
+      status: 0x121212,
+      nav: 0x121212,
+      statusLight: false,
+      navLight: false,
+    });
   });
 });
