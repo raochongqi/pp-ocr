@@ -48,8 +48,10 @@ export function TopBar(props: TopBarProps) {
     <AppBar position="static" elevation={0} data-testid="topbar" sx={{ flex: "0 0 auto" }}>
       <Toolbar
         disableGutters
+        data-testid="topbar-toolbar"
+        // MUI Toolbar 自带 sm / landscape 的 min-height，且是后置媒体查询；行内样式才压得住
+        style={{ minHeight: props.height, height: props.height }}
         sx={{
-          minHeight: props.height,
           pt: `${props.safeTop}px`,
           px: 2.5,
           gap: 1.25,
@@ -62,13 +64,13 @@ export function TopBar(props: TopBarProps) {
         </Typography>
         <Box
           data-testid="topbar-dot"
-          sx={{
-            width: 5,
-            height: 5,
+          sx={(theme) => ({
+            width: theme.spacing(0.75),
+            height: theme.spacing(0.75),
             borderRadius: "50%",
             bgcolor: "primary.main",
             animation: props.loading ? `${breathe} 1200ms ease-in-out infinite` : "none",
-          }}
+          })}
         />
         <Typography variant="caption" color="text.secondary" data-testid="topbar-status">
           {props.status}

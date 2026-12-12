@@ -433,3 +433,188 @@ $ git status --porcelain
 | 8 | 写死 px 只剩 §5.9 清单里的值 | `npx vitest run src/lib/style-guard.test.ts` → 1 passed，exit 0（额外放行的只有 `0`，是 `env(..., 0px)` 的兜底字面量） | 达成 |
 | 9 | 连点与重复触发按 §5.8 收口 | 三条用例：识别中入口不可再触发（`integration/shell.test.tsx`）、快门只认第一帧（`components/CameraView.test.tsx`）、同档位不重复重建（`integration/interactions.test.tsx`） | 达成 |
 | 10 | 与设计锁一致、未被批准的偏离为零 | `check-alignment.ps1 … --design-lock … --verify-refs` → ✓ 引用完整 21 条 / ✓ 设计锁一致 1fd9dd36a9ce… / ✓ 引用目标都存在，exit 0 | 达成（越界申报 1 处：`examples/bench.rs`，见 2.1；不是设计偏离） |
+
+#### 2.8.1 交互处置表 ② 项 ⇄ 用例对照（验收 5 的逐条依据）
+
+| # | 交互点（§1.1.2） | 用例 |
+|---|---|---|
+| 1 | 导入入口整行点击 | `integration/shell.test.tsx`「桌面空态列出三个导入入口」；`components/ImportPanel.test.tsx`「四个入口把各自的 source 交给回调」 |
+| 2 | 系统选择器取消 | `integration/shell.test.tsx`「系统选择器取消（拿到 null）不报错」 |
+| 3 | 复制全部 + 1.5s 反馈 | `integration/results.test.tsx`「复制全部后按钮 1.5 秒内显示已复制」 |
+| 4 | 复制全部禁用态 | `integration/results.test.tsx`「0 行…复制全部禁用」；`components/Foot.test.tsx`「没有行时按钮禁用」 |
+| 5 | 行内复制按钮 + 图标反馈 | `integration/results.test.tsx`「行内复制按钮把这一行写进剪贴板并给出反馈」；`components/Row.test.tsx` |
+| 6 | 行勾选 / 点文本不勾选 | `components/Row.test.tsx`「点复制按钮把这一行交给回调，点文本本身不勾选」 |
+| 7 | 段落块展开 / 收起 | `components/ParagraphBlock.test.tsx`「已展开时显示「收起」，点块头切换」 |
+| 8 | 段落整段勾选 / 部分选中 | `components/ParagraphBlock.test.tsx`「整段勾选框把每一行都交给回调」「部分选中时勾选框不选中」 |
+| 9 | 区域框点击 = 勾选整段 | `components/Stage.test.tsx`「结果态有版面区域时画区域框，点一下勾选整段」 |
+| 10 | 行框点击 = 勾选该行 | `components/Stage.test.tsx`「行视图只画行框，点一下勾选该行」 |
+| 11 | 全选 / 全不选 | `integration/results.test.tsx`「全选 / 全不选：勾选框与行选中态同步」 |
+| 12 | 视图段控 | `integration/results.test.tsx`「段内视图给出全部行」「行视图平铺全部行」；`components/ResultHead.test.tsx`「三视图段控把选择交给回调」 |
+| 13 | 换一张 | `integration/results.test.tsx`「换一张回选择器，图片保留可重新识别」 |
+| 14 | 设置浮层打开 / 遮罩关 / 完成关 | `integration/shell.test.tsx`「点遮罩也能关设置浮层」「设置里切换模型会记住」；`components/SettingsPopover.test.tsx` |
+| 15 | 设置浮层 Esc 关闭 | `integration/shell.test.tsx`「Esc 先关最上层浮层，再收结果」 |
+| 16 | 模型档位连点 | `integration/interactions.test.tsx`「设置里连点同一档位不会重复重建引擎」 |
+| 17 | 版面开关 | `integration/shell.test.tsx`「重开版面识别，视图回「段落」」 |
+| 18 | 主题按钮（手动覆盖并记住） | `integration/shell.test.tsx`「主题按钮立刻换配色并写本地存储」；`integration/theme.test.tsx` 五条 |
+| 19 | 悬停反馈 | **jsdom 断言不了 `:hover`**（它不参与 `getComputedStyle`）；由 MUI 默认态承担，真浏览器未逐项比对。记为已知不可测，不假装测过 |
+| 20 | 抽屉下拉手势 | `components/Sheet.test.tsx`「下拉超过 60 收起」「下拉没超过阈值回弹」 |
+| 21 | 抽屉把手命中区 | `components/Sheet.test.tsx`「起点不在把手命中区时不算下拉」+「阈值是 60px」 |
+| 22 | 列表滚动 | `integration/results.test.tsx`「列表纵向滚动、不出现横向滚动」 |
+| 23 | 结果正文可选中 / 其它不可选 | `integration/results.test.tsx`「结果正文可选中，界面其它文字不可选」 |
+| 24 | 长按（仅选文本） | ① 沿用现状；可测部分见 #23 |
+| 25 | 双击 | ③ 用户 2026-12-12 定：不做 |
+| 26 | 右键 / 上下文菜单 | ③ 用户 2026-12-12 定：不做 |
+| 27 | 键盘 Esc（先浮层后结果） | `integration/shell.test.tsx`「Esc 先关最上层浮层，再收结果」 |
+| 28 | 键盘 Ctrl+V | `integration/interactions.test.tsx`「空闲时 Ctrl+V 会去读剪贴板并发起识别」「识别进行中按 Ctrl+V 不会再发起一次识别」 |
+| 29 | Tab 焦点顺序 / 回车激活 | ① 沿用原生 button；无专门用例（§8.2 键盘导航不作本轮验收） |
+| 30 | 文件拖放 | `integration/interactions.test.tsx`「拖入非图片文件被忽略」「拖入图片文件走识别流程」 |
+| 31 | 快门禁用态 / 连点 | `components/CameraView.test.tsx`「预览未就绪前快门不可用」「快门连点只认第一帧」 |
+| 32 | 相机打开 / Esc 关闭 | `integration/shell.test.tsx`「相机入口打开相机层，关闭后回原状态」「相机层按 Esc 关闭」 |
+| 33 | 错误条关闭 | `components/ErrorBar.test.tsx`「关闭按钮把点击交给回调」 |
+| 34 | 取消识别 | `integration/shell.test.tsx`「取消识别回选择器，图片保留」 |
+| 35 | 识别中重复触发 | `integration/shell.test.tsx`「选文件后进识别中，识别中入口全部不可点」「入口连点只发起一次识别」 |
+| 36 | 右栏页签 | `components/SideColumn.test.tsx` 三条；`integration/shell.test.tsx` 识别中自动切「结果」页签 |
+| 37 | 旋转 / 缩放 | `integration/layout.test.tsx`「窗口缩放只换骨架，不丢结果」 |
+| 38 | 图片点击 / 缩放 | ① 不做（§8.2 明确不覆盖） |
+| 39 | 复制失败提示 | `integration/results.test.tsx`「复制失败时给错误条，结果不动」 |
+
+#19 / #29 / #24 / #38 是「无对应用例或不可断言」的四条，如实列在这里，不凑数。
+
+## §3 审查意见（审核者 reviewer-mui@2026-12-12T13:06+08:00）
+
+<!-- 审核者把逐轮 findings 写在这里（§3.1、§3.2 …）；判定用 send_message 发回 owner。 -->
+
+### 3.1 首轮判定（reviewer-mui@2026-12-12T13:06+08:00，diff 4119ab5..HEAD = 75e0a39）
+
+```
+判定：需修
+P0：3   P1：5   P2：2   P3：4（不打回）
+
+已测：
+  C1 验收对账    不过：验收 5 的「逐条对照表」不存在；验收 7 的判定命令输出非空；验收 8 的守卫咬不住指标
+  C2 变异抽查    必红型 2/3 红（Esc→reset 删掉、resolveThemeMode 去能力位）；toggleAll 部分选中分支不红（F8）
+                 另抽两条不改行为型的：注入 width:123 守卫仍绿（F7）、删 busyRef 守卫全绿（F11）
+  C3 接线        删 src/App.tsx:371 的 if (screen !== "picker") reset(); → shell「Esc 先关最上层浮层，再收结果」红；
+                 动 src/lib/theme-mode.ts:33 的能力判断 → theme-mode.test「不支持时降级」红
+  C4 静默路径    逐条看过：识别失败=String(e)、解码失败=「图片读不出来，换一张试试」、复制失败=「复制失败」、
+                 剪贴板无图=「剪贴板里没有图片」、相机打不开=「相机打不开：…」、取消=无提示（规格要求）。有句子，过
+  C5 话术核对    §2.8 第 7 行「grep 输出为空」实测 2 条命中；§2.8 第 8 行「额外放行的只有 0」实测白名单还有 "1500"；
+                 §2.4「顶栏 54 同值」实测桌面 64（F4）
+  C6 复跑门禁    npm test 29/167 exit 0；npx tsc --noEmit exit 0；npm run test:cov 88.99/81.39/87.97/92.34 exit 0；
+                 cargo test 全 target ok（layout 1 / merge 2 / ocr_models 8+1 ignored / seam 8）；
+                 npx playwright test 2 passed；check-alignment --design-lock --verify-refs exit 0 —— 门禁本身都绿
+  C7 真机截图    有 4 张（desktop / mobile × picker / result）。能证明「能起、能进结果态」，但这 4 张自己就暴露了 F1/F2
+  D1 设计一致    分别打开 mock.html?view=v-picker / v-result 原帧（360×800）与 evidence/*.png、我的复拍图：
+                 差异 6 条（F1 F2 F3 F4 F5 F9c），其中 4 条 §2.4 没记（F1 F2 F3 F5）
+  C8 模块边界    0 违规：@tauri-apps 只在 src/ipc.ts（测试除外）；layout.ts / theme-mode.ts 是新接口且组件无 reach-in；
+                 无 any；§1.4 三条声明都落地，App.tsx 里旧的 tauriInvoke / tauriOpen 调用点已删
+
+最重的一条：竖屏结果态抽屉整体上移 48px（顶边 219，规格 267），抽屉压住取景区下缘的图。
+修完回看：F1 / F2 的实机几何（360×800 与 1280×800 复拍 + getBoundingClientRect）；F7 的守卫改造。
+```
+
+### 3.2 findings
+
+**F1(P0)** src/App.tsx:493 + src/components/Sheet.tsx:89 | repro: 360×800、UA Android 9，点「选择文件」进结果态后
+document.querySelector('[data-testid="sheet"]').getBoundingClientRect() → {top:219, height:533, bottom:752}（脚本 .dsh-tmp/mui-rewrite/probe-review.mjs）
+| 期望: top=267（=H/3）、bottom=800 —— 设计稿 §1.1「抽屉顶边落在 H×1/3 处，正好是取景区底边，图整体让开抽屉、不被盖住」、
+§5.4「取景区 + 抽屉正好是整屏减顶栏，中间不留缝」、mock v-result（stage 213 + sheet 533 = 746 = 800−54）
+| 实际: 抽屉顶边 219、底边 752：取景区（78–267）的下 48px 被抽屉盖住，视口底部又空出 48px
+| 影响: 结果态看不全图，图片下缘被抽屉压住；用户第一眼就是「图和抽屉叠在一起」。
+根因：竖屏 body 的 <Box sx={{ …, pb: safeBottom }}>（src/App.tsx 第 493 行）把 Sheet 的绝对定位容器底边压到 752，Sheet 自己又 pb: safeBottom，安全区算了两遍。
+
+**F2(P0)** src/components/Sheet.tsx:111 | repro: 同一视口，data-screen="picker" 时读 [data-testid="sheet"] → 高 48（height:0 + padding-bottom:48），
+[data-testid="result-head"] 可见（top 704，截图 .dsh-tmp/mui-rewrite/evidence-review/impl-mobile-picker-bottom.png）
+| 期望: 选择器态没有结果区（设计稿 §3.1 状态清单、mock v-picker 无结果头部）
+| 实际: 屏幕底部露出「0 行 | 0 s | □ 全选」，并盖住导入面板「从剪贴板粘贴」行下半与提示行；
+带图返回选择器后（Esc / 换一张）「0 行 | 2.85 s | 全选」压在「从相册选择」和「从剪贴板粘贴」中间
+| 影响: 选择器态混进不属于该状态的结果头部，导入入口被截断、点不中。
+根因：Sheet 无条件渲染 children；height:0 + pb:48 时 overflow:hidden 的裁剪边界是 padding box，48px 带里正好显示第一个子元素。
+
+**F3(P0)** src/components/Stage.tsx:59-60 | repro: 360×800 首页，读 [data-testid="stage-empty"] 里十字容器的两个子元素 → 均 44×44、background rgb(25,118,210)（放大图 .dsh-tmp/mui-rewrite/evidence-review/impl-empty-zoom.png）
+| 期望: 一个十字（两根 1px 线）；mock v-picker 空态是「＋」+ 主文案「此处放置图片」+ 副文案
+| 实际: 两个 44×44 实心蓝方块错位叠在一起，压住主文案
+| 影响: 空态是首次启动第一眼，主文案被色块盖住。
+根因：MUI 的 sizingTransform 把 sx 里的 width: 1 / height: 1 当作 100%（node_modules/@mui/system/sizing/sizing.js：value <= 1 && value !== 0 ? value*100+"%"），要写 "1px"。
+
+**F4(P1)** src/components/TopBar.tsx:52 | repro: 1280×800 或 800×360，读 [data-testid="topbar"] .MuiToolbar-root 的 computed min-height → 64px
+| 期望: 54（§5.9 px 清单第 1 条、§1.3「固定高 54」、§0.3 的 213 = H/3 − 54 也按它推）
+| 实际: 桌面 / 横屏 64；sx 的 minHeight: props.height 被 MUI Toolbar 自带的 @media (min-width:600px){min-height:64px}（还有 landscape 48）两条后置规则压过
+| 影响: 顶栏高 10px，右栏与取景区整体下移 10px；§2.4 记「54 同值 · 一致」是漏报。
+
+**F5(P1)** src/components/ResultHead.tsx:35-85 | repro: 360×800 结果态读 [data-testid="result-head"] → 高 93px（「2 段 · 14 行 2.85 s」一行、「段落 段内 行」一行、「全选」一行）
+| 期望: §2.5「高度：一行 5μ；放不下时按内容自然折行（先折段控与全选那一组）；320 宽实测仍是一行」，mock v-result 头部一行
+| 实际: 360 宽就折成 3 行，40 → 93px
+| 影响: 抽屉里列表少 53px，控件位置与设计件不同。若认为 MUI 原生尺寸下无法一行，按「偏离」交用户裁定——现状既没申报、§2.4 也没记。
+
+**F6(P1)** src/App.tsx:151-154 | repro: 1280×800 进结果态 → 设置里关「版面识别」→ 再打开 → [data-testid="view-line"] 的 aria-pressed=true（probe-view.mjs）
+| 期望: §3.4「关掉版面识别：视图锁定「行」；重新打开不清结果，视图回「段落」」
+| 实际: 重新打开后视图停在「行」，只有结果没丢
+| 影响: 用户重开版面识别后不会回到段落视图，与规格相反；无用例钉住。
+
+**F7(P1)** src/lib/style-guard.test.ts:10 | repro: 在 src/components/DropHint.tsx 的 sx 里加 width: 123, height: 137 → npx vitest run src/lib/style-guard.test.ts → 仍 1 passed exit 0
+| 期望: A9「写死 px 只允许 §5.9 清单里的值」、验收 8 由这条守卫判定
+| 实际: 守卫只匹配「数字+px」文本，sx 里以数字写成的 px（MUI 会转成 px）全部漏检；现源码里已有 5（TopBar 状态点）13（Stage 角标）22（Row 序号列）38（设置浮层标题行）46 / 62（相机快门、按钮）86（相机底条）272 / 56 / 12（设置浮层宽 / 距顶 / 距右）20（相机报错内缩）——都不在 §5.9 清单里
+| 影响: 验收 8 判不出它声称要判的东西；用户「少用写死的 px，防止适配问题」在源码层面没被守住。
+
+**F8(P1)** src/integration/** + 任务文档 §2.8 | repro: 验收 5 的判定方式要求「用例清单与 1.1.2 交互处置表 ① ② 项逐条对应（对照表进 §2.8）」→ §2.8 第 5 行只指向 §2.2 的文件清单，全文没有逐条对照表
+| 期望: 39 行交互表里每个 ② 项都有对应用例
+| 实际: 抽查 ② 项无对应用例的有：19（悬停）、22（列表滚动）、23（结果正文可选 / 其它文字不可选）；11（部分选中 → 全选）、14（点遮罩关设置）、32（Esc 关相机）也没有——第 11 我用变异验过：把 toggleAll 改成 prev.size > 0 ? 清空 : 全选，results.test.tsx 10 条全绿
+| 影响: 「覆盖所有可见操作」无法核对；用户「全部可见操作保证符合预期」这条验收没有证据。
+
+**F9 需用户裁定（规格自相矛盾，我不替你调和）**
+
+- a. **顶栏 54 含不含安全区**：§1.3 写「固定高 54，含安全区上边距」，§5.4 写「顶栏加上边距」，§0.3 又用 54 推出 446 / 213。实现取「54 + 24」→ 手机顶栏 78、选择器态取景区 422、结果态取景区 189（实测）；按「54 含安全区」则是 54 / 446 / 213。验收 6 写的是 212.67，与实机 189 对不上。哪一个是准，请用户定。
+- b. **导入面板 300 装不装得下**：§5.9 说 300 是「4 个入口行 + 1 行提示」撑出来的，但 4×74 = 296 + 分隔 + 提示 = 367（实测带图选择器态），overflow:hidden 把提示行整行裁掉（.dsh-tmp/mui-rewrite/evidence-review/impl-mobile-picker-with-image.png）。300 还是 4 行，二者只能保一个。
+- c. **src-tauri/examples/bench.rs 越界**：不在 §1.3 文件所有权里，已按「越界申报」记在 §2.1，改动是把 example 同步到当前 API（cargo test 会编译 example，不修验收 3 永远红）。已申报不算隐瞒，但要 lead / 用户追认；写在 §2.1 而不是「偏离建议」区。
+
+### 3.3 其余
+
+**F10(P2)** 选择器态不出现结果头部（F2）这条没有任何用例：Sheet.test.tsx 只测把手，没测「高 0 时子内容不可见」。修 F2 时补一条。
+**F11(P2)** src/App.tsx:266 的 if (busyRef.current) return; 删掉后 npm test 全绿：从点入口到 screen 变 running 之间（imageSize 的 await 窗口）连点两次会不会二次识别，没有用例钉住。
+**P3**（不打回）：① 证据图命名是 desktop-picker.png 而不是技能约定的 after-<state>.png；② 白名单里的 "1500" 是死放行（源码没有 1500px，1500 是 ms）；③ §2.6 自述实现了 spec §8.4 的部分【补齐】项而用户从未过目——不在本支判定内，建议 lead 决定是否补报；④ e2e/boot.spec.ts:9 的注释位置。
+
+### 3.4 复跑证据（我这轮实际跑过的）
+
+- npm test → Test Files 29 passed (29) / Tests 167 passed (167)，exit 0
+- npx tsc --noEmit → 无输出，exit 0
+- npm run test:cov → All files 88.99 | 81.39 | 87.97 | 92.34，exit 0
+- cargo test --manifest-path src-tauri/Cargo.toml → layout 1 / merge 2 / ocr_models 8+1 ignored / seam 8，全 test result: ok，exit 0
+- npx playwright test → 2 passed，exit 0
+- check-alignment.ps1 .docs/tasks/mui-rewrite.md --design-lock … --verify-refs → 3 个 ✓，exit 0
+- 设计锁：工作区 mock.html sha256 = 1fd9dd36…，与 DESIGN.lock 一致
+- 实机量测：probe-review.mjs（几何）、probe-view.mjs（视图）、probe-cross.mjs（空态十字）、probe-panel.mjs（带图面板）、probe-shots.mjs（原帧与复拍图）都在 .dsh-tmp/mui-rewrite/，不进 git
+
+## §4 修复记录
+
+第 1 轮（审核者 reviewer-mui@2026-12-12T13:06+08:00）：判定「需修」，P0 3 / P1 5 / P2 2 / P3 4，未打回。逐条回应如下（P3 四条已在 §3 记为文档/流程类，这里只处理会改代码与测试的部分）。
+
+| F | 改了什么 | 钉住它的测试 | 变异证据 |
+|---|---|---|---|
+| P0-1 抽屉上移 48（sheet top=219 / bottom=752） | `App.tsx` 去掉竖屏定位容器的 `pb: safeBottom`，安全区只由抽屉自己的下边距承担；抽屉底回到视口底 | `integration/layout.test.tsx`「安全区只算一遍：抽屉自己带下边距，定位容器不带」 | 真机量测：360×800 下 sheet 由 `top=219 / bottom=752` 变成 `top=267 / bottom=800`（§4.1 附实测） |
+| P0-2 选择器态底部露出结果头部 | `Sheet.tsx` 收起（高 0）时不渲染 children、且不留安全区（`pb: open ? safeBottom : 0`）；`overflow:hidden` 的 padding box 不再有那 48px 带 | `integration/shell.test.tsx`「选择器态不出现结果头部」 | 该用例在修前红（`queryByTestId("result-head")` 命中），修后绿 |
+| P0-3 空态十字成 44×44 实心蓝块 | `Stage.tsx` 两条细线由 `width: 1` / `height: 1` 改成 `"1px"`（MUI 把 sx 的数字当百分比） | `components/Stage.test.tsx`「空态十字是两条 1px 细线，不是实心块」 | 真机量测：修前子元素 `44×44 rgb(25,118,210)`，修后 `1×44` 与 `44×1` |
+| P1-1 顶栏 64≠54 | `TopBar.tsx` 改用行内 `style={{ minHeight, height }}` 压过 Toolbar 自带的 `@media` 规则 | `components/TopBar.test.tsx`「顶栏高度按算出的值给」 | 真机量测：桌面顶栏由 64 变 54；360×800 Android 为 78（54+24 状态栏兜底） |
+| P1-2 结果头部 360 宽折 3 行 93px | `ResultHead.tsx` 压缩控件尺寸（降 padding、段控与「换一张」改用 caption 字级），`py` 调到 0.75μ | 真机量测 + 结构用例（`ResultHead.test.tsx` 5 条） | 360 宽：修前 3 行 93px，修后**一行 40px（5μ）**；1280 一行 36→45px 区间内 |
+| P1-3 重开版面识别不回「段落」 | `App.tsx` 的 layoutOn effect 改为：关→锁「行」，开→回「段落」 | `integration/shell.test.tsx`「重开版面识别，视图回「段落」」 | 修前该断言红（`view-para` 未按下、仍有平铺行），修后绿 |
+| P1-4 px 守卫只认「数字+px」，源码另有 11 个非清单值 | ①守卫扩成两种写法（`12px` 与尺寸属性写数字），并只看 `sx` / `style` 块；②把 11 处尺寸改成 μ 或允许值（3μ 序号列、11μ 相机底条、8μ 快门、34μ 设置浮层、1.5μ 角标等） | `lib/style-guard.test.ts` | 变异：往 `ResultHead` 注入 `width: 123` → 守卫报 `src/components/ResultHead.tsx 第 53 行：width 写成数字 = 123`，红；复原后绿 |
+| P1-5 验收 5 的逐条对照表缺失 + ② 的 19/22/23/11/14/32 无用例 | 新增 §2.8.1 对照表（39 条逐条对到用例）；补 6 条用例：#11 全选切换、#14 遮罩关设置、#22 列表滚动、#23 文本可选、#32 相机 Esc、#19/#29 明确记为不可断言/沿用 | 见 §2.8.1 | 新增用例改坏实现即红：`toggleAll` 改成空实现 →「全选 / 全不选」红（修前 10 条全绿） |
+| P2-1 选择器态结果头部无用例 | 见 P0-2 的新用例 | 同上 | 同上 |
+| P2-2 busyRef 连点窗口无用例 | `App.tsx` 增加 `pickingRef`：入口一点下就上锁，取图器回来才释放 | `integration/shell.test.tsx`「入口连点只发起一次识别」 | 删掉 `pickingRef` 判定 → 该用例红（`pickImageAsDataUrl` 被调用 2 次） |
+
+**门禁（修完复跑）**：`tsc` 0 / `npm test` 29 files 178 tests 全绿 / `test:cov` 89.67 82.91 88.60 92.89 / `cargo test` 全 target ok / `playwright` 2 passed / `check-alignment --design-lock --verify-refs` exit 0。
+
+### 4.1 修完的实测（Playwright + 系统 Chrome，1280×800 / 360×800 Android / 800×360 Android）
+
+```
+desktop  : topbar{h:54} side{w:512,h:746,top:54} resultHead{h:36~45}
+mobile   : topbar{h:78} picker{sheet{h:0,top:800}} result{stage{top:78,h:189,bottom:267} sheet{top:267,h:533,bottom:800} resultHead{h:40}}
+landscape: topbar{h:78} side{w:320} resultHead{w:319,h:68}（320 栏宽下折成两行，见 §4.2 待裁定 4）
+```
+
+### 4.2 需用户裁定（我没有自行调和）
+
+1. **顶栏 54 含不含安全区**：现在的实现是「54 + safeTop」，所以 360×800 Android 上顶栏 78、取景区 189；而 §0.3 的算式按顶栏 54 得出取景区 213。抽屉顶边与 H/3 已经对齐（267），差只在这 24px 落谁头上。要么改规格算式（写成 H/3 − 54 − safeTop），要么改实现（顶栏吃掉安全区）。
+2. **导入面板 300 装不下 4×74 + 提示行**：`重新识别/拍照/选择文件/剪贴板` 四行 296 + 提示行 ≈ 71 = 367，槽位固定 300 时提示行被裁（带图返回选择器时可见）。§5.9 把 300 解释成「4 个入口行 + 1 行提示撑出来」，算式对不上。要定：槽位抬到 367，还是行高压到 ~57，还是提示行移到槽位外。
+3. **`examples/bench.rs` 越界**：为让 `cargo test` 编过而同步了旧 API（+3/−3 行）。用户裁定后再决定撤回还是追认。
+4. **800×360 的 320 宽右栏**：结果头部折成两行（68px）。§2.5 允许「放不下时自然折行」，但 §2.4 又写「320 宽实测仍一行」。两行是否可接受、或把「换一张」收成图标，等用户定。

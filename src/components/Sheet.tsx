@@ -77,6 +77,8 @@ export function Sheet(props: SheetProps) {
     };
   }, [props.handle, props.onDragClose, applyDrag]);
 
+  const open = props.height > 0;
+
   return (
     <Box
       ref={sheetRef}
@@ -97,10 +99,11 @@ export function Sheet(props: SheetProps) {
         borderTopRightRadius: 12,
         willChange: "transform",
         transition: dragging ? "none" : "height 220ms ease-out, transform 220ms ease-out",
-        pb: `${props.safeBottom}px`,
+        // 收起时不留安全区，否则 0 高的盒子里那 48px 底边距会露出内容
+        pb: open ? `${props.safeBottom}px` : 0,
       }}
     >
-      {props.handle && (
+      {open && props.handle && (
         <Box
           data-testid="sheet-handle"
           sx={{ height: 26, flex: "0 0 auto", display: "flex", justifyContent: "center", alignItems: "flex-start", cursor: "grab", touchAction: "none", userSelect: "none" }}
@@ -108,7 +111,7 @@ export function Sheet(props: SheetProps) {
           <Box sx={{ width: 34, height: 3, borderRadius: 2, bgcolor: "divider", mt: 1 }} />
         </Box>
       )}
-      {props.children}
+      {open && props.children}
     </Box>
   );
 }

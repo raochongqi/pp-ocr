@@ -30,6 +30,17 @@ describe("三种视口的布局算式（设计稿 §5.4 / §1.2）", () => {
     expect(screen.getByTestId("stage-slot")).toHaveAttribute("data-stage-h", "189");
   });
 
+  it("安全区只算一遍：抽屉自己带下边距，定位容器不带（§5.4）", async () => {
+    const click = user();
+    setEnv(360, 800, ANDROID_UA);
+    renderApp();
+    await click.click(screen.getByTestId("import-file"));
+    await waitFor(() => expect(screen.getByTestId("app")).toHaveAttribute("data-screen", "result"), { timeout: 6000 });
+    const sheet = screen.getByTestId("sheet");
+    expect(getComputedStyle(sheet).paddingBottom).toBe("48px");
+    expect(getComputedStyle(sheet.parentElement as HTMLElement).paddingBottom).toBe("0px");
+  });
+
   it("800×360 横屏：分栏形态，右栏取 clamp 下限 320", () => {
     setEnv(800, 360, ANDROID_UA);
     renderApp();

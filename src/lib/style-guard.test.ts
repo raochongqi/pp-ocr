@@ -9,6 +9,9 @@ import { describe, expect, it } from "vitest";
  */
 const ALLOWED_PX = new Set(["0", "1", "2", "3", "16", "24", "26", "34", "44", "48", "54", "60", "74", "200", "300", "320", "1500"]);
 
+/** 尺寸类样式属性：写数字在 CSS 里就是 px，必须按 §5.9 白名单收 */
+const SIZE_PROPS = ["width", "height", "minWidth", "minHeight", "maxWidth", "maxHeight", "top", "right", "bottom", "left", "fontSize", "borderRadius"];
+
 /** 递归收 src 下的 ts/tsx（测试文件除外） */
 function sources(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {
@@ -19,25 +22,61 @@ function sources(dir: string): string[] {
   });
 }
 
-/** 抽出源码里所有「数字 + px」，连同出现位置 */
-function pxHits(file: string): { value: string; line: number }[] {
-  const text = readFileSync(file, "utf8");
-  const hits: { value: string; line: number }[] = [];
+/**
+ * 取出文件里所有 `sx={…}` / `style={…}` 块的行（按花括号配平）。
+ *
+ * 只看样式块：数据对象里的 `width: 1200` 是图片尺寸，不是 CSS。
+ *
+ * @param text 源文件内容
+ * @returns 行号与内容
+ */
+function styleLines(text: string): { line: number; content: string }[] {
+  const out: { line: number; content: string }[] = [];
+  let depth = 0;
   text.split("\n").forEach((content, index) => {
-    for (const match of content.matchAll(/(\d+(?:\.\d+)?)px\b/g)) {
-      hits.push({ value: match[1], line: index + 1 });
+    if (depth === 0) {
+      if (!/sx=\{|style=\{/.test(content)) return;
+      depth = (content.match(/\{/g) ?? []).length - (content.match(/\}/g) ?? []).length;
+      out.push({ line: index + 1, content });
+      return;
     }
+    depth += (content.match(/\{/g) ?? []).length - (content.match(/\}/g) ?? []).length;
+    out.push({ line: index + 1, content });
   });
+  return out;
+}
+
+/**
+ * 找出样式块里所有「写成 px 的尺寸」。
+ *
+ * 两种写法都算：`12px` 这种字符串，以及 `width: 12` 这种数字（CSS 里等于 12px）。
+ * 数字只查尺寸类属性，m/p/gap 上的数字是 μ 倍数，不是 px。
+ *
+ * @param file 源文件
+ * @returns 命中列表（值 + 行号 + 原文）
+ */
+function pxHits(file: string): { value: string; line: number; text: string }[] {
+  const propRe = new RegExp(`\\b(${SIZE_PROPS.join("|")})\\s*:\\s*(-?\\d+(?:\\.\\d+)?)\\b`, "g");
+  const hits: { value: string; line: number; text: string }[] = [];
+  for (const { line, content } of styleLines(readFileSync(file, "utf8"))) {
+    for (const match of content.matchAll(/(\d+(?:\.\d+)?)px\b/g)) {
+      hits.push({ value: match[1], line, text: "数字+px" });
+    }
+    for (const match of content.matchAll(propRe)) {
+      if (match[2].startsWith("-")) continue;
+      hits.push({ value: match[2], line, text: `${match[1]} 写成数字` });
+    }
+  }
   return hits;
 }
 
 describe("写死 px 的守卫（设计稿 §5.9）", () => {
-  it("src 下只允许 §5.9 清单里的像素值", () => {
+  it("样式块里的尺寸只允许 §5.9 清单里的像素值（数字与 px 字符串都算）", () => {
     const root = resolve(__dirname, "..");
     const offenders = sources(root).flatMap((file) =>
       pxHits(file)
         .filter((hit) => !ALLOWED_PX.has(hit.value))
-        .map((hit) => `${relative(root, file)}:${hit.line} 用了 ${hit.value}px`),
+        .map((hit) => `${relative(root, file)}:${hit.line} ${hit.text} = ${hit.value}`),
     );
     expect(offenders).toEqual([]);
   });

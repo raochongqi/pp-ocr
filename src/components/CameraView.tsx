@@ -71,11 +71,11 @@ export function CameraView(props: CameraViewProps) {
     <Box data-testid="camera" sx={{ position: "fixed", inset: 0, zIndex: (theme) => theme.zIndex.modal + 3, bgcolor: "common.black", display: "flex", alignItems: "center", justifyContent: "center" }}>
       <Box component="video" ref={videoRef} playsInline muted autoPlay sx={{ width: "100%", height: "100%", objectFit: "cover" }} data-testid="camera-video" />
       {error !== "" && (
-        <Typography data-testid="camera-error" variant="body2" sx={{ position: "absolute", left: 20, right: 20, top: "50%", transform: "translateY(-50%)", color: "common.white", bgcolor: "rgba(0,0,0,.6)", borderRadius: 1, p: 1.75 }}>
+        <Typography data-testid="camera-error" variant="body2" sx={(theme) => ({ position: "absolute", left: theme.spacing(2.5), right: theme.spacing(2.5), top: "50%", transform: "translateY(-50%)", color: "common.white", bgcolor: "rgba(0,0,0,.6)", borderRadius: 1, p: 1.75 })}>
           相机打不开：{error}
         </Typography>
       )}
-      <Box sx={{ position: "absolute", left: 0, right: 0, bottom: 0, height: 86, display: "flex", alignItems: "center", justifyContent: "space-between", px: 2.75, pb: `${props.safeBottom}px`, background: "linear-gradient(rgba(0,0,0,0), rgba(0,0,0,.55))" }}>
+      <Box sx={(theme) => ({ position: "absolute", left: 0, right: 0, bottom: 0, height: theme.spacing(11), display: "flex", alignItems: "center", justifyContent: "space-between", px: 2.75, pb: `${props.safeBottom}px`, background: "linear-gradient(rgba(0,0,0,0), rgba(0,0,0,.55))" })}>
         <Button data-testid="camera-close" onClick={props.onClose} sx={{ color: "common.white" }}>
           关闭
         </Button>
@@ -84,11 +84,11 @@ export function CameraView(props: CameraViewProps) {
           aria-label="快门"
           disabled={!ready}
           onClick={shoot}
-          sx={{ width: 62, height: 62, border: 2, borderColor: "rgba(255,255,255,.85)", "&:hover": { bgcolor: "rgba(255,255,255,.12)" } }}
+          sx={(theme) => ({ width: theme.spacing(8), height: theme.spacing(8), border: 2, borderColor: "rgba(255,255,255,.85)", "&:hover": { bgcolor: "rgba(255,255,255,.12)" } })}
         >
-          <Box sx={{ width: 46, height: 46, borderRadius: "50%", bgcolor: "common.white" }} />
+          <Box sx={(theme) => ({ width: theme.spacing(6), height: theme.spacing(6), borderRadius: "50%", bgcolor: "common.white" })} />
         </IconButton>
-        <Box sx={{ width: 40 }} />
+        <Box sx={(theme) => ({ width: theme.spacing(5) })} />
       </Box>
     </Box>
   );

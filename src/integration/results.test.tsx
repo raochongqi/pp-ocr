@@ -42,6 +42,20 @@ describe("结果区（§2.5 / §2.6 / §2.15）", () => {
     expect(screen.getAllByTestId("row")).toHaveLength(14);
   });
 
+  it("全选 / 全不选：勾选框与行选中态同步", async () => {
+    const click = user();
+    await openResult(click);
+    await click.click(screen.getByTestId("view-line"));
+    const all = screen.getByRole("checkbox", { name: "全选" });
+    const rows = () => screen.getAllByRole("checkbox", { name: "勾选这一行" }) as HTMLInputElement[];
+    await click.click(all);
+    expect(all).toBeChecked();
+    expect(rows().every((box) => box.checked)).toBe(true);
+    await click.click(all);
+    expect(all).not.toBeChecked();
+    expect(rows().some((box) => box.checked)).toBe(false);
+  });
+
   it("全选后复制全部，剪贴板拿到 14 行", async () => {
     const click = user();
     await openResult(click);
@@ -78,6 +92,22 @@ describe("结果区（§2.5 / §2.6 / §2.15）", () => {
     await click.click(button);
     expect(button).toHaveTextContent("已复制");
     await waitFor(() => expect(button).toHaveTextContent("复制全部"), { timeout: 3000 });
+  });
+
+  it("列表纵向滚动、不出现横向滚动（§2.6）", async () => {
+    const click = user();
+    await openResult(click);
+    const list = screen.getByTestId("result-list");
+    expect(getComputedStyle(list).overflowY).toBe("auto");
+    expect(getComputedStyle(list).overflowX).toBe("hidden");
+  });
+
+  it("结果正文可选中，界面其它文字不可选（§2.8）", async () => {
+    const click = user();
+    await openResult(click);
+    await click.click(screen.getByTestId("view-line"));
+    expect(getComputedStyle(screen.getAllByTestId("row-text")[0]).userSelect).toBe("text");
+    expect(getComputedStyle(screen.getByTestId("result-count")).userSelect).not.toBe("text");
   });
 
   it("换一张回选择器，图片保留可重新识别（T5）", async () => {

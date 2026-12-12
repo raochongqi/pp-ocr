@@ -46,7 +46,7 @@ function EmptyState(props: { android: boolean }) {
           border: 1,
           borderStyle: "dashed",
           borderColor: "divider",
-          borderRadius: 0.5,
+          borderRadius: 1,
           display: "flex",
           flexDirection: "column",
           alignItems: "center",
@@ -56,8 +56,8 @@ function EmptyState(props: { android: boolean }) {
         }}
       >
         <Box sx={{ position: "relative", width: 44, height: 44 }}>
-          <Box sx={{ position: "absolute", left: "50%", top: 0, bottom: 0, width: 1, bgcolor: "primary.main" }} />
-          <Box sx={{ position: "absolute", top: "50%", left: 0, right: 0, height: 1, bgcolor: "primary.main" }} />
+          <Box sx={{ position: "absolute", left: "50%", top: 0, bottom: 0, width: "1px", bgcolor: "primary.main" }} />
+          <Box sx={{ position: "absolute", top: "50%", left: 0, right: 0, height: "1px", bgcolor: "primary.main" }} />
         </Box>
         <Typography variant="subtitle1">此处放置图片</Typography>
         <Typography variant="caption" color="text.secondary" sx={{ textAlign: "center" }}>
@@ -68,17 +68,31 @@ function EmptyState(props: { android: boolean }) {
   );
 }
 
-/** 四角角标：只是取景语汇，不接收事件 */
+/** 四角角标：只是取景语汇，不接收事件；边长 1.5μ、内距 1.75μ */
 function Corners() {
-  const corner = (pos: Record<string, unknown>) => (
-    <Box sx={{ position: "absolute", width: 13, height: 13, borderColor: "primary.main", ...pos }} />
-  );
+  const corners: Array<{ x: "left" | "right"; y: "top" | "bottom" }> = [
+    { x: "left", y: "top" },
+    { x: "right", y: "top" },
+    { x: "left", y: "bottom" },
+    { x: "right", y: "bottom" },
+  ];
   return (
     <Box sx={{ position: "absolute", inset: 0, pointerEvents: "none" }}>
-      {corner({ left: 14, top: 14, borderLeft: 1, borderTop: 1 })}
-      {corner({ right: 14, top: 14, borderRight: 1, borderTop: 1 })}
-      {corner({ left: 14, bottom: 14, borderLeft: 1, borderBottom: 1 })}
-      {corner({ right: 14, bottom: 14, borderRight: 1, borderBottom: 1 })}
+      {corners.map(({ x, y }) => (
+        <Box
+          key={x + y}
+          sx={(theme) => ({
+            position: "absolute",
+            width: theme.spacing(1.5),
+            height: theme.spacing(1.5),
+            borderColor: "primary.main",
+            [x]: theme.spacing(1.75),
+            [y]: theme.spacing(1.75),
+            [x === "left" ? "borderLeft" : "borderRight"]: 1,
+            [y === "top" ? "borderTop" : "borderBottom"]: 1,
+          })}
+        />
+      ))}
     </Box>
   );
 }

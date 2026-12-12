@@ -35,6 +35,16 @@ describe("Stage 空态", () => {
     expect(screen.getByTestId("stage-empty")).toHaveTextContent("此处放置图片");
   });
 
+  it("空态十字是两条 1px 细线，不是实心块", () => {
+    renderWithTheme(<Stage {...stage()} />);
+    const cross = screen.getByTestId("stage-empty").querySelector("div > div") as HTMLElement;
+    expect(cross).toBeTruthy();
+    const lines = Array.from(cross.children) as HTMLElement[];
+    expect(lines).toHaveLength(2);
+    expect(getComputedStyle(lines[0]).width).toBe("1px");
+    expect(getComputedStyle(lines[1]).height).toBe("1px");
+  });
+
   it("副文案按平台变：桌面提粘贴，手机提相册", () => {
     const { unmount } = renderWithTheme(<Stage {...stage()} />);
     expect(screen.getByTestId("stage-empty")).toHaveTextContent("选择文件、粘贴，或拖进来");

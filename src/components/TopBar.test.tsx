@@ -18,6 +18,11 @@ const bar = (over: Partial<Parameters<typeof TopBar>[0]> = {}) => ({
 });
 
 describe("TopBar", () => {
+  it("顶栏高度按算出的值给，不被 MUI Toolbar 默认高度顶掉", () => {
+    renderWithTheme(<TopBar {...bar({ height: 54, safeTop: 0 })} />);
+    expect(screen.getByTestId("topbar-toolbar")).toHaveStyle({ height: "54px", minHeight: "54px" });
+  });
+
   it("显示应用名与状态文案", () => {
     renderWithTheme(<TopBar {...bar()} />);
     expect(screen.getByText("PP-OCRv6")).toBeInTheDocument();

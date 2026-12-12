@@ -46,7 +46,7 @@ export function Row(props: RowProps) {
         transition: `background ${duration} ease-out, box-shadow ${duration} ease-out`,
       }}
     >
-      <Typography variant="caption" color="text.secondary" data-testid="row-index" sx={{ width: 22, textAlign: "right", fontVariantNumeric: "tabular-nums" }}>
+      <Typography variant="caption" color="text.secondary" data-testid="row-index" sx={(theme) => ({ width: theme.spacing(3), textAlign: "right", fontVariantNumeric: "tabular-nums" })}>
         {String(props.line.id).padStart(2, "0")}
       </Typography>
       <Typography data-testid="row-text" sx={{ flex: 1, minWidth: 0, whiteSpace: "normal", wordBreak: "break-word", userSelect: "text", py: 0.5 }}>

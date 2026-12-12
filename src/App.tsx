@@ -97,7 +97,10 @@ export default function App() {
 
   const copyTimer = useRef<number | undefined>(undefined);
   const copyAllTimer = useRef<number | undefined>(undefined);
+  /** 识别在跑 */
   const busyRef = useRef(false);
+  /** 取图器已经打开：挡住入口连点（从点击那一刻上锁，不等取图回来） */
+  const pickingRef = useRef(false);
 
   const themeMode = resolveThemeMode(storedMode, mqSupported, systemDark);
   const theme = useMemo(() => createAppTheme(themeMode), [themeMode]);
@@ -150,7 +153,8 @@ export default function App() {
 
   useEffect(() => {
     window.localStorage.setItem("ppocr.layout", layoutOn ? "on" : "off");
-    if (!layoutOn) setView("line");
+    // 关掉版面锁行视图；重新打开不清结果，视图回段落（设计稿 §3.4）
+    setView(layoutOn ? "para" : "line");
   }, [layoutOn]);
 
   // 版面模型在后台准备，界面轮询状态
@@ -263,17 +267,19 @@ export default function App() {
    */
   const runOcr = useCallback(
     async (source: PickSource = "album") => {
-      if (busyRef.current) return;
+      // 识别中或取图器已经打开，一律忽略（设计稿 §5.8）
+      if (busyRef.current || pickingRef.current) return;
       if (source === "camera") {
         setSettingsOpen(false);
         setCameraOpen(true);
         return;
       }
-      if (!ipc.isTauri()) {
-        await processDataUrl("");
-        return;
-      }
+      pickingRef.current = true;
       try {
+        if (!ipc.isTauri()) {
+          await processDataUrl("");
+          return;
+        }
         const dataUrl = source === "clipboard" ? await ipc.readClipboardImage() : await ipc.pickImageAsDataUrl();
         if (!dataUrl) {
           if (source === "clipboard") setError("剪贴板里没有图片");
@@ -285,6 +291,8 @@ export default function App() {
         const message = String(e);
         if (!message.includes("cancelled") && !message.includes("canceled")) setError(message);
         setScreen("picker");
+      } finally {
+        pickingRef.current = false;
       }
     },
     [processDataUrl],
@@ -490,7 +498,7 @@ export default function App() {
           }}
         />
         <ErrorBar message={error} onClose={() => setError("")} topBarH={layout.topBarH} />
-        <Box sx={{ flex: 1, minHeight: 0, display: "flex", position: "relative", pb: `${safe.bottom}px` }}>
+        <Box sx={{ flex: 1, minHeight: 0, display: "flex", position: "relative" }}>
           {layout.mode === "panes" ? (
             <>
               <Stage

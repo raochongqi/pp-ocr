@@ -58,7 +58,7 @@ export function ParagraphBlock(props: ParagraphBlockProps) {
         onClick={canExpand ? props.onToggleExpand : undefined}
         sx={{ display: "flex", alignItems: "center", gap: 1, cursor: canExpand ? "pointer" : "default" }}
       >
-        <Box sx={{ border: 1, borderColor: props.region.class === "doc_title" ? "error.light" : "primary.light", borderRadius: 0.5, px: 0.625 }}>
+        <Box sx={{ border: 1, borderColor: props.region.class === "doc_title" ? "error.light" : "primary.light", borderRadius: 1, px: 0.625 }}>
           <Typography variant="caption" color={props.region.class === "doc_title" ? "error" : "primary"}>
             {regionLabel(props.region.class)}
           </Typography>

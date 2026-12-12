@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { ANDROID_UA, getBackend, renderApp, resetBackend, setEnv } from "./helpers";
 
@@ -97,6 +97,47 @@ describe("取图链路（T1 / T3 / T4 / T6）", () => {
     expect(screen.getByTestId("stage-image")).toBeInTheDocument();
   });
 
+  it("点遮罩也能关设置浮层（§2.10）", async () => {
+    const click = user();
+    renderApp();
+    await click.click(screen.getByTestId("btn-settings"));
+    expect(screen.getByRole("dialog", { name: "设置" })).toBeInTheDocument();
+    const backdrop = document.querySelector(".MuiBackdrop-root");
+    expect(backdrop).not.toBeNull();
+    await click.click(backdrop as Element);
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "设置" })).toBeNull());
+  });
+
+  it("相机层按 Esc 关闭（§2.11）", async () => {
+    const click = user();
+    Object.defineProperty(navigator, "mediaDevices", { configurable: true, value: { getUserMedia: () => Promise.reject(new Error("denied")) } });
+    renderApp();
+    await click.click(screen.getByTestId("import-camera"));
+    expect(screen.getByTestId("camera")).toBeInTheDocument();
+    await click.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByTestId("camera")).toBeNull());
+  });
+
+  it("选择器态不出现结果头部（抽屉收起时内容不渲染）", () => {
+    setEnv(360, 800, ANDROID_UA);
+    renderApp();
+    expect(screen.getByTestId("app")).toHaveAttribute("data-screen", "picker");
+    expect(screen.queryByTestId("result-head")).toBeNull();
+    expect(screen.queryByTestId("result-list")).toBeNull();
+  });
+
+  it("入口连点只发起一次识别（取图器打开即上锁，§5.8）", async () => {
+    getBackend().tauri = true;
+    getBackend().pickImageAsDataUrl.mockResolvedValue("data:image/png;base64,AA");
+    getBackend().recognize.mockReturnValue(new Promise(() => {}));
+    renderApp();
+    const entry = screen.getByTestId("import-file");
+    fireEvent.click(entry);
+    fireEvent.click(entry);
+    await waitFor(() => expect(getBackend().pickImageAsDataUrl).toHaveBeenCalledTimes(1));
+    expect(getBackend().recognize).toHaveBeenCalledTimes(1);
+  });
+
   it("相机入口打开相机层，关闭后回原状态", async () => {
     const click = user();
     Object.defineProperty(navigator, "mediaDevices", { configurable: true, value: { getUserMedia: () => Promise.reject(new Error("denied")) } });
@@ -128,6 +169,26 @@ describe("设置与主题（§2.10 / §5.5）", () => {
     await click.click(screen.getByRole("switch", { name: "版面识别" }));
     await click.click(screen.getByTestId("btn-settings-done"));
     expect(screen.queryByTestId("view-switch")).toBeNull();
+  });
+
+  it("重开版面识别，视图回「段落」（§3.4）", async () => {
+    const click = user();
+    renderApp();
+    await click.click(screen.getByTestId("import-file"));
+    await finishRecognition();
+    await click.click(screen.getByTestId("btn-settings"));
+    await click.click(screen.getByRole("switch", { name: "版面识别" }));
+    await click.click(screen.getByTestId("btn-settings-done"));
+    // 关掉版面：段控隐藏，列表平铺成行（视图锁「行」）
+    expect(screen.queryByTestId("view-switch")).toBeNull();
+    expect(screen.queryAllByTestId("para-block")).toHaveLength(0);
+    expect(screen.getAllByTestId("row").length).toBeGreaterThan(0);
+    // 重新打开：不清结果，视图回「段落」
+    await click.click(screen.getByTestId("btn-settings"));
+    await click.click(screen.getByRole("switch", { name: "版面识别" }));
+    await click.click(screen.getByTestId("btn-settings-done"));
+    expect(screen.getByTestId("view-para").getAttribute("aria-pressed")).toBe("true");
+    expect(screen.getAllByTestId("para-block").length).toBeGreaterThan(0);
   });
 
   it("主题按钮立刻换配色并写本地存储", async () => {

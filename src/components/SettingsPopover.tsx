@@ -33,9 +33,9 @@ export function SettingsPopover(props: SettingsPopoverProps) {
         data-testid="settings"
         role="dialog"
         aria-label="设置"
-        sx={{ position: "absolute", top: 56, right: 12, width: 272, overflow: "hidden" }}
+        sx={(theme) => ({ position: "absolute", top: theme.spacing(7), right: theme.spacing(1.5), width: theme.spacing(34), overflow: "hidden" })}
       >
-        <Box sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", px: 1.75, height: 38 }}>
+        <Box sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", px: 1.75, height: (theme) => theme.spacing(5) }}>
           <Typography variant="subtitle2">设置</Typography>
           <Button size="small" data-testid="btn-settings-done" onClick={props.onClose}>
             完成
