@@ -176,3 +176,27 @@ npm run tauri android build -- --target aarch64
 
 要真 WebView / 真 Tauri 命令跑通所有可见操作，覆盖「真实后端被调用」这一层。
 依赖：`mui-rewrite` 合并之后（需要稳定下来的 UI 与命令签名）。
+## 2026-12-12T17:35 闪退拆为独立任务（用户）
+
+用户原话：「别管这个了，列个独立任务。让它感觉继续做ui，现在平板的横竖屏全都不对，手机的横屏缺安全区。这次先把按键导航安全区做上再说」
+
+### Q-07 启动闪退（独立任务，未开工）
+
+现象：约 1/4 概率「点进去就闪退」；平板模拟器更频繁；**迁移前（ocr1）的构建在同事真机上首次使用即崩**，故为既有缺陷。
+已抓到的证据（emulator-5554 / Android 8.0 / WebView 69，`pm clear` 后冷启动 3 次崩 1 次）：
+```
+Fatal signal 11 (SIGSEGV), fault addr 0x4, tid (RenderThread)
+Cause: null pointer dereference
+#00 RefBase::incStrong  #01 BpGraphicBufferProducer::connect  #02 Surface::connect
+#03 Surface::hook_perform  #04 eglCreateWindowSurface  #05 EglManager::createSurface
+#06 OpenGLPipeline::setSurface  #07 CanvasContext::setSurface  #08 Bridge_initialize
+```
+首要嫌疑：`MainActivity` 启动期调 `enableEdgeToEdge()` + JNI `setSystemBars` 改窗口标志，触发 surface 重建与 RenderThread 竞争。
+待做：崩溃率基线脚本（20 次冷启动）、四组 A/B（现状 / 去 setSystemBars / 去 edgeToEdge / 两者都去）、真机机型与系统版本。
+证据原件：`.dsh-tmp/mui-rewrite/evidence/tombstone-5554-renderthread.txt`（随 worktree 消失，开工前先另存）。
+
+### Q-08 多设备布局与系统栏让位（并入 mui-rewrite）
+
+用户原话（2026-12-12T17:35）：「现在平板的横竖屏全都不对，手机的横屏缺安全区。这次先把按键导航安全区做上再说」
+- 平板横屏、平板竖屏布局都不对（用户从没见过平板横屏截图）。
+- 手机横屏缺安全区：横屏时三键导航跑到右侧，**必须让位**（这是系统栏，不是之前排除的刘海/左右安全区）。
