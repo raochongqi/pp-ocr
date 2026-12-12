@@ -32,7 +32,7 @@ worktree 根固定 `F:\programing\ocr2_wt\<slug>`。删除分支另做 `git bran
 | 5 | e2e | `npx playwright test`（需系统 Chrome，`channel: "chrome"`，配置自起 `npm run dev`） | `6 passed`，exit 0；产物落 `.dsh-tmp/pw-results` |
 | 6 | 构建 | `npm run tauri build -- --no-bundle` | 出 `src-tauri/target/release/ocr-tauri.exe` |
 
-`cargo test`（不带 `--test`）**当前编译不过**：`src-tauri/tests/ocr_models.rs` 仍在调用旧的 `models`/`ocr` API。
+`cargo test`（不带 `--test`）**现在全量可跑**（2026-12-12 复核：`cargo test -j 1` exit 0，五个 target 全绿）。此前的「编译不过」记录已过时——`tests/ocr_models.rs` 在 `75e0a39` 就换成了两参 `ensure_bundled`。**并行**跑才会撞产物竞态，见下方已知陷阱。
 2026-12-11 搬迁前就是这样，不是本轮引入；要跑 Rust 测试走第 4 行那条子集，或先修该测试。
 
 时长（2026-12-11 实测）：1 约 1 s、2 约 3 s、5 约 9 s，4 首次编译较久（依赖 `ort` 与 `tauri`）；
@@ -148,3 +148,11 @@ Copy-Item "$src\x86_64\libonnxruntime.so" "$dst\x86_64\" -Force
 两者都在 `.gitignore` 里，新 worktree 默认都没有。从 `F:\programing\ocr1\ocr-tauri\src-tauri\gen\android\app\src\main\res\` 与 `...\jniLibs\` 拷，或用主仓 `F:\programing\ocr2\` 里现成的。
 
 **设备协调**：只有两台 AVD。两个任务并行时，一台归一个任务（当前：崩溃任务用 `emulator-5554`，模型任务用 `emulator-5556`），否则日志里会出现「不是我点的」事件，证据作废。
+
+### 模拟器会被会话重启清掉
+
+最近三次会话/进程重启里，`emulator-5554` 与 `emulator-5556` 都被清空过：`adb devices` 变空、已装的应用与推到 `/sdcard` 的样张一起消失，正在跑的探针会中途断掉。
+
+- 每次动设备前先 `adb wait-for-device`，并确认 `dumpsys package com.ppocr.shell` 里 app 还在、版本是你期望的那个。
+- 探针脚本要能容忍中途掉线（记录到第几轮、为什么停），不要把「被清掉」写成「测试通过」。
+- 需要多轮证据时，宁可分两段跑并各自留档，也别指望一次跑满。
