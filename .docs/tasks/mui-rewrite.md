@@ -100,6 +100,11 @@ worktree：`F:/programing/ocr2_wt/mui-rewrite`
 
 （据此：① Android 15+ 走 hybrid 方案；② **视觉审计缺失是事实**——需按技能 visual-design.md §五补一次逐帧比对：九帧设计件 vs 真视口实现，一次性看图助手出表，不合格项修完重拍再比。）
 
+用户原话（2026-12-12T16:31）：
+「试试s1。左边缘有文字残片那是Android studio，不是溢出。右栏停在「结果」页签也没问题，但是显示0行0s以及没有识别到文字这就不对了，而且原设计稿没有这部分，需要补设计」
+
+（据此：① 顶栏走 S1（统一 edge-to-edge + 原生报 insets，顶栏总高 = inset + 内容高，竖屏内容 48 / 横屏 40）；② 左边缘残片是 Android Studio 边框，不是缺陷，撤销那一项；③ 右栏停在「结果」页签本身允许，但「0 行 0 s」与「没有识别到文字」是错的——该状态设计件未覆盖，**需要补设计并经用户批准**。）
+
 ## §1 任务书与规划
 
 ### 1.0 定级与目标
@@ -918,6 +923,70 @@ P0：1   P1：2   P2：2   P3：6（不打回）
 - 变异四条：圆角长写 → 守卫红；toggleAll 部分选中 → 结果区用例红；安全区写死 24/48 → 集成 layout 红；删 rerun 的锁 → shell 全绿（F19）。全部已 `git checkout --` 还原，`git status` 只剩任务文档
 - 实机量测（`.dsh-tmp/mui-rewrite/probe-r3.mjs`，CDP 注入 24/48）：选择器态 topbar 78 / 取景区 382 / 面板 460–752；结果态 取景区 78–267 / 抽屉 315–485–800 / 头部 341（F16）
 - 复拍图：`.dsh-tmp/mui-rewrite/evidence-review3/r3-picker-insets.png`、`r3-result-insets.png`
+### 3.12 第 4 轮审查（reviewer-mui-r4@2026-12-12T16:4x+08:00，diff 4119ab5..HEAD = 6dc3e96）
+
+本轮范围：三条新裁决（顶栏 64 / 系统返回键 / 关掉 edge-to-edge）+ 中断接管后的抢救提交，即 §2.9 / §4.6 的增量（ba9487a..6dc3e96 的代码部分为 ce9c69f）。
+
+```
+判定：需修
+P0：0   P1：2   P2：3   P3：3   待用户裁定：1
+
+已测：
+  C1 验收对账    10 条里 9 条的判定方式能复现；验收 7 的证据第三次不成立（F21）；验收 5 的对照表新增 40–44 五行，用例都在
+  C2 变异抽查    四条必红：TOP_BAR 64→54（layout 4 红）、resolveBack 去掉浮层档（back-priority + shell 2 红）、
+                 rerun 去掉锁（shell 1 红，F19 这次真钉住了）、backConsumable 恒 false（shell 1 红）；
+                 一条该红不红：删 main.tsx 的 installMicrotaskCompat 调用 → 202/202 全绿（F22）
+  C3 接线        返回键整条：MainActivity.onBackPressedDispatcher → nativeBack → BACK_CONSUMABLE → app-back → resolveBack；
+                 删 setBackConsumable 调用 → shell「交还系统」「consumable=true」红（实测）
+  C4 静默路径    新增分支逐条看过：setBackConsumable / listenBack / setSystemBars 失败都吞掉（§2.9.5 第 6 条已申报）；
+                 JNI emit 失败时前端已被告知「这一下归你」，返回键会变成无反应（极窄，未申报，记 P3 观察）
+  C5 话术核对    §2.9.3 的五条门禁输出全部复现；§2.8 的第 1/2/5/6 行是旧数字（F23）、第 7 行「输出为空」不成立（F21）、
+                 第 8 行「0 = env 兜底」与源码相反（F24）；§2.9.2 变异表第 3、4 条归属写错（F26、F22）
+  C6 复跑门禁    npx tsc --noEmit 0；npx vitest run 32 files / 202 passed；npm run test:cov 90.28 | 84.52 | 87.03 | 93.37；
+                 cargo test -j 1 → layout 1 / merge 2 / ocr_models 8+1 ignored / seam 8，全 ok；
+                 npx playwright test 2 passed；check-alignment --design-lock --verify-refs 3 个 ✓ exit 0
+  C7 真机截图    有：.dsh-tmp/mui-rewrite/dev/f-5554-*（Android 8 分栏 / 相机 / 深色 / 返回）、f-5556-*（Android 15 手势与三键）。
+                 我看了 5554-picker 与 5556-picker：状态栏 / 顶栏同色同源、顶栏 128px@2 = 64 CSS 成立；5556 顶栏确实压进状态栏（F29）
+  D1 设计一致    设计件只锁 mock.html（54 的线框），顶栏 64 是用户 D1 裁决，属已批偏离；安全区一整维随 D3 消失，
+                 360×800 帧的抽屉 / 取景区数字未变（单元 + 集成用例都还在）
+  C8 模块边界    0 违规：@tauri-apps 只在 src/ipc.ts（外加 ipc.test.ts）；无 any；
+                 computeLayout 少了两项入参、调用点只有 App 一处；back-priority / system-bars / compat 都是新接口，组件只吃 props
+
+最重的一条：验收 7 的判定证据第三次不成立（§2.8 / §2.9.7 写「输出为空」，实测 1 条命中）；功能上本轮没有 P0。
+修完回看：F21 的一行改写、F22 的接线用例（删调用要能红）、F23 的验收表回填。
+```
+
+**F21(P1)** 任务文档 §2.8 第 7 行 + §2.9.7 第 7 行 | repro: `Select-String -Path src/theme.ts,src/App.tsx -Pattern 'CssVarsProvider|colorSchemes|InitColorSchemeScript|nativeColor'` → 1 条命中 `src/theme.ts:8` | 期望: 与该行写的「输出为空」一致 | 实际: 输出非空（命中是实现文件里说明「不用」的注释）| 影响: 验收 7 的判定证据连续三轮（F12 → F20 → 本轮）站不住，用户没法据此确认验收 7；改法仍是一句话，§1.7 第 7 条自己的措辞已经写对了（「唯一命中是 `src/theme.ts` 第 8 行那句说明『为什么不用』的注释」），把 §2.8 / §2.9.7 抄成同一句即可。
+
+**F22(P1)** `src/main.tsx:7` | repro: 删掉 `installMicrotaskCompat(window);` → `npx vitest run` → `Tests 202 passed (202)`，无一条红 | 期望: 删掉这条接线要有一条用例红 | 实际: 全绿；且 §2.9.2 变异表第 4 条写「删掉 installMicrotaskCompat 的调用 → `lib/compat.test.ts` 第一条红（expected undefined to be function）」——那条用例测的是函数本身，删调用不会红，只有删函数体才会 | 影响: Chrome 69 上「切页签整屏白」这个真机缺陷的修复没有任何守卫，下次重构把那一行删掉，测试全绿、真机白屏，与 F19 同一类。
+
+**F23(P2)** 任务文档 §2.8 第 1 / 2 / 5 / 6 行 | repro: `npx vitest run` → 32 files / 202 passed；`npm run test:cov` → 90.28 / 84.52 / 87.03 / 93.37；§2.8.1 现有 44 行；`src/lib/layout.test.ts` 16 条 | 期望: 验收对照表与实测一致 | 实际: 表里仍是 `29 files / 183 tests`、`89.58 / 83.49 / 86.38 / 92.89`、「39 条交互」、「layout.test.ts 17 条」；新数字只写在 §2.9.7 | 影响: F18 复发；用户拍板的验收表里，数字与跑出来的一致与否是他判断完成的依据。
+
+**F24(P2)** 任务文档 §2.8 第 8 行 + `src/lib/style-guard.test.ts:8` | repro: 读两处说明；`Select-String -Path src/*.ts,src/**/*.tsx -Pattern 'safe-area'` → 只剩 style-guard 那条注释 | 期望: 白名单里 `0` 的来历写对（D3 之后源码里没有 env() 了）| 实际: 两处都写「额外放行的只有 0，是 `env(safe-area-inset-top, 0px)` 的兜底字面量」| 影响: 守卫的说明比实现旧一代；按它办事的人会把 env 探针加回来。
+
+**F25(P2)** `.docs/design/ui-design-spec/spec.md:448,535`（§5.9 表 / §7.4 表）| repro: 读这两行，对照同文件 §0.2 第 28/31 行、§5.4 第 383 行 | 期望: 设计件全篇一个口径（关掉 edge-to-edge、系统让位、前端不读 inset）| 实际: 两处仍写「安全区一律运行时读 `env(safe-area-inset-*)`，读不到按 0 降级」| 影响: F17「spec 只改一半」同款复发；下一支照 §5.9 / §7.4 实现就会把 env 探针加回来，与 D3 相反。
+
+**F26(P3)** 任务文档 §2.9.2 变异表第 3 条 | repro: 把 `topBarColor` 的深色档改成恒返回 `primary.main` → `npx vitest run src/lib/system-bars.test.ts` → `5 passed`；`npx vitest run src/integration/theme.test.tsx` → `1 failed`（「深色下系统栏」）| 期望: 表里写的「`lib/system-bars.test.ts` 红」| 实际: 只有集成用例红——断言确实咬得住，红在别的文件 | 影响: 证据归属写错，不影响正确性。
+
+**F27(P3)** `src/components/Foot.test.tsx:11`、`src/components/Sheet.test.tsx:10` | repro: 两处的 props 工厂仍在传 `safeBottom: 0`，而组件已无此 prop；经 JSX 展开传参不做多余属性检查，`npx tsc --noEmit` 仍 exit 0 | 期望: 组件 API 删掉后用例里也不留死参数 | 实际: 留着 | 影响: 无行为影响；下次读用例的人会以为还有安全区这一维。
+
+**F28(P3)** `src/App.tsx:169-178`（reset）与 `233-236`（识别完成）| repro: 读代码路径（我没有改测试，所以没写用例）| 期望: 取消识别后不再被在飞的识别拽回结果态 | 实际: `reset()` 不取消 `processDataUrl`，识别在后台跑完后 `setScreen("result")`，用户从选择器被拉回结果 | 影响: 本轮把「返回键 = 回选择器」接到了这条旧路径上——Android 上按返回后 1~2 秒会自己跳进结果页。既有「取消」按钮是同款旧债（范围外），建议单独立项，不在本支打回。
+
+**F29（待用户裁定，不打回）** Android 15+ 顶栏落进状态栏 | repro: 真机 `.dsh-tmp/mui-rewrite/dev/f-5556-picker.png`（WebView 矩形 `[0,0][1080,2400]`、innerHeight 915、状态栏时钟画在顶栏上），对照 `f-5554-picker.png`（`[0,48][2560,1504]`、728、状态栏与顶栏同色接成一片）
+我**不**把它记 P0：改动前 edge-to-edge 开着、`env()` 在 Android WebView 里不反映系统栏，顶栏同样从 y=0 起，所以这不是本支引入的回归；而且 §1.1.3 已如实申报三个候选、写明超出本轮范围，没有自行调和。
+但它确实是用户可见缺陷，且 §1.1.3 的三条候选**只能由用户挑**（hybrid 读 inset / 降 targetSdk / 接受现状）。合并前请 lead 报用户拍板；本支在这里做的选择是「如实申报 + 不动手」，符合规则 5。
+
+**复跑证据（我这轮实际跑过的）**：
+- `npx tsc --noEmit` → 无输出，exit 0
+- `npx vitest run` → `Test Files 32 passed (32)` / `Tests 202 passed (202)`，exit 0
+- `npm run test:cov` → `All files 90.28 | 84.52 | 87.03 | 93.37`（阈值 lines/statements 85、branches/functions 80），exit 0
+- `cargo test -j 1 --manifest-path src-tauri/Cargo.toml` → layout 1 / merge 2 / ocr_models 8 + 1 ignored / seam 8，全 `test result: ok`，exit 0
+- `npx playwright test` → `2 passed (4.2s)`，exit 0
+- `check-alignment.ps1 .docs/tasks/mui-rewrite.md --design-lock .docs/design/ui-design-spec/DESIGN.lock --verify-refs` → 3 个 ✓，exit 0
+- 变异七条（每条都 `git checkout --` 还原，`git status --porcelain` 为空）：TOP_BAR→54 红 4 条；resolveBack 去浮层档红 2 条；rerun 去锁红 1 条；backConsumable 恒 false 红 1 条；topBarColor 深色档→primary（lib 绿 5/5、integration 红 1）；main.tsx 去 installMicrotaskCompat（全绿，F22）；`width: 123` 注入（守卫红，沿用上轮）
+- 设计锁：工作区 mock.html sha256 `1fd9dd36…`，与 DESIGN.lock 一致
+
+
 ## §4 修复记录
 
 第 1 轮（审核者 reviewer-mui@2026-12-12T13:06+08:00）：判定「需修」，P0 3 / P1 5 / P2 2 / P3 4，未打回。逐条回应如下（P3 四条已在 §3 记为文档/流程类，这里只处理会改代码与测试的部分）。
