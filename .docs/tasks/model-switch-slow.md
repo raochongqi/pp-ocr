@@ -42,6 +42,11 @@ worktree：`F:/programing/ocr2_wt/model-switch-slow`
 
 （据此：问题不是「慢」，而是**可能根本没有完成，或完成后状态没有更新**。判定要回答两件事：① 切到标准档最终会不会成功（等下去有没有终点）；② 如果成功，界面为什么还在显示「加载中」。不能按「加速」的方向做。）
 
+用户原话（2026-12-12T22:1x，对 §1.7 七条验收的拍板）：
+「任务1批准，任务2砍掉7，切换时间5s内，默认就是轻量级档，标准档必须手动切换」
+
+（据此：① 砍掉第 7 条（分阶段耗时表）；② 第 1 条与第 4 条的时限由 60 秒改成 **5 秒**；③ 新增两条硬性口径：**默认档必须是轻量（tiny）**，**标准档只能手动切换，不得自动切**。）
+
 ## §1 任务书与规划
 
 <!-- owner 写。这一节同时是任务书：需求带引用，闸门查的就是它。 -->
@@ -375,3 +380,60 @@ $ Get-CimInstance Win32_Process | ? { $_.CommandLine -match 'vitest|playwright|c
 - **处置**：owner 停手，不再改实现、不送审；§1.7 七条由 lead 逐条报用户拍板；拍板后按用户口径调整（可能砍条/加条）。新缺陷 F1（重试后界面不再轮询，见 §2.9 ④）在拍板前保持「未达成」，不修。
 - **不受影响的部分**：根因判定（切档从未发起加载）与设备实测数字不依赖验收口径，可直接采用。
 
+
+
+---
+
+## §3 审查（reviewer-msw，第 1 轮，2026-12-12T22:1x）
+
+审查对象：`0978a3c5c73bebaa26c6646970793302b16c8bda..643db68`（HEAD `643db68`，T2 按九项全测）。
+审核开始时 worktree 已在被别人改：22:05–22:07 仍在本目录产出 `evidence/89..92-*.png`，22:09 任务文档出现未提交修改（§2.8 末尾引用了尚不存在的 §2.9）。**我的结论钉在 HEAD 643db68 的代码上**；文档类意见以提交后的版本为准。
+
+### 3.1 findings
+
+F1(P0) `.docs/tasks/model-switch-slow.md:71,73` / `src/components/ErrorBar.tsx:52-62` | repro: 对照 `.docs/design/ui-design-spec/spec.md:199-204`（§2.12 锁定「内容：一句话错误 + 关闭按钮」）与 `.dsh-tmp/model-switch-slow/evidence/91-failed-bar.png` | 期望: 任务书写「外观：无」就不该出现新控件；要加控件须有用户批准的那一份 | 实际: 错误条里多了一个可见控件「重试」，而 §1.1 同时写「本次不加控件、不改布局」，§2.4 写「外观：无」；落点来自 §1.1「重试入口落点（lead 转达要求……用户可改）」，无用户批复、无锁更新 | 影响: 已锁定的设计帧被改了而外观闸门看不出来（写了「无」就记 N/A）；用户看到的界面多出一个他没拍过位置的按钮。
+
+F2(P0) `.docs/tasks/model-switch-slow.md:192-200` | repro: 读 §1.7 的「拍板」列 | 期望: 每条验收有来源 / 判定方式 / 前提 / 拍板 | 实际: 7 条全填「未拍板（用户已下执行令先做，结算时逐条核）」；§2.8 末尾（未提交）还称 #7「已按 lead 口径改为……」，即验收指标在未拍板的状态下被 lead 改了口径 | 影响: 验收链没有用户授权，§2.8 的「达成」是对未拍板标准的自评；按审核 C1，缺拍板 = P0，须 lead 报用户逐条拍板后才能结算。
+
+F3(P1) `src/App.tsx:217-220,230,232-235`（= §2.8 末尾自称的「新缺陷 F1」） | repro: 临时集成用例（已删除）：`appPhase` 依次返回 `failed, failed(重试后第一次轮询), loading, ready` → 顶栏仍停在「模型加载失败」 | 期望: 点「重试」后回到「加载模型中」，后端就绪后变「离线」 | 实际: `tick` 只要读到一次 `failed` 就 `setError` 并 `return`，不再排下一次；`retryModel` 也不重置 `ocrPhase`。重试后的第一次 app_phase 很容易读到后端尚未 `begin()` 的旧 failed（warmup_model 是 async 命令，要等运行时调度；app_phase 是同步命令，就地执行） | 影响: 用户点「重试」看到的是错误条闪一下又回来、顶栏仍说失败，即使加载其实已经成功。`91-failed-bar.png` 与 `92-retry-ok.png` 字节完全相同（sha256 `ede7a07047f1…`），与这条一致。
+
+F4(P1) `src-tauri/src/ocr.rs:200-283` | repro: `Select-String -Path src-tauri/src/*.rs -Pattern 'generation|代数|request\('` 无命中 | 期望: §1.4 承诺新增 `OcrState::request()`（后台线程 + 代数丢弃过期结果），§1.5 步骤 2 同，§1.6 第 3 条要求「先发起的小档加载结束后不许覆盖最新状态（代数比对）」 | 实际: 没有 `request()`、没有代数，只有 `loading: Mutex<()>` 串行化；比当前档位更早发起的那次加载仍会无条件 `commit()` | 影响: 计划里点名的并发守卫没落地也没申报偏离（六条 2）；两次请求谁最后写状态只取决于抢锁顺序，最后一次点击的档位不保证是最后结算的档位。
+
+F5(P1) `src/App.tsx:218` / `src/components/ErrorBar.tsx:41-50` | repro: `.dsh-tmp/model-switch-slow/evidence/91-failed-bar.png` | 期望: §1.7 #2「顶栏与错误条显示失败原因原文」 | 实际: 错误条只剩「建模型目录 /data/user/0/com.ppocr.shell/models…」，真正的原因（后面那句 OS 错误）被 noWrap 截掉；新增的「重试」又占走一段宽度 | 影响: 用户只看到「哪一步失败」，看不到「为什么失败」，失败态的可读性没达标。
+
+F6(P1) `.docs/tasks/model-switch-slow.md:316-328` | repro: 列 `.dsh-tmp/model-switch-slow/evidence/`：`60/61/62-cold-small-*.png`（21:59）、`81-rerun-standard.png`、`83-tiny-rerun.png`（22:04）、`90-load-failed.png`、`91-failed-bar.png`（22:06） | 期望: §2.8 的「部分 / 未取到」与证据目录一致，或按 §1.7 的判定方式执行 | 实际（截至 HEAD）: 文档写「标准档冷启动未单独跑」「设备失败态截图未取到」「#5 设备侧未验」，而目录里正是这些名字的证据；#4/#5/#7 的判定方式被换成测试后没有申报偏离 | 影响: 结算时无法判断这几条到底过没过；话术与产物不一致（C5）。owner 22:09 已在未提交的修改里开始对齐，提交后按新 §2.9 复审。
+
+F7(P2) `src/App.tsx:232-235` | repro: 临时集成用例（已删除）：`appPhase` 返回 `{ocr:"ready", layout:"loading"}` → 顶栏「离线」 | 期望: 旧代码此时是「加载模型中」（`statusText(!loading)`，loading 含版面） | 实际: 版面模型还在加载，顶栏已经说「离线」，而状态点仍在呼吸 | 影响: 冷启动那几秒文案与加载指示自相矛盾；§1.3 只申报了「改状态文案来源」，没说松开版面的门。
+
+F8(P2) `src/App.tsx:196-198` + `src-tauri/src/ocr.rs:229-232,244-249` | repro: 读代码 | 期望: 命令失败必须让界面看到失败 | 实际: `.catch(() => {})` 吞掉拒绝，全靠 appPhase；而 `ensure()` 在 `loading.lock()` / `engine.lock()` 中毒时返回 Err 却不置 `failed`，状态会留在 `Loading` | 影响: 这两条边角会让界面重新落回「一直加载中」——正是本任务要消灭的那句话。
+
+P3（不打回）：`AppPhase.ocr` 用 `&'static str` 表达枚举（`src-tauri/src/lib.rs:105-110`），类型信息丢了，只有 seam 测试在钉取值；建议换成 `OcrPhase` 本身。
+
+### 3.2 已测
+
+```
+C1 验收对账  不过：§1.7 七条全未拍板（F2）；#4/#5/#7 按 §1.7 的判定方式没执行（F6）。
+C2 变异抽查  三条自测、均红、均已复原：① App.tsx 去掉 warmup 调用 → model-switch 8 条里 5 红；
+             ② result.ts 删 failed 分支 → result.test + model-switch 共 3 红；
+             ③ ocr.rs phase_of 去掉档位判断 → cargo --lib 2 红（各报 left==right）。
+             复原后 git status --porcelain -- <file> 均为空。
+C3 接线      src/App.tsx:196 的 void ipc.warmupModel(model)；变异①红 5 条 → 接线成立。
+C4 静默路径  失败时顶栏「模型加载失败」+ 错误条原因 + 「重试」按钮，看得到；F8 两条锁中毒边角仍会静默回到「加载中」。
+C5 话术核对  §2.1「删掉 ready:/warmup()」为实；§2.3 数字与实际一致（tsc 0；vitest 34 文件 231 条；--lib 4 条；seam 9 条）；
+             §2.2 三条变异的红数与自测一致；不符的是 §2.8 对证据的说法（F6）、§1.4 的 request/代数（F4）、§1.1「外观：无」（F1）。
+C6 复跑门禁  npx tsc --noEmit → exit 0；npx vitest run → 34 files / 231 tests 全绿；
+             cargo test --lib -j 1 → 4 passed；cargo test --test seam -j 1 → 9 passed。
+C7 真机截图  有：30-switched-standard.png（标准档 + 「离线」）、91-failed-bar.png（失败态、顶栏「模型加载失败」、错误条带「重试」）。
+             失败原因被截断（F5）；冷启动小档与切档后识别的新截图存在但文档未采用（F6）。
+D1 设计一致  分别打开 spec.md §2.12 / mock.html v-error 帧 与 91-failed-bar.png：差异 1 条（错误条多出「重试」控件），
+             漏报 1 条（§2.4 写「外观：无」）。见 F1。
+C8 模块边界  无跨模块 reach-in；无 any / 位置参数堆叠；「扩接口」的调用点（COMMANDS、ipc.test、seam）都更新了，
+             contract 测试自动通过。唯一亏欠是 §1.4 承诺的 request()/代数（F4）。
+```
+
+最重的一条：任务书声明「外观：无」，却把「重试」控件塞进了已锁定的错误条帧（F1）；同时 §1.7 七条验收一条都没拍板（F2）。
+修完回看：F1 的外观依据、F3 的重试恢复路径；每轮各跑一次 `npx vitest run src/integration/model-switch.test.tsx` 与 `cargo test --lib -j 1`。
+
+### 3.3 审查期间的流程问题（需 owner 回一句）
+
+- 我复现变异的 22:02–22:05 窗口内，你仍在同一 worktree 出设备截图（22:01–22:07）、22:09 又在改任务文档。复原用的是 `git checkout -- src/App.tsx / src/lib/result.ts / src-tauri/src/ocr.rs`，**若那几分钟里有未提交的代码改动会被一并抹掉**。请确认没有丢东西，并约定：下次复审给固定 HEAD、审查期间不动同一 worktree。
