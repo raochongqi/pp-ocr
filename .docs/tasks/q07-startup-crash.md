@@ -266,6 +266,17 @@ $ Get-CimInstance Win32_Process | Where-Object CommandLine -match 'reentry-probe
 - 项目 overlay 定义的门禁第 4 行就是 `cargo test --test merge`（子集），本次实测 `test result: ok. 2 passed; 0 failed`，exit 0。
 - **不带 `--test` 的全量 `cargo test` 在本机跑不出来**：`rustc` 反复以 `0xc0000409 STATUS_STACK_BUFFER_OVERRUN` 自行退出、cargo 反复重启它（证据 `evidence/cargo-test.txt`，末行 `EXIT=-1` 是我终止它留下的；同样的 rustc 崩溃也出现在 Android 构建里。本次改动一行 Rust 都没碰）。按「环境限制」记，不按「测试失败」记，主干复跑时再确认。
 
+## §3 审查意见（审核者 reviewer-q07@2026-12-12T23:08+08:00）
+
+> 审核者由 owner 于 2026-12-12T23:08+08:00 派出（子代理名 `crash-owner/reviewer-q07`），审 diff `0978a3c..HEAD`。
+> 本节由审核者逐条写入，格式：位置 / repro / 期望 / 实际（+影响）。判定以审核者通过消息工具的回报为准。
+
+### 3.1 第 1 轮
+
+（待审核者写入）
+
+---
+
 ### 2.9 流程偏差登记（交 lead 写进 §5）
 
 - lead 派活时写了「§1 写完不用等批准，接着做」，据此我在 §1.7 的 6 条验收指标**未经用户逐条拍板**的情况下开工并做完了实现与设备验证。
