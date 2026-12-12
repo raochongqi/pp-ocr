@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>C · 上下 / 左右可拖分栏</title>
+<link rel="stylesheet" href="wire.css">
+</head>
+<body>
+<div class="banner">
+  <h1>C · 可拖分栏：取景区与结果区各占一块，中间一条可拖的分隔条</h1>
+  <p>不像 A 那样结果压在图片上，也不像 B 那样换页；两块同时在，用户自己拖到舒服的比例。手机上竖着分（图片在上），桌面上横着分（列表在右）。</p>
+</div>
+<div class="frames">
+
+  <div class="frameWrap">
+    <div class="frameLabel">手机 360×800 · 选择器</div>
+    <div class="frame phone">
+      <div class="screen">
+        <div class="wbar">
+      <span class="name">PP-OCRv6</span><i class="dot"></i><span class="status">离线</span>
+      <span class="spacer"></span>
+      <span class="iconbtn">⋯</span><span class="iconbtn">☾</span>
+    </div>
+        <div class="stage">
+        <span class="corner tl"></span><span class="corner tr"></span><span class="corner bl"></span><span class="corner br"></span>
+        <div class="phimg" style="width:300px;height:224px;flex-direction:column;gap:10px">
+          <div style="font-size:20px">＋</div>
+          <div><b>此处放置图片</b></div>
+          <div style="font-size:12px;color:#888">从相册选择，或拖进来</div>
+        </div>
+      </div>
+        <div class="panel">
+        <div class="improw"><span class="ic">◎</span><span class="mid"><div class="t">拍照</div><div class="s">对准纸张，自动框选</div></span><span class="chev">›</span></div>
+        <div class="improw"><span class="ic">▤</span><span class="mid"><div class="t">从相册选择</div><div class="s">PNG · JPG · WEBP</div></span><span class="chev">›</span></div>
+        <div class="improw"><span class="ic">▣</span><span class="mid"><div class="t">从剪贴板粘贴</div><div class="s">截图后直接粘进来</div></span><span class="chev">›</span></div>
+        <div class="hint">默认轻量模型，识别每张约 1 秒；可在设置里切到标准模型。</div>
+      </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="frameWrap">
+    <div class="frameLabel">手机 360×800 · 结果</div>
+    <div class="frame phone">
+      <div class="screen">
+        <div class="wbar">
+      <span class="name">PP-OCRv6</span><i class="dot"></i><span class="status">离线</span>
+      <span class="spacer"></span>
+      <span class="iconbtn">⋯</span><span class="iconbtn">☾</span>
+    </div>
+        <div class="stage" style="height:330px;flex:0 0 330px">
+        <span class="corner tl"></span><span class="corner tr"></span><span class="corner bl"></span><span class="corner br"></span>
+        <div class="phimg" style="width:240px;height:260px;position:relative">
+          <span>图片占位</span>
+          <span style="position:absolute;left:12%;top:8%;width:56%;height:6%;border:1px solid #888"></span>
+          <span style="position:absolute;left:12%;top:20%;width:70%;height:52%;border:1px solid #888"></span>
+        </div>
+      </div>
+        <div class="splitter"><i></i><span class="lead">可拖</span></div>
+        <div class="shead"><span class="n">14</span><span>行</span><span class="sep"></span><span>1.82 s</span><span class="spacer"></span><span class="seg"><span class="on">段落</span><span>段内</span><span>行</span></span><span class="chkbox"></span><span>全选</span></div>
+        <div class="list" style="flex:1"><div class="pblock">
+          <div class="phead"><span class="tag">标题</span><span>2 行</span><span style="flex:1"></span><span>展开</span><span class="chkbox"></span></div>
+          <div class="ptext">关于调整园区门禁时段的通知各入驻单位：</div>
+        </div>
+        <div class="pblock">
+          <div class="phead"><span class="tag">正文</span><span>9 行</span><span style="flex:1"></span><span>展开</span><span class="chkbox"></span></div>
+          <div class="ptext">经研究决定，自 2026 年 6 月 1 日起，东门与北门的开放时间…</div>
+        </div>
+        <div class="pblock">
+          <div class="phead"><span class="tag">正文</span><span>3 行</span><span style="flex:1"></span><span>展开</span><span class="chkbox"></span></div>
+          <div class="ptext">特此通知 后勤保障部 2026 年 5 月 20 日</div>
+        </div></div>
+        <div class="foot"><div class="btn">复制全部</div></div>
+        <span class="anno" style="left:8px;bottom:400px">①</span>
+        <span class="anno" style="left:8px;bottom:370px">②</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="frameWrap">
+    <div class="frameLabel">桌面 1280×800 · 结果</div>
+    <div class="frame desk">
+      <div class="screen">
+        <div class="wbar">
+      <span class="name">PP-OCRv6</span><i class="dot"></i><span class="status">离线</span>
+      <span class="spacer"></span>
+      <span class="iconbtn">⋯</span><span class="iconbtn">☾</span>
+    </div>
+        <div class="cols">
+          <div class="colL" style="flex:1"><div class="stage">
+        <span class="corner tl"></span><span class="corner tr"></span><span class="corner bl"></span><span class="corner br"></span>
+        <div class="phimg" style="width:300px;height:360px;position:relative">
+          <span>图片占位</span>
+          <span style="position:absolute;left:12%;top:8%;width:56%;height:6%;border:1px solid #888"></span>
+          <span style="position:absolute;left:12%;top:20%;width:70%;height:52%;border:1px solid #888"></span>
+        </div>
+      </div></div>
+          <div style="flex:0 0 14px;background:#eee;border-left:1px solid #999;border-right:1px solid #999;display:flex;align-items:center;justify-content:center;cursor:col-resize">
+            <i style="width:4px;height:44px;background:#aaa;border-radius:2px;display:block"></i>
+          </div>
+          <div class="colR" style="flex:0 0 440px">
+            <div class="shead"><span class="iconbtn" style="height:24px;font-size:12px">换一张</span><span class="n">14</span><span>行</span><span class="sep"></span><span>1.82 s</span><span class="spacer"></span><span class="seg"><span class="on">段落</span><span>段内</span><span>行</span></span><span class="chkbox"></span><span>全选</span></div>
+            <div class="list"><div class="pblock">
+          <div class="phead"><span class="tag">标题</span><span>2 行</span><span style="flex:1"></span><span>展开</span><span class="chkbox"></span></div>
+          <div class="ptext">关于调整园区门禁时段的通知各入驻单位：</div>
+        </div>
+        <div class="pblock">
+          <div class="phead"><span class="tag">正文</span><span>9 行</span><span style="flex:1"></span><span>展开</span><span class="chkbox"></span></div>
+          <div class="ptext">经研究决定，自 2026 年 6 月 1 日起，东门与北门的开放时间…</div>
+        </div>
+        <div class="pblock">
+          <div class="phead"><span class="tag">正文</span><span>3 行</span><span style="flex:1"></span><span>展开</span><span class="chkbox"></span></div>
+          <div class="ptext">特此通知 后勤保障部 2026 年 5 月 20 日</div>
+        </div></div>
+            <div class="foot"><div class="btn">复制全部</div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<div class="legend">
+  <h2>这一版的形状</h2>
+  <ol>
+    <li>① 图片区与结果区同屏，谁都不会被盖住；图片按剩余高度缩放，检测框仍然对齐。</li>
+    <li>② 中间那条分隔条可以拖：往上拖图片变小、列表变大，松手停在当前比例。</li>
+    <li>桌面同样是一条竖分隔条，默认右侧 ≈440 宽，可拖宽窄。</li>
+  </ol>
+</div>
+</body>
+</html>
