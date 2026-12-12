@@ -49,6 +49,9 @@ worktree：`F:/programing/ocr2_wt/ui-design-spec`
 用户原话（2026-12-12T09:11，看图后对变体 A 的纠正）：
 「A不对，现有设计是图的高度是自动min(100-选图区高度，100-抽屉高度），而不是把图片放在背后」
 
+用户原话（2026-12-12T09:14）：
+「另外出结果之后的图片高度大致设置在1/3*100%，这样结果更清楚」
+
 ## §1 任务书与规划
 
 <!-- owner 写。这一节同时是任务书：需求带引用，闸门查的就是它。 -->
@@ -94,6 +97,14 @@ worktree：`F:/programing/ocr2_wt/ui-design-spec`
 - MUI 9.6.0 在 Android WebView（Chrome 69）的前提：不白屏、不抛错；`:where`、`:has`、`:not(a,b)` 三类纯视觉规则被丢弃；必须避开 CSS 变量主题与 nativeColor（`.docs/investigations/mui-webview-compat.md`）。
 - 门禁基线：`Test-Path node_modules` → False（本 worktree 未装依赖），`npm test` → `'vitest' is not recognized`，exit 1。本任务不改源码，不需要装依赖；§2.3 会写清门禁为何不适用。
 
+- **手机取景区高度（用户 2026-12-12T09:11 纠正的那一条）**：不是「铺满再被抽屉盖住」，而是让开抽屉。三层机制：
+  - 导入面板固定 300 高：`IMPORT_H = 300`（`src/App.tsx:102`）、`.base-import { flex: 0 0 auto; height: var(--import-h, 300px) }`（`src/styles.css:149`）；
+  - 抽屉出现时给底层垫一段 padding：`basePad = max(0, 抽屉高 − 300)`（`src/App.tsx:1069`），落在 `<div class="base" style={{ paddingBottom: "var(--base-pad)" }}>`（`src/App.tsx:1285`）；
+  - 取景区是底层的 `flex:1`（`src/styles.css:145`），于是 **取景区高 = (body − basePad) − 300 = min(body − 300, body − 抽屉高)**，与代码注释 `src/App.tsx:1068` 一致。
+- **按 360×800 实算**（不是估）：body = 800 − 54 = 746；结果态抽屉 = min(503, 746 × 0.55) = 410.3（`src/App.tsx:1065`）；basePad = 410.3 − 300 = 110.3；取景区 = 746 − 110.3 − 300 = **335.7**。选择器态抽屉为 0 → 取景区 = **446**。
+- 抽屉顶边 = body − 抽屉高 = 746 − 410.3 = 335.7，正好落在取景区底边：结果态下被盖住的是导入面板（300）加 110 的垫层，图片一点不被挡。
+- **桌面不套这个公式**：`drawerH = wide ? 0 : drawerRest`（`src/App.tsx:1067`），桌面右栏是固定 452 宽的独立列（`src/styles.css:272`），左侧取景区始终是 body 全高 746。
+- **矮窗口的边界**：抽屉高 < 300 时 basePad 归零，取景区 = body − 300，这时被抽屉盖住的是导入面板下半截，不是图。
 ### 1.3 范围
 
 - 文件所有权（只碰这些）：
