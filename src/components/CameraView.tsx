@@ -108,8 +108,9 @@ export function CameraView(props: CameraViewProps) {
         <Button data-testid="camera-close" onClick={props.onClose} sx={{ color: "common.white" }}>
           关闭
         </Button>
-        <Box sx={{ flex: 1, display: "flex", justifyContent: "center" }}>
-          <IconButton
+        {/* 左右各占一份，快门才真的居中：设计件快门圆心在 360 宽的正中（x=180） */}
+        <Box sx={{ flex: 1 }} />
+        <IconButton
             data-testid="camera-shutter"
             aria-label="快门"
             disabled={!ready}
@@ -117,9 +118,8 @@ export function CameraView(props: CameraViewProps) {
             sx={(theme) => ({ width: theme.spacing(7.75), height: theme.spacing(7.75), border: 2, borderColor: "rgba(255,255,255,.85)", "&:hover": { bgcolor: "rgba(255,255,255,.12)" } })}
           >
             <Box sx={(theme) => ({ width: theme.spacing(5.75), height: theme.spacing(5.75), borderRadius: "50%", bgcolor: "common.white" })} />
-          </IconButton>
-        </Box>
-        <Box sx={(theme) => ({ width: theme.spacing(6) })} />
+        </IconButton>
+        <Box sx={{ flex: 1 }} />
       </Box>
     </Box>
   );

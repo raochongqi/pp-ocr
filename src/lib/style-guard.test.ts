@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 /**
  * 设计稿 §5.9 允许写死的 px 值（其余一律用比例 / 弹性 / μ）。
  *
- * 额外放行的只有 "0"：它是 `env(safe-area-inset-top, 0px)` 的兜底字面量，不是设计尺寸。
+ * 额外放行的只有 "0"：它是 `system_insets` 读不到时的兜底字面量（S1 之后前端不读 `env()`），不是设计尺寸。
  */
 const ALLOWED_PX = new Set(["0", "1", "2", "3", "16", "26", "34", "44", "60", "64", "74"]);
 

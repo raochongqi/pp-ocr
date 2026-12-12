@@ -175,7 +175,8 @@ worktree：`F:/programing/ocr2_wt/mui-rewrite`
 - D6 结果页签的「没识别过」空态：一句提示 + 一个「去导入」按钮；三种「空」分开判（没识别过 / 识别完 0 行 / 抽屉收起） [→ 用户原话 2026-12-12T16:36（「a可以」）]
 - D7 逐帧视觉审计：按设计件九帧（v-picker / v-running / v-result / v-landscape / v-desk-import / v-desk-result / v-settings / v-camera / v-error）与实现逐帧比对，差多少像素都要给出来 [→ 用户原话 2026-12-12T16:2x（「难道没有过视觉审计吗」）+ lead 的落地要求]
 - D8 **系统栏四边让位**：insets 要含左右两维——手机横屏时三键导航在右侧，那是系统栏，必须让位；「刘海 / 挖孔不做」是另一条，两者不混 [→ 用户原话 2026-12-12T17:5x（「手机的横屏缺安全区，这次先把按键导航安全区做上再说」）]
-- D9 平板横竖屏都要正确（顶栏不被状态栏压、占位区居中、该有的右栏在） [→ 同一句原话 + lead 的截图判读]
+- D9 平板横竖屏都要正确（顶栏不被状态栏压、占位区居中、该有的右栏在） [→ 用户原话 2026-12-12T17:5x（「现在平板的横竖屏全都不对」）]
+- D10 系统栏让位**以系统上报的 insets 为准，不按可见宽度反推**：右栏在横屏让出系统报的 48 CSS（可见导航条只有约 33 CSS，多出的留白不挡任何东西）；insets 表示「系统栏压住内容多少」，窗口已让开的方向返回 0 [→ 用户原话 2026-12-12T17:5x（「手机的横屏缺安全区」）+ 本支实测] 
 
 外观：有 .docs/design/ui-design-spec/mock.html
 
@@ -511,13 +512,13 @@ $ git status --porcelain
 | # | 指标（抄 §1.7） | 判定方式实测 | 结果 |
 |---|---|---|---|
 | 1 | 前端 jsdom 行为测试全绿 | `npm test` → `Test Files 29 passed (29)` / `Tests 183 passed (183)`，exit 0 | 达成 |
-| 2 | 所有会变化的组件都有 jsdom 用例且覆盖率达标 | `npm run test:cov` → `All files 89.58 / 83.49 / 86.38 / 92.89`（阈值 85/85/80/80），exit 0；`src/lib/component-test-coverage.test.ts` 绿（15 个组件文件 15 个同名用例） | 达成 |
+| 2 | 所有会变化的组件都有 jsdom 用例且覆盖率达标 | `npm run test:cov` → `All files 90.95 / 86.21 / 87.44 / 93.87`（阈值 85/85/80/80），exit 0；`src/lib/component-test-coverage.test.ts` 绿（15 个组件文件 15 个同名用例） | 达成 |
 | 3 | 后端测试全绿（含修好当前编不过的那个测试） | `cargo test --manifest-path src-tauri/Cargo.toml` → layout 1 / merge 2 / ocr_models 8+1 ignored / seam 8，全部 `test result: ok`，exit 0 | 达成 |
 | 4 | 接缝集成测试断言接口行为 | `cargo test --manifest-path src-tauri/Cargo.toml --test seam` → `8 passed`；`npm test` 里 `src/ipc.contract.test.ts` 6 条绿（命令名 / 参数名 / capabilities 三方对表） | 达成 |
-| 5 | 前端集成测试覆盖所有可见操作（模拟后端 API） | `npm test` 里 `src/integration/*.test.tsx` 全绿；与 §2.8.1 的 39 条交互逐条对应（① 沿用项与不可测项都已标注） | 达成（真正的全路径 e2e 不在本任务，见 2.6 交接清单） |
-| 6 | 布局算式与设计件一致 | `src/lib/layout.test.ts` 17 条 + `src/integration/layout.test.tsx` 6 条；真浏览器实测：360×800 + 系统让位时抽屉 533 / 取景区 203，1280 右栏 512，800×360 右栏 320 | 达成 |
-| 7 | 深 / 浅色跟随系统、可手动覆盖并记住 | `src/integration/theme.test.tsx` 5 条（系统深色跟随 / 手动覆盖 / 记住 / 旧内核降级）全绿；再用 `Select-String -Path src/theme.ts,src/App.tsx -Pattern 'CssVarsProvider|colorSchemes|InitColorSchemeScript|nativeColor'` 查实现文件，输出为空（整仓搜索会命中测试断言与注释里的字样，故只查实现文件） | 达成 |
-| 8 | 写死 px 只剩 §5.9 清单里的值 | `npx vitest run src/lib/style-guard.test.ts` → 1 passed，exit 0（额外放行的只有 `0`，是 `env(..., 0px)` 的兜底字面量） | 达成 |
+| 5 | 前端集成测试覆盖所有可见操作（模拟后端 API） | `npm test` 里 `src/integration/*.test.tsx` 全绿；与 §2.8.1 的 44 条交互逐条对应（① 沿用项与不可测项都已标注） | 达成（真正的全路径 e2e 不在本任务，见 2.6 交接清单） |
+| 6 | 布局算式与设计件一致 | `src/lib/layout.test.ts` 21 条 + `src/integration/layout.test.tsx` 7 条；真浏览器实测：360×800 + 系统让位时抽屉 533 / 取景区 203，1280 右栏 512，800×360 右栏 320 | 达成 |
+| 7 | 深 / 浅色跟随系统、可手动覆盖并记住 | `src/integration/theme.test.tsx` 7 条（系统深色跟随 / 手动覆盖 / 记住 / 旧内核降级 / 系统栏两条）全绿；再用 `Select-String -Path src/theme.ts,src/App.tsx -Pattern 'CssVarsProvider|colorSchemes|InitColorSchemeScript|nativeColor'` 查实现文件，**唯一命中是 `src/theme.ts` 第 8 行那句说明「为什么不用」的注释**，没有一处使用 | 达成 |
+| 8 | 写死 px 只剩 §5.9 清单里的值 | `npx vitest run src/lib/style-guard.test.ts` → 1 passed，exit 0（白名单 `0/1/2/3/16/26/34/44/60/64/74`；`0` 现在是 insets 的兜底字面量——S1 之后源码里没有 `env()` 了） | 达成 |
 | 9 | 连点与重复触发按 §5.8 收口 | 三条用例：识别中入口不可再触发（`integration/shell.test.tsx`）、快门只认第一帧（`components/CameraView.test.tsx`）、同档位不重复重建（`integration/interactions.test.tsx`） | 达成 |
 | 10 | 与设计锁一致、未被批准的偏离为零 | `check-alignment.ps1 … --design-lock … --verify-refs` → ✓ 引用完整 21 条 / ✓ 设计锁一致 1fd9dd36a9ce… / ✓ 引用目标都存在，exit 0 | 达成（越界申报 1 处：`examples/bench.rs`，见 2.1；不是设计偏离） |
 
@@ -678,6 +679,7 @@ $ check-alignment.ps1 … --design-lock … --verify-refs → 25 条要求全部
 - **移交给独立任务（Q-07）**：启动期闪退是既有缺陷（用户 2026-12-12T17:4x：「迁移之前的旧版本发给同事测试……第一次使用就卡退了」），本次不修。证据与复现：
   - tombstone A（`dumpsys dropbox --print`，5556 旧包）：`signal 6 (SIGABRT)`、`Abort message: FORTIFY: pthread_mutex_lock called on a destroyed mutex`，backtrace 落在 `libonnxruntime.so`，线程名 `Thread-2`，进程存活 86s、`Foreground: No` —— ONNX Runtime 会话在进程收尾时被销毁而仍有线程在用。
   - tombstone B（lead 提供，5554）：`SIGSEGV` in `RenderThread`，`RefBase::incStrong → Surface::connect → eglCreateWindowSurface`，WebView 建表面时空指针。
+  - **`scripts/crash-probe.ps1` 留在仓库里给 Q-07 用**（已在分支上，不随 worktree 消失）：`pwsh -NoProfile -File scripts/crash-probe.ps1 -Device emulator-5554 -Runs 20 -Clear`，每轮 pm clear → 冷启动 → 12s 查 pid 与 crash 缓冲，末行 `RESULT … alive=N crashed=M`，非满分 exit 1，可直接当验收脚本。
   - 我的复现数字：`scripts/crash-probe.ps1`（冷启动 20 次、`pm clear`、12s 查 pid）在 5554 上 **20/20 存活、0 崩溃**；5556 无清数据 20/20 存活。这两类崩溃在当前两台模拟器上不能稳定复现，必须按 Q-07 的 A/B 方案在真机与更多模拟器上做。
   - 已做的预防（保留）：`setSystemBars` 首次调用推迟到首帧之后（改窗口标志会触发 Surface 重建，与 RenderThread 建表面竞争是合理嫌疑）；insets 采信门槛。
 - **未修（平台）**：Android 15 强制 edge-to-edge，见 §1.1.3。
@@ -1129,6 +1131,9 @@ P0：1   P1：2   P2：2   P3：6（不打回）
 - 变异四条：圆角长写 → 守卫红；toggleAll 部分选中 → 结果区用例红；安全区写死 24/48 → 集成 layout 红；删 rerun 的锁 → shell 全绿（F19）。全部已 `git checkout --` 还原，`git status` 只剩任务文档
 - 实机量测（`.dsh-tmp/mui-rewrite/probe-r3.mjs`，CDP 注入 24/48）：选择器态 topbar 78 / 取景区 382 / 面板 460–752；结果态 取景区 78–267 / 抽屉 315–485–800 / 头部 341（F16）
 - 复拍图：`.dsh-tmp/mui-rewrite/evidence-review3/r3-picker-insets.png`、`r3-result-insets.png`
+### 3.13 第 5 轮审查（审核者 reviewer-mui-r5@2026-12-12T18:5x+08:00，diff 4119ab5..HEAD）
+
+本轮范围：第 4 轮 findings（F21–F28）的修复 + S1（全平台 edge-to-edge + 四边 insets）+ 结果页签三态 + 逐帧视觉审计两轮 + Chrome 69 兼容（min()/aspect-ratio/inset/gap）。见 §2.9–§2.11、§4.6–§4.8。
 ### 3.12 第 4 轮审查（reviewer-mui-r4@2026-12-12T16:4x+08:00，diff 4119ab5..HEAD = 6dc3e96）
 
 本轮范围：三条新裁决（顶栏 64 / 系统返回键 / 关掉 edge-to-edge）+ 中断接管后的抢救提交，即 §2.9 / §4.6 的增量（ba9487a..6dc3e96 的代码部分为 ce9c69f）。
