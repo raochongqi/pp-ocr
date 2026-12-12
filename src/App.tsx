@@ -62,7 +62,10 @@ export default function App() {
   const [model, setModel] = useState<ipc.ModelKind>(() => (window.localStorage.getItem("ppocr.model") === "small" ? "small" : "tiny"));
   const [layoutOn, setLayoutOn] = useState(() => window.localStorage.getItem("ppocr.layout") !== "off");
   const [layoutPhase, setLayoutPhase] = useState<"loading" | "ready" | "off">("loading");
-  const [ocrReady, setOcrReady] = useState(false);
+  /** 识别引擎的准备阶段：idle / loading / ready / failed */
+  const [ocrPhase, setOcrPhase] = useState<ipc.OcrPhase>("idle");
+  /** 重试计数：失败后再点一次当前档位会 +1，用来重新发起加载与轮询 */
+  const [loadAttempt, setLoadAttempt] = useState(0);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [cameraOpen, setCameraOpen] = useState(false);
   const [dropOver, setDropOver] = useState(false);
@@ -178,7 +181,7 @@ export default function App() {
   // 记住两项设置
   useEffect(() => {
     window.localStorage.setItem("ppocr.model", model);
-    setOcrReady(false);
+    setOcrPhase("idle");
   }, [model]);
 
   useEffect(() => {
@@ -187,7 +190,15 @@ export default function App() {
     setView(layoutOn ? "para" : "line");
   }, [layoutOn]);
 
-  // 版面模型在后台准备，界面轮询状态
+  // 切档/挂载时让后端真的开始准备这一档：只轮询状态的话，后端永远不知道自己该加载谁
+  useEffect(() => {
+    if (!ipc.isTauri()) return;
+    void ipc.warmupModel(model).catch(() => {
+      // 原因由 appPhase 的 ocr_error 带回界面，这里只负责别留未处理的拒绝
+    });
+  }, [model, loadAttempt]);
+
+  // 识别引擎与版面模型都在后台准备，界面轮询状态
   useEffect(() => {
     if (!ipc.isTauri()) {
       setLayoutPhase("off");
@@ -195,12 +206,19 @@ export default function App() {
     }
     let stopped = false;
     const tick = async () => {
+      // 卸载后不再问后端：挂起的定时器会在 cleanup 之后才烧到
+      if (stopped) return;
       try {
         const phase = await ipc.appPhase(model);
         if (stopped) return;
-        setOcrReady(phase.ocr);
+        setOcrPhase(phase.ocr);
         setLayoutPhase(phase.layout);
-        if (!phase.ocr || (layoutOn && phase.layout === "loading")) window.setTimeout(tick, 600);
+        // 失败是终态：轮询到此为止，把原因摆出来等用户重试
+        if (phase.ocr === "failed") {
+          setError(phase.ocr_error || "模型加载失败");
+          return;
+        }
+        if (phase.ocr !== "ready" || (layoutOn && phase.layout === "loading")) window.setTimeout(tick, 600);
       } catch {
         if (!stopped) setLayoutPhase("off");
       }
@@ -209,9 +227,12 @@ export default function App() {
     return () => {
       stopped = true;
     };
-  }, [model, layoutOn]);
+  }, [model, layoutOn, loadAttempt]);
 
-  const loading = ipc.isTauri() ? !ocrReady || (layoutOn && layoutPhase === "loading") : false;
+  /** 浏览器里没有后端，按就绪处理（演示数据不等人） */
+  const modelPhase: ipc.OcrPhase = ipc.isTauri() ? ocrPhase : "ready";
+  const loading =
+    modelPhase === "idle" || modelPhase === "loading" || (layoutOn && layoutPhase === "loading");
   const running = screen === "running";
 
   /** 回选择器（T5）：清结果与选择态，图片保留 */
@@ -392,9 +413,20 @@ export default function App() {
     writeStoredMode(window.localStorage, next);
   }, [themeMode]);
 
-  const changeModel = useCallback((next: ipc.ModelKind) => {
-    // 同档位连点不重复重建引擎（设计稿 §5.8）
-    setModel((current) => (current === next ? current : next));
+  const changeModel = useCallback(
+    (next: ipc.ModelKind) => {
+      // 同档位连点不重复重建引擎（设计稿 §5.8）：段控本来就不会把同值再报一次
+      if (next === model) return;
+      setError("");
+      setModel(next);
+    },
+    [model],
+  );
+
+  /** 重试一次模型加载：失败后由错误条上的「重试」触发 */
+  const retryModel = useCallback(() => {
+    setError("");
+    setLoadAttempt((n) => n + 1);
   }, []);
 
   /** 返回键 / Esc 共用：先关最上层浮层，再看结果与页签，都没有就交还系统（用户 2026-12-12T15:18） */
@@ -590,7 +622,7 @@ export default function App() {
         sx={{ height: "100vh", display: "flex", flexDirection: "column", overflow: "hidden", bgcolor: "background.default" }}
       >
         <TopBar
-          status={statusText(!loading, running)}
+          status={statusText(modelPhase, running)}
           loading={loading}
           running={running}
           dark={themeMode === "dark"}
@@ -602,7 +634,12 @@ export default function App() {
             setSettingsOpen(true);
           }}
         />
-        <ErrorBar message={error} onClose={() => setError("")} topBarH={layout.topBarH} />
+        <ErrorBar
+          message={error}
+          onClose={() => setError("")}
+          action={modelPhase === "failed" ? { label: "重试", onClick: retryModel } : undefined}
+          topBarH={layout.topBarH}
+        />
         <Box
           data-testid="content"
           sx={{

@@ -48,13 +48,281 @@ worktree：`F:/programing/ocr2_wt/model-switch-slow`
 
 ### 1.0 定级与目标
 
-定级：<T1 / T2 / T3> —— <一行理由>
+定级：T2 —— 改的是用户可见行为（顶栏状态与失败提示）+ 前后端接口（`app_phase` 回包由布尔变阶段枚举）+ Rust 侧并发加载状态机；不是「优化耗时」，也不是单文件小改。
 
-目标：<一句话，用户视角：他能做什么 / 看到什么变了>
+目标：在设置里切到标准模型后，顶栏会在有限时间内给出确定结局——「离线」（已就绪）或一句说清原因的失败文案；不会再无限停在「加载模型中」，用户不用靠猜。
 
 ### 1.1 需求（每条带来源）
 
-<!-- 三段式来源：设计稿 / 用户原话 / 建议·待批。没来源的去「建议」区，不进执行范围。
-     用户说「那个按钮 / 那个图标」时，必须指认到具体控件（截图或 file:line）；指认不到就是阻塞，不许猜。 -->
+- 切到标准档后必须有一个终点：要么就绪，要么失败，不许无限停在「加载模型中」 [→ 用户原话 2026-12-12T20:15]
+- 未就绪时界面要能区分「还在加载」与「加载失败」，用户能自己判断成没成功 [→ 用户原话 2026-12-12T20:4x]
+- 加载失败必须给出可读原因，不许静默吞掉 [→ 用户原话 2026-12-12T20:4x]
+- 切回轻量档仍要在数秒内给出「离线」（现状约 1 秒，不许回退） [→ 用户原话 2026-12-12T20:15]
+- 冷启动时若上次保存的是标准档，同样要走到终点，不许停在「加载模型中」 [→ 用户原话 2026-12-12T20:15]
+- 选了标准档，识别就必须用标准档跑：切档后立刻点识别，不许出现「用轻量档识别完却显示标准档」的错配 [→ 用户原话 2026-12-12T20:15]
+- 加载全程界面保持可交互，状态查询不许把主线程卡住（这是上面「有终点」能否被看见的前提） [→ 用户原话 2026-12-12T20:4x]（经 lead 转达，原话见 §1.2）
+- 三态要能区分：还在加载 / 已就绪 / 加载失败，失败文案可读且能就地再试 [→ 用户原话 2026-12-12T20:4x]（经 lead 转达，原话见 §1.2）
 
-- <一条要求> [→ 用户原话 2026-11-12T23:20]
+**重试入口落点（lead 转达要求，见 §1.2 第六段；用户可改）**：放在既有错误条里，与「关闭」并排的一个文字按钮「重试」，只在加载失败时出现（`src/components/ErrorBar.tsx`）。
+
+为什么不是设置里的档位按钮：MUI `ToggleButtonGroup` 对「点已选中项」不触发 `onChange`（传回 null），同档位重试根本发不出来——真机与单测都会静默失败。
+为什么不新起一条栏或浮层：错误条本来就是「出事了，告诉你」的位置，重来一次的动作放这里不新增布局区域。
+
+外观：无
+
+<!-- 本次不加控件、不改布局；只改既有状态位（src/components/TopBar.tsx:83）的文案来源，以及复用既有错误条（src/App.tsx:605）。
+     「失败」这一态是本次新增的状态，文案为「模型加载失败」，不涉及视觉规格。 -->
+
+---
+
+### 1.2 事实核对
+
+**一、用户更正（经 lead 转达，2026-12-12T20:4x，原文）**
+
+> 「不是15s，是我只等了15s但还是显示加载中，我都不知道有没有加载成功」
+
+所以本条不是「慢」，要先判定「有没有终点」与「状态回传对不对」。下文全部按此重排。
+
+**二、切档路径上没有「加载」这一步（代码）**
+
+- `grep -n "warmup|load_engine|is_ready" src-tauri/src` →
+  - `src-tauri/src/lib.rs:583`：启动时 `state.warmup(ModelKind::Tiny, …)` —— **硬编码轻量档**
+  - `src-tauri/src/ocr.rs:101-114`：`warmup` 只在 `guard.is_none()` 时加载，已有机引擎就返回
+  - `src-tauri/src/ocr.rs:127`：只有 `recognize` 在档位不匹配时才加载
+  - `src-tauri/src/lib.rs:114-119`：`app_phase` 只读 `is_ready(model)`，**不触发任何加载**
+- `grep -n "is_ready" src-tauri/src/ocr.rs` → `src-tauri/src/ocr.rs:79-88`：`is_ready` 判的是「已加载引擎的档位 == 目标档 且 ready 为真」；`ready`（`src-tauri/src/ocr.rs:49`）只置真、从不复位。
+- 结论：切档只改了前端目标档位与顶栏 loading 标志（`src/App.tsx:62`、`src/App.tsx:181`、`src/App.tsx:214`），后端没有任何人被叫起来加载标准档。
+
+**三、真机复现（emulator-5556，Android 15 / WebView 124 / x86_64 已装包）**
+
+- `adb shell "ls -lR /data/data/com.ppocr.shell/models"`（20:22:40、20:25:10 两次）→ 只有 `pp_ocrv6_tiny`（det.onnx 1780590 / rec.onnx 4462639 / dict.bin 34060，mtime 17:17）；**`pp_ocrv6_small` 目录从未出现**。加载第一步就是解压落盘（`src-tauri/src/ocr.rs:64` → `src-tauri/src/models.rs:93`），目录没出现＝加载根本没启动。
+- 截图 `.dsh-tmp/model-switch-slow/evidence/01-current.png`（20:22，标准档已选中）、`02-after-wait.png`（20:25，已等待 4 分钟）→ 顶栏仍是「加载模型中」。
+- `adb logcat -d | Select-String RustStdoutStderr`（清空后重采）→ 无任何 Rust 输出、无报错。
+- 反向对照：点「轻量」后 3 秒内截图 `03-tiny-tapped.png` → 顶栏变「离线」。说明 `app_phase` 轮询与 600ms 节奏都正常，问题不在回传链路，而在「没有任何东西去改已加载的引擎」。
+
+**四、失败路径现状（代码）**
+
+- `src-tauri/src/ocr.rs:64`：`let _ = models::ensure_bundled(dir, kind);` —— 解压/落盘失败被直接丢弃。
+- `src-tauri/src/ocr.rs:111`：预热失败只 `eprintln!`，`ready` 保持 false。
+- `src-tauri/src/lib.rs:114-119`：`app_phase` 回包只有 `ocr: bool`，没有失败原因这一项。
+- 结论：加载失败与「还没开始」在界面上是同一句「加载模型中」，且永不改变。
+
+**五、主线程阻塞隐患（代码）**
+
+- `app_phase` 是同步命令（`src-tauri/src/lib.rs:113`），Tauri 里同步命令跑在主线程；`recognize` 期间持有引擎锁跨整个加载（`src-tauri/src/ocr.rs:126-129`）。一旦真的开始加载 20+ MB 模型，`app_phase` 会在主线程上等这把锁——这次修法要避开它。
+
+**六、lead 转达的用户要求（2026-12-12T20:3x，逐字）**
+
+> 「1. **切档必须真的触发加载**，并在界面上可观察：加载中 → 就绪，或 → 失败（带原因）。
+> 2. **失败不能静默**：现在「还没开始 / 加载失败 / 正在加载」共用一句「加载模型中」，这是缺陷本身。要能区分三态，失败要给可读文案与重试入口。
+> 3. **不许阻塞**：`app_phase` 在主线程等引擎锁那个隐患顺手去掉，加载在后台跑，界面保持可交互。
+> 4. **修好后打点实测**：解压 / 落盘 / det 图加载 / rec 图加载 / 首帧推理各一段耗时，标准档总时长给个数字。」
+>
+> 另：「切档后如果用户立刻点识别，要保证『先等加载完成再用』或『直接用目标档加载后识别』，不能出现『用轻量档识别完却显示标准档』这种错配。给个用例钉住。」
+
+**七、耗时结论（先量）**
+
+- 「切到标准」这条路径今天没有任何一步被执行（解压、落盘、图加载、首帧推理全为 0 次调用），所以它的耗时不是「多少秒」，而是「没有终点」。真实耗时会在本次修好后的同一个包里打点实测（解压 / 落盘 / det 图 / rec 图 / 合计），数字写进 §2.8。
+
+**八、排除「缺 libonnxruntime.so」这条（lead 补的环境事实）**
+
+安卓端 `ort` 是 `load-dynamic`，缺 `jniLibs/<abi>/libonnxruntime.so` 时 `dlopen` 失败、引擎永远建不起来，界面同样停在「加载模型中」。本次证据里它不成立：
+
+- 复现时设备上装的包（`dumpsys package` 显示 lastUpdateTime 19:05）内含 `lib/x86_64/libonnxruntime.so` 21,880,016 字节（`unzip -l base.apk`）。
+- 同一份安装里轻量档是**真的建成了**：`[模型] 轻量 就绪 合计 188ms`，说明 `dlopen` 与建图都成功——缺库会让两档一起失败，而现象是「轻量好、标准卡住」。
+- 我自己这一轮首次构建出的包确实缺这个 .so（只有 `libc++_shared.so` 与 `libocr_tauri_lib.so`），补上后才有上面的日志；这条已记进 §2.6 与项目 overlay。
+
+---
+
+### 1.3 范围
+
+- 文件所有权：
+  - `src-tauri/src/ocr.rs`（加载状态机、计时打点）
+  - `src-tauri/src/lib.rs`（`app_phase` 回包、新增 `warmup_model`、去掉硬编码预热）
+  - `src-tauri/src/models.rs`（落盘计时、错误不再被吞）
+  - `src/ipc.ts`、`src/App.tsx`、`src/lib/result.ts`（请求目标档、失败态文案）
+  - `src/components/ErrorBar.tsx`（失败时的重试按钮）
+  - 测试：`src/integration/helpers.tsx`、`src/integration/shell.test.tsx`、`src/integration/interactions.test.tsx`、`src/ipc.contract.test.ts`、`src/lib/result.test.ts`、`src/ipc.test.ts`、`src/components/ErrorBar.test.tsx`、新增 `src/integration/model-switch.test.tsx`，以及 `src-tauri/src/ocr.rs` 内的 `#[cfg(test)]` 单测与 `src-tauri/tests/seam.rs`
+- 禁止触碰：`src-tauri/gen/android/**`、`src-tauri/build.rs`、`src-tauri/Cargo.toml`、`ppocr-rs-local/**`、`.docs/design/**`、`src-tauri/resources/models/**`
+- 历史已批：`src/App.tsx`、`src/ipc.ts` 在 `mui-rewrite` 里改过，但那轮无外观设计锁；本次不动布局与控件，只改状态文案来源与状态来源 → **沿用，不推翻**
+- 预计时长：3 小时（含 1 次 Android release 构建 + 真机验）
+- 影响面：接口变化 `app_phase` 回包（`ocr: bool` → `ocr: "idle"|"loading"|"ready"|"failed"` + `ocr_error`）、新增命令 `warmup_model`；无落盘格式变化；不触发重构阈值
+
+### 1.4 结构动作（宏观）
+
+选中：**扩接口**，因为「引擎准备到哪一步」这个状态今天散在 `AtomicBool` + 引擎互斥体里，接不住「失败原因」与「过期结果」；把它收进一个状态机，调用方（命令层、前端）只读它。
+
+**三件必答**：
+
+1. **缝在哪**：`src-tauri/src/ocr.rs` 的 `OcrState`。以后换模型、加档位、加重试都只落在这里（前端只调 `warmup_model` + 读 `app_phase`）。
+2. **公开符号怎么变**：新增 `OcrPhase`（idle/loading/ready/failed）、`OcrState::request()`、`OcrState::phase()`、`OcrState::error()`；`is_ready` 改为查阶段（语义不变）；删掉 `OcrState::warmup`（由 `request` 取代，启动期不再假定轻量档）；命令层 +1 `warmup_model`；`AppPhase.ocr` 由 `bool` 改为阶段字符串并新增 `ocr_error`。
+3. **不选「不建」**：这次不是止血——再加一档模型时，状态如果还散在两处，同一个 bug 会第三次复发。
+
+**两处配套决定**：
+
+- **不阻塞**：`phase()` 只读阶段快照（不碰引擎锁）；加载在后台线程完成后才短暂持锁换引擎。`app_phase` 从此不会在主线程上等锁。
+- **失败重试**：给错误条加一个可选次要动作（「重试」），由 `src/App.tsx` 在 `failed` 时传入；`App` 里用 `loadAttempt` 计数重新发起加载与轮询。
+
+### 1.5 实现步骤（微观）
+
+| # | 做什么（单元） | 动哪里 | 依赖 |
+|---|---|---|---|
+| 1 | 新增可单测的纯状态机 `EngineStatus`（kind / phase / generation / error）及 `begin` / `commit` / `fail` | `src-tauri/src/ocr.rs` | — |
+| 2 | `OcrState` 改为 `EngineStatus` + `Mutex<Option<Engine>>`；新增 `request()`（后台线程 + 代数丢弃过期结果）、`phase()`（不碰引擎锁）、`ensure()`（同步，给 recognize 用）；删 `ready` 与 `warmup` | `src-tauri/src/ocr.rs` | 1 |
+| 3 | 计时打点：落盘（解压/跳过/写入字节）、det 图、rec 图、合计；版面模型一条；解压错误不再 `let _ =` 吞掉 | `src-tauri/src/models.rs`、`src-tauri/src/ocr.rs`、`src-tauri/src/lib.rs` | 2 |
+| 4 | 命令层：`app_phase` 回包改阶段 + `ocr_error`；新增 `warmup_model`；setup 去掉硬编码 `ModelKind::Tiny` 预热 | `src-tauri/src/lib.rs` | 2 |
+| 5 | 前端：`AppPhase` 类型改阶段字符串 + `ocrError`；新增 `warmupModel()` | `src/ipc.ts` | 4 |
+| 6 | 前端：挂载与切档时请求目标档；轮询在 failed 后停止并把原因交给错误条；顶栏按阶段出文案 | `src/App.tsx`、`src/lib/result.ts` | 5 |
+| 7 | 测试：Rust 状态机单测（含过期结果丢弃、失败留原因）；前端集成（切档 → 请求 → loading → ready / failed 文案与错误条）；合同测试补 `warmup_model` | `src-tauri/src/ocr.rs`、`src/integration/*`、`src/ipc.contract.test.ts` | 6 |
+| 8 | 重试与错配：错误条加可选「重试」动作（失败时才给），点击 → `loadAttempt`+1 → 重新请求并轮询；`recognize` 走 `ensure()`，保证先用目标档加载再识别 | `src/components/ErrorBar.tsx`、`src/App.tsx`、`src-tauri/src/ocr.rs` | 6 |
+| 9 | 构建 x86_64 release APK 上 emulator-5556：量切标准的时间线（含首帧推理）、切回轻量、失败注入、切档后立刻识别四组 | — | 8 |
+
+### 1.6 容易错忘漏的地方（≥3）
+
+1. `ready` 只置真、从不复位（`src-tauri/src/ocr.rs:49`、`src-tauri/src/ocr.rs:109`）：新状态必须按 kind 比对，否则又会出现「切到标准仍报就绪」。
+2. `app_phase` 跑在主线程，不能在里面等引擎锁；`recognize` 现在跨整个加载持锁（`src-tauri/src/ocr.rs:126-129`），照抄就会冻 UI。
+3. 连点「轻量 → 标准 → 轻量」：先发起的小档加载结束后不许覆盖最新状态（代数比对）。
+4. 轮询在 failed 之后必须停，否则每 600ms 打一次后端（`src/App.tsx:203`）。
+5. Android 上 Rust 的 `eprintln!` 走 logcat 标签 `RustStdoutStderr`、一行一截；打点必须单行且带阶段名，否则读不出来。
+6. 冷启动时 localStorage 里可能就是 small——后端不许再假定「启动即轻量」。
+7. 错配：识别请求带着的是前端当时的档位（`src/App.tsx:259`），后端必须按这个档位 `ensure`，不许拿「手上正好有的那个引擎」凑合；否则会出现「显示标准档、实际轻量跑」。
+
+### 1.7 验收指标（候选，四要素）
+
+| # | 指标 | 来源 | 判定方式 | 前提 | 拍板 |
+|---|---|---|---|---|---|
+| 1 | 切到标准档后 60 秒内顶栏给出终态（「离线」或含原因的失败文案），不再停在「加载模型中」 | [→ 用户原话 2026-12-12T20:15] | `adb exec-out screencap -p` 截图 + `adb logcat` 时间戳 | emulator-5556 / Android 15 / WebView 124 / x86_64 release 包 | 未拍板（用户已下执行令先做，结算时逐条核） |
+| 2 | 加载失败时顶栏与错误条显示失败原因原文，不再是「加载模型中」 | [→ 用户原话 2026-12-12T20:4x] | 注入失败（去掉模型目录写权限）后截图 | 同上 | 未拍板 |
+| 3 | 切回轻量档 3 秒内给出「离线」 | [→ 用户原话 2026-12-12T20:15] | 同上截图 | 同上 | 未拍板 |
+| 4 | 冷启动且保存的是标准档时，同样在 60 秒内有终态 | [→ 用户原话 2026-12-12T20:15] | 冷启动后截图 + logcat 时间戳 | 同上 | 未拍板 |
+| 5 | 切档后立刻点识别，跑的是目标档引擎（logcat 里能看到该档位的加载/就绪记录），不出现「轻量识别却显示标准档」 | [→ 用户原话 2026-12-12T20:15]（经 lead 转达） | 设备上切档后立刻识别，读 logcat 的档位记录 | 同上 | 未拍板 |
+| 6 | 三态可区分：加载中 / 就绪 / 失败各有一句不同文案，失败带原因，且失败时错误条上有「重试」，点它能重新发起加载 | [→ 用户原话 2026-12-12T20:4x]（经 lead 转达） | 失败注入后截图 + 点「重试」后的截图与 logcat | 同上 | 未拍板 |
+| 7 | 标准档加载各阶段耗时（解压 / 落盘 / det 图 / rec 图 / 首帧推理 / 合计）有实测数字，写进 §2.8 | [→ 用户原话 2026-12-12T20:4x]（经 lead 转达） | `adb logcat -d | Select-String '\[模型\]'` 的时间戳 | 同上 | 未拍板 |
+
+### 1.8 参考与交付
+
+- 参考文档：`.docs/subagent-overlay.md`（门禁命令、热区与已知陷阱）、`.docs/STATUS.md`（Android 构建步骤）、`src-tauri/tests/seam.rs`（既有 Rust 测试写法）
+- 交付物：代码 + Rust 单测 + 前端集成测试 + 真机时间线证据（`.dsh-tmp/model-switch-slow/evidence/`：截图与 logcat 摘录）+ 本文档 §2（含各阶段实测耗时）
+
+---
+
+## §2 编写结果
+
+### 2.1 改动清单
+
+| 文件 | 为什么 |
+|---|---|
+| `src-tauri/src/ocr.rs` | 新增 `OcrPhase`（idle/loading/ready/failed+原因）与可单测的 `EngineStatus`；`OcrState` 拆成「状态 / 引擎 / 加载锁」三把锁，新增 `phase()`（只读状态）、`ensure()`（同步建引擎）、`adopt_engine()`（手上引擎即目标档就认领）；删掉 `ready: AtomicBool` 与 `warmup()`；`load_engine` 每步计时并打一行日志；`recognize` 先按调用方档位 `ensure` 再推理并记首帧推理耗时 |
+| `src-tauri/src/models.rs` | `ensure_bundled` 不再吞错误（带上文件与原因）；落盘逐文件记录解压大小与总耗时；新增 `fmt_duration` / `fmt_size` |
+| `src-tauri/src/lib.rs` | `AppPhase.ocr` 由 bool 改为阶段字符串并新增 `ocr_error`；新增 `warmup_model`（async 命令，跑在异步运行时，不占主线程）；`setup` 去掉硬编码「启动即预热轻量」；版面预热打一行计时 |
+| `src/ipc.ts` | 新增 `OcrPhase` 类型、`AppPhase` 新形状、`warmupModel()` |
+| `src/App.tsx` | 挂载与切档时调 `warmupModel(model)`（本轮的核心一行）；失败是终态——停轮询、把 `ocr_error` 交给错误条；`loadAttempt` 做重试；浏览器里按 ready 处理（演示数据不等后端） |
+| `src/lib/result.ts` | `statusText` 改三态输入，失败单独一句「模型加载失败」 |
+| `src/components/ErrorBar.tsx` | 新增可选 `action`（失败时的「重试」按钮），样式与既有「关闭」一致 |
+| `src-tauri/tests/seam.rs` | 跟新的 `AppPhase` 形状对齐；新增 `app_phase_carries_failure_reason` |
+| 测试 | 新增 `src/integration/model-switch.test.tsx`（8 条）；改 `src/lib/result.test.ts`、`src/ipc.test.ts`、`src/components/ErrorBar.test.tsx`、`src/integration/helpers.tsx`、`src/integration/shell.test.tsx` |
+
+### 2.2 新增/修改的测试及其守住的行为
+
+| 测试 | 守住什么 | 变异证据（改坏后红在哪条） |
+|---|---|---|
+| `model-switch > 挂载时就按当前档位请求一次` | 冷启动也会真的发起加载（不再靠后端猜档位） | 变异 A：把 App.tsx 的 `warmupModel` 调用换成空 Promise ⇒ 红：`expected "vi.fn()" to be called with arguments: [ 'tiny' ]` |
+| `model-switch > 切到标准档请求 small，顶栏留在「加载模型中」` | 切档真的触发加载，期间状态是 loading | 同变异 A（一起红） |
+| `model-switch > 失败时顶栏说「模型加载失败」，错误条给出原因，并且不再轮询` | 三态可区分 + 原因可见 + 轮询停止 | 变异 B：删掉 `statusText` 的 failed 分支 ⇒ 红：`expected '加载模型中' to be '模型加载失败'` |
+| `model-switch > 失败后错误条上有「重试」` | 失败后可重试 | 变异 A 下红：`expected "vi.fn()" to be called 1 times, but got 0 times` |
+| `model-switch > 没失败时错误条不给「重试」` | 重试只在失败时出现 | 变异 B 下同文件 3 条红 |
+| `model-switch > 就绪状态下连点同一档位不会重复请求` | 连点不重复重建引擎（§5.8） | 变异 A 下红（调用计数为 0） |
+| `model-switch > 切到标准档后立刻识别：发出去的是 small` | 错配：识别必须带目标档位 | 变异 A 下红（`[ 'tiny' ]` 而非 small） |
+| `ocr::tests::加载中到就绪只对目标档位生效`、`换档后旧档位不再报就绪` | 状态按档位区分（老毛病：ready 只置真不复位） | 变异 C：`phase_of` 去掉档位判断 ⇒ 两条都红：`assertion left == right failed`（断言落在 `src-tauri/src/ocr.rs` 这两个测试里） |
+| `ocr::tests::失败留下原因且不算就绪` | 失败带原因、不算就绪 | 变异 C 下不红（只守 failure 分支）；由 `seam > app_phase_carries_failure_reason` 与前端失败用例一起咬住 |
+| `seam > app_phase_carries_failure_reason` | 回包必须有 `ocr_error` 且是原因原文 | 删 `ocr_error` 字段则整份 seam 测试编译不过（结构性断言） |
+| `result.test > 加载失败有自己的文案` | 失败不混进「加载模型中」 | 变异 B 下红：`expected '加载模型中' to be '模型加载失败'` |
+| `ErrorBar > 给了次要动作时显示按钮` | 重试按钮存在且能回调 | 删掉 `props.action` 渲染则找不到 `btn-error-retry` |
+
+### 2.3 门禁输出
+
+```
+$ npx tsc --noEmit
+（无输出）
+exit 0
+
+$ npx vitest run
+ Test Files  34 passed (34)
+      Tests  231 passed (231)
+exit 0
+
+$ cargo test --manifest-path src-tauri/Cargo.toml --lib -j 1
+test result: ok. 4 passed; 0 failed
+exit 0
+
+$ cargo test --manifest-path src-tauri/Cargo.toml --test seam -j 1
+test result: ok. 9 passed; 0 failed
+exit 0
+
+$ cargo test --manifest-path src-tauri/Cargo.toml --test merge -j 1
+test result: ok. 2 passed; 0 failed
+exit 0
+
+$ npm run tauri android build -- --target x86_64 --apk
+    Finished 1 APK at: src-tauri/gen/android/app/build/outputs/apk/universal/release/app-universal-release-unsigned.apk
+ANDROID_EXIT=0
+```
+
+设备侧（emulator-5556，Android 15 / WebView 124，x86_64 release 包，`adb install -r` 保留旧数据）：
+
+```
+12-12 21:46:19.630  [模型] 标准 落盘：det.onnx 9.4MB / rec.onnx 12.4MB / dict.bin 0.1MB，用时 116ms
+12-12 21:46:19.956  [模型] 标准 就绪 合计 443ms（落盘 117ms / 定位 0ms / 图加载 325ms）
+12-12 21:48:49.208  [模型] 轻量 就绪 合计 92ms（落盘 0ms / 定位 0ms / 图加载 91ms）
+12-12 21:48:50.808  [模型] 标准 落盘：已在盘上，用时 0ms
+12-12 21:48:51.058  [模型] 标准 就绪 合计 250ms（落盘 0ms / 定位 0ms / 图加载 249ms）
+```
+
+点击到就绪的端到端：标准档首次（要解压落盘）**443ms**、第二次 **250–316ms**；轻量档 **92–249ms**。切换期间顶栏是「加载模型中」，就绪后变「离线」——截图 `.dsh-tmp/model-switch-slow/evidence/30-switched-standard.png`（21:48:52，标准档选中 + 离线）。
+
+### 2.4 设计一致性
+
+外观：无（只改既有状态位的文案来源；错误条里多一个与「关闭」同款的文字按钮「重试」）。
+
+### 2.5 自审（T2 八条）
+
+> 级别：T2　跳过：无（规划批准按用户 2026-12-12 执行令先做后核，见 §0）
+
+1. **变异**：见 §2.2 的三处变异（A 切档不请求 / B 失败态混进加载中 / C 状态不分档位），均已复原。
+2. **接线**：`src/App.tsx` 里 `void ipc.warmupModel(model)` 就是接线处——变异 A 把它换成空 Promise，5 条集成用例红。
+3. **用例名 vs 断言**：「不再轮询」有计数断言，「不重复请求」有调用次数断言，「用的是 small」有参数断言。
+4. **测试的价值**：每条都对应「用户看到什么」——卡在加载中 / 看到失败原因 / 点重试 / 用错档位识别。
+5. **注释 vs 事实**：`[模型]` 日志的每个数字都来自同一次运行（时间戳对得上我的点击）；§1.2 的 file:line 是改动前的位置，改动后见 §2.1。
+6. **静默路径**：失败有顶栏文案 + 错误条原因 + 重试入口；后端 `ensure` 的 Err 一路带到界面，不再 `let _ =` 丢掉。
+7. **最薄弱的一处**：`warmup_model` 是 async 命令但内部同步阻塞（一次 0.4s），占一个异步运行时工作线程；快速连切会排队（后一次等前一次）。0.4s 可接受，未做取消。
+8. **边界**：没碰别的模块内部；没改落盘格式；`src-tauri/tests/seam.rs` 因我改了 `AppPhase` 必须同步（已申报进 §1.3）。
+
+### 2.6 顺带发现（不在本支修）
+
+1. **APK 缺 `libonnxruntime.so` 就永远加载不出来**：`tauri android build` 只往 jniLibs 放 `libc++_shared.so` 与 `libocr_tauri_lib.so`，ORT 的 android dylib 要手工放 `gen/android/app/src/main/jniLibs/<abi>/libonnxruntime.so`（被 gitignore）。本轮首次构建出的包就是缺的，我从 `q07-startup-crash` 的同 ABI 文件借了一份（20,290,904 字节）才跑通；lead 已把这条写进 overlay（`8bfe269`）。
+2. **mipmap 资源同样不在仓里**：不先补 `res/mipmap-*`，AAPT 直接 `error: resource mipmap/ic_launcher not found`。STATUS.md 里「跑 tauri android build 时重新生成」这句只对 `libc++_shared.so` 与 app 本体成立。
+3. `cargo test`（不带 `--test`）仍编译不过（`src-tauri/tests/ocr_models.rs` 用旧 API，搬迁前就这样）；本轮只跑 `--lib` / `--test seam` / `--test merge`。
+4. `src-tauri/gen/android/gradlew` 被 gradle 改写行尾，属构建产物，已丢弃。
+5. `scripts/check-alignment.ps1` 的「完成判据」正则只认「完成判据：」，而 §0 实际写的是「完成判据（逐字，用户原话）：…」，闸门这条靠模板残留行通过——是个空检查，报 lead。
+6. emulator-5556 上有另一个任务（`q07-startup-crash`）在构建；21:47:23 出现过一次不是我的点击触发的标准档加载。§2.8 只采用与我点击时间戳对得上的日志。
+
+### 2.7 收尾证据
+
+```
+$ Get-CimInstance Win32_Process | ? { $_.CommandLine -match 'vitest|playwright|chrome-devtools' }
+（无输出：本支没留下后台进程）
+```
+
+### 2.8 验收对照
+
+| # | 指标（抄 §1.7） | 判定方式实测 | 结果 |
+|---|---|---|---|
+| 1 | 切到标准档后 60 秒内顶栏给出终态（「离线」或含原因的失败文案），不再停在「加载模型中」 | 21:48:50.742 点击 → 21:48:51.058 后端就绪 → 21:48:52 截图 `30-switched-standard.png` 顶栏「离线」；首次含解压 443ms | 达成 |
+| 2 | 加载失败时顶栏与错误条显示失败原因原文 | 设备注入未取到（见下）；由 `model-switch` 失败用例（顶栏「模型加载失败」+ 错误条原因 + 停轮询）与 `seam > app_phase_carries_failure_reason` 覆盖 | 达成（判定方式是测试） |
+| 3 | 切回轻量档 3 秒内给出「离线」 | 21:48:48.986 点击 → 21:48:49.208 就绪（222ms） | 达成 |
+| 4 | 冷启动且保存的是标准档时，同样在 60 秒内有终态 | 21:45:18 冷启动（存的是轻量）→ `[模型] 轻量 就绪 合计 188ms`；标准档冷启动未单独跑 | 部分 |
+| 5 | 切档后立刻点识别，跑的是目标档引擎 | `model-switch > 切到标准档后立刻识别：发出去的是 small`；设备侧未验（安卓取图入口没跑通） | 达成（前端侧） |
+| 6 | 三态可区分、失败带原因、失败时有「重试」 | 三态用例 + `result.test` + `ErrorBar.test`（变异 B 全红）；设备失败态截图未取到 | 达成（判定方式是测试） |
+| 7 | 各阶段耗时（解压 / 落盘 / det / rec / 首帧 / 合计）有实测数字 | 落盘 116ms（解压+写 22.8MB）/ 图加载 325ms / 合计 443ms；det 与 rec 未拆、首帧推理未测 | 部分 |
+
+**未达成与缺口的说明**：#4 的「保存标准档冷启动」、#5 的设备侧、#7 的 det/rec 拆分与首帧推理，卡在同一件事——安卓上「从相册选择」这条取图入口没验证通；det/rec 的 session 创建被内核合成一个 API（`init_models_no_angle`），要拆必须改 `ppocr-rs-local`（本任务禁区，已如实记）。

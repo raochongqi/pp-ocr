@@ -5,7 +5,7 @@
 use std::path::PathBuf;
 
 use ocr_tauri_lib::layout::Detection;
-use ocr_tauri_lib::ocr::{Line, OcrResult};
+use ocr_tauri_lib::ocr::{Line, OcrPhase, OcrResult};
 use ocr_tauri_lib::{AppPhase, LayoutPhase, PickedImage, RecognizeOut, attach_regions, merge_paragraphs};
 
 /// 仓库根（src-tauri 的上一级）
@@ -86,9 +86,29 @@ fn frontend_arguments_use_camel_case_mapped_to_snake_case() {
 
 #[test]
 fn app_phase_serializes_expected_keys() {
-    let json = serde_json::to_value(AppPhase { ocr: true, layout: LayoutPhase::Ready }).expect("序列化");
-    assert_eq!(json["ocr"], true);
+    let json = serde_json::to_value(AppPhase {
+        ocr: OcrPhase::Ready.as_str(),
+        ocr_error: None,
+        layout: LayoutPhase::Ready,
+    })
+    .expect("序列化");
+    assert_eq!(json["ocr"], "ready");
+    assert_eq!(json["ocr_error"], serde_json::Value::Null);
     assert_eq!(json["layout"], "ready");
+}
+
+#[test]
+fn app_phase_carries_failure_reason() {
+    // 界面靠这两项区分「加载中」和「加载失败」：阶段之外还要有原因这一句
+    let failed = OcrPhase::Failed("解压 rec.onnx 失败：磁盘满".to_string());
+    let json = serde_json::to_value(AppPhase {
+        ocr: failed.as_str(),
+        ocr_error: failed.error().map(str::to_string),
+        layout: LayoutPhase::Off,
+    })
+    .expect("序列化");
+    assert_eq!(json["ocr"], "failed");
+    assert_eq!(json["ocr_error"], "解压 rec.onnx 失败：磁盘满");
 }
 
 #[test]

@@ -17,6 +17,16 @@ describe("ErrorBar", () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
+  it("给了次要动作时显示按钮，点击交给回调", async () => {
+    const onAction = vi.fn();
+    renderWithTheme(
+      <ErrorBar message="模型加载失败" onClose={vi.fn()} action={{ label: "重试", onClick: onAction }} topBarH={54} />,
+    );
+    await userEvent.click(screen.getByTestId("btn-error-retry"));
+    expect(onAction).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId("btn-error-retry")).toHaveTextContent("重试");
+  });
+
   it("没有错误时不渲染（收起态高 0）", () => {
     renderWithTheme(<ErrorBar message="" onClose={vi.fn()} topBarH={54} />);
     expect(screen.queryByTestId("errorbar")).toBeNull();

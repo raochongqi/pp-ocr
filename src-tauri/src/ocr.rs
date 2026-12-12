@@ -1,6 +1,7 @@
 //! 识别引擎：常驻一个 OcrLite，串行处理请求。
 
 use std::sync::Mutex;
+use std::time::{Duration, Instant};
 
 use ppocr_rs::{OcrLite, OcrOptions};
 use serde::Serialize;
@@ -31,22 +32,121 @@ pub struct OcrResult {
     pub height: u32,
 }
 
+/// 引擎准备到哪一步。
+///
+/// 界面靠它区分「还在加载」「已就绪」「加载失败」——三者不能共用一句话，
+/// 否则用户看到的就是「一直加载中」，成没成功都不知道。
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub enum OcrPhase {
+    /// 还没为这个档位准备过
+    Idle,
+    /// 正在解压、落盘或建图
+    Loading,
+    /// 可用
+    Ready,
+    /// 建引擎失败，附原因
+    Failed(String),
+}
+
+impl OcrPhase {
+    /// 回包用的阶段名，前端按它分支。
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            Self::Idle => "idle",
+            Self::Loading => "loading",
+            Self::Ready => "ready",
+            Self::Failed(_) => "failed",
+        }
+    }
+
+    /// 失败原因；其它阶段为 None。
+    pub fn error(&self) -> Option<&str> {
+        match self {
+            Self::Failed(reason) => Some(reason),
+            _ => None,
+        }
+    }
+}
+
+/// 引擎状态：目标档位 + 阶段。只存数据，加载动作在 OcrState 里。
+struct EngineStatus {
+    kind: ModelKind,
+    phase: OcrPhase,
+}
+
+impl EngineStatus {
+    fn new() -> Self {
+        Self {
+            kind: ModelKind::Tiny,
+            phase: OcrPhase::Idle,
+        }
+    }
+
+    /// 目标档位此刻的阶段；问的是别的档位就是「还没开始」。
+    fn phase_of(&self, kind: ModelKind) -> OcrPhase {
+        if self.kind == kind {
+            self.phase.clone()
+        } else {
+            OcrPhase::Idle
+        }
+    }
+
+    /// 目标档位是否已可用。
+    fn ready(&self, kind: ModelKind) -> bool {
+        self.kind == kind && self.phase == OcrPhase::Ready
+    }
+
+    /// 记下「开始为目标档位加载」。
+    fn begin(&mut self, kind: ModelKind) {
+        self.kind = kind;
+        self.phase = OcrPhase::Loading;
+    }
+
+    /// 加载成功。
+    fn commit(&mut self) {
+        self.phase = OcrPhase::Ready;
+    }
+
+    /// 加载失败，留下原因供界面显示。
+    fn fail(&mut self, reason: String) {
+        self.phase = OcrPhase::Failed(reason);
+    }
+}
+
 struct Engine {
     kind: ModelKind,
     inner: OcrLite,
+    /// 这个引擎第一次推理用掉多久：推理前要备好内存与线程，明显慢于后续
+    first_inference_ms: Option<u64>,
+}
+
+impl Engine {
+    fn new(kind: ModelKind, inner: OcrLite) -> Self {
+        Self {
+            kind,
+            inner,
+            first_inference_ms: None,
+        }
+    }
 }
 
 /// 全局引擎，切换模型时重建。
+///
+/// 状态与引擎分开存：读状态只锁状态、不碰引擎锁，所以界面反复问也不会被
+/// 一轮推理或一次加载挡住。
 pub struct OcrState {
     engine: Mutex<Option<Engine>>,
-    ready: std::sync::atomic::AtomicBool,
+    status: Mutex<EngineStatus>,
+    /// 加载串行化：同一时间只建一个引擎，免两次解压互相覆盖
+    loading: Mutex<()>,
 }
 
 impl Default for OcrState {
     fn default() -> Self {
         Self {
             engine: Mutex::new(None),
-            ready: std::sync::atomic::AtomicBool::new(false),
+            status: Mutex::new(EngineStatus::new()),
+            loading: Mutex::new(()),
         }
     }
 }
@@ -54,66 +154,137 @@ impl Default for OcrState {
 /**
  * 建一个识别引擎。
  *
+ * 每一步单独计时并打一行日志（Android 上走 logcat 的 RustStdoutStderr）：
+ * 切换模型到底慢在哪一步，看日志就够，不用猜。
+ *
  * @param kind 模型档位
- * @param app_data 应用数据目录，模型缺失时会先落盘内置的轻量模型
+ * @param app_data 应用数据目录，模型缺失时会先落盘内置的模型
  * @returns 可用的引擎
  */
 fn load_engine(kind: ModelKind, app_data: Option<&std::path::Path>) -> Result<Engine, String> {
-    let mut ocr = OcrLite::new();
+    let started = Instant::now();
+
+    let mut saved = Duration::ZERO;
     if let Some(dir) = app_data {
-        let _ = models::ensure_bundled(dir, kind);
+        let step = Instant::now();
+        models::ensure_bundled(dir, kind)?;
+        saved = step.elapsed();
     }
+
+    let step = Instant::now();
     let files = models::locate(kind, app_data)?;
+    let located = step.elapsed();
+
+    let mut ocr = OcrLite::new();
+    let step = Instant::now();
     ocr.init_models_no_angle(
         files.det.to_string_lossy().as_ref(),
         files.rec.to_string_lossy().as_ref(),
         files.dict.to_string_lossy().as_ref(),
         4,
     )
-    .map_err(|e| e.to_string())?;
-    Ok(Engine { kind, inner: ocr })
+    .map_err(|e| format!("{}模型加载失败：{e}", kind.label()))?;
+    let graphs = step.elapsed();
+
+    eprintln!(
+        "[模型] {} 就绪 合计 {}（落盘 {} / 定位 {} / 图加载 {}）",
+        kind.label(),
+        models::fmt_duration(started.elapsed()),
+        models::fmt_duration(saved),
+        models::fmt_duration(located),
+        models::fmt_duration(graphs),
+    );
+    Ok(Engine::new(kind, ocr))
 }
 
 impl OcrState {
-    /// 指定档位的识别引擎是否已就绪。
-    pub fn is_ready(&self, kind: ModelKind) -> bool {
-        let loaded = self
-            .engine
-            .lock()
-            .ok()
-            .and_then(|g| g.as_ref().map(|e| e.kind))
-            .map(|k| k == kind)
-            .unwrap_or(false);
-        loaded && self.ready.load(std::sync::atomic::Ordering::SeqCst)
+    /// 目标档位准备到哪一步。只读状态，不碰引擎锁。
+    pub fn phase(&self, kind: ModelKind) -> OcrPhase {
+        match self.status.lock() {
+            Ok(status) => status.phase_of(kind),
+            Err(_) => OcrPhase::Failed("模型状态锁已损坏".into()),
+        }
     }
 
-    /// 当前已加载的档位，未加载则为 None。
-    pub fn loaded_kind(&self) -> Option<ModelKind> {
-        self.engine.lock().ok().and_then(|g| g.as_ref().map(|e| e.kind))
+    /// 目标档位的引擎是否已就绪。
+    pub fn is_ready(&self, kind: ModelKind) -> bool {
+        match self.status.lock() {
+            Ok(status) => status.ready(kind),
+            Err(_) => false,
+        }
+    }
+
+    /// 手上这个引擎的档位。
+    fn engine_kind(&self) -> Option<ModelKind> {
+        self.engine.lock().ok().and_then(|guard| guard.as_ref().map(|e| e.kind))
     }
 
     /**
-     * 后台预热：提前把引擎建好，避免第一次识别卡在模型加载上。
+     * 手上已有目标档位的引擎就认领它，把阶段标成就绪。
+     *
+     * 覆盖一种边角：为 B 档加载失败后引擎还停在 A 档，用户切回 A 时不必重建。
+     *
+     * @param kind 目标档位
+     * @returns 是否已经可以直接用
+     */
+    fn adopt_engine(&self, kind: ModelKind) -> bool {
+        if self.engine_kind() != Some(kind) {
+            return false;
+        }
+        if let Ok(mut status) = self.status.lock() {
+            status.begin(kind);
+            status.commit();
+        }
+        true
+    }
+
+    /**
+     * 确保目标档位的引擎可用：已就绪直接返回，否则同步建一个。
+     *
+     * 一次加载要解压 20 MB 上下并建两张图，只许在后台线程上调（Tauri 的 async
+     * 命令跑在异步运行时上），不要在主线程调。
      *
      * @param kind 模型档位
      * @param app_data 应用数据目录
+     * @returns 建好了 Ok；否则带上可读原因，界面直接显示这一句
      */
-    pub fn warmup(&self, kind: ModelKind, app_data: Option<&std::path::Path>) {
-        let Ok(mut guard) = self.engine.lock() else {
-            return;
-        };
-        if guard.is_none() {
-            match load_engine(kind, app_data) {
-                Ok(engine) => {
+    pub fn ensure(&self, kind: ModelKind, app_data: Option<&std::path::Path>) -> Result<(), String> {
+        if self.adopt_engine(kind) {
+            return Ok(());
+        }
+
+        let _serial = self.loading.lock().map_err(|_| "模型加载锁已损坏".to_string())?;
+
+        // 等锁期间可能已经被别的调用建好了
+        if self.adopt_engine(kind) {
+            return Ok(());
+        }
+
+        if let Ok(mut status) = self.status.lock() {
+            status.begin(kind);
+        }
+
+        match load_engine(kind, app_data) {
+            Ok(engine) => {
+                {
+                    let mut guard = self.engine.lock().map_err(|_| "引擎锁已损坏".to_string())?;
                     *guard = Some(engine);
-                    self.ready.store(true, std::sync::atomic::Ordering::SeqCst);
                 }
-                Err(e) => eprintln!("识别引擎预热失败：{e}"),
+                if let Ok(mut status) = self.status.lock() {
+                    status.commit();
+                }
+                Ok(())
+            }
+            Err(reason) => {
+                if let Ok(mut status) = self.status.lock() {
+                    status.fail(reason.clone());
+                }
+                Err(reason)
             }
         }
     }
 
-    /// 识别一张已解码的图；模型不匹配时先加载。
+    /// 识别一张已解码的图；目标档位的引擎还没好就先建（见 ensure）。
     ///
     /// # Errors
     /// 模型加载失败或内核报错时返回错误字符串。
@@ -123,17 +294,25 @@ impl OcrState {
         app_data: Option<&std::path::Path>,
         rgb: &image::RgbImage,
     ) -> Result<OcrResult, String> {
-        let mut guard = self.engine.lock().map_err(|e| e.to_string())?;
-        if guard.as_ref().is_none_or(|engine| engine.kind != kind) {
-            *guard = Some(load_engine(kind, app_data)?);
-        }
+        // 识别必须用调用方指定的档位：切档后立刻识别，不能拿手上正好有的那个凑合
+        self.ensure(kind, app_data)?;
 
+        let mut guard = self.engine.lock().map_err(|_| "引擎锁已损坏".to_string())?;
         let engine = guard.as_mut().ok_or("引擎未就绪")?;
-        let started = std::time::Instant::now();
+        let started = Instant::now();
         let result = engine
             .inner
             .detect_with_options(rgb, 50, 960, 0.5, 0.3, 1.6, false, false, OcrOptions::default())
             .map_err(|e| e.to_string())?;
+
+        if engine.first_inference_ms.is_none() {
+            engine.first_inference_ms = Some(started.elapsed().as_millis() as u64);
+            eprintln!(
+                "[模型] {} 首帧推理 {}",
+                kind.label(),
+                models::fmt_duration(started.elapsed())
+            );
+        }
 
         let (fw, fh) = (rgb.width().max(1) as f32, rgb.height().max(1) as f32);
         let mut lines: Vec<Line> = result
@@ -180,5 +359,60 @@ impl OcrState {
             width: rgb.width(),
             height: rgb.height(),
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{EngineStatus, OcrPhase};
+    use crate::models::ModelKind;
+
+    /// 没为某档准备过时，问它就是「还没开始」，不是「失败」也不是「就绪」。
+    #[test]
+    fn 未准备的档位报未开始() {
+        let status = EngineStatus::new();
+        assert_eq!(status.phase_of(ModelKind::Small), OcrPhase::Idle);
+        assert!(!status.ready(ModelKind::Small));
+    }
+
+    /// 开始加载后是「加载中」，成功后同一档位才是「就绪」。
+    #[test]
+    fn 加载中到就绪只对目标档位生效() {
+        let mut status = EngineStatus::new();
+        status.begin(ModelKind::Small);
+        assert_eq!(status.phase_of(ModelKind::Small), OcrPhase::Loading);
+        assert!(!status.ready(ModelKind::Small));
+
+        status.commit();
+        assert_eq!(status.phase_of(ModelKind::Small), OcrPhase::Ready);
+        assert!(status.ready(ModelKind::Small));
+        // 另一个档位不受影响
+        assert_eq!(status.phase_of(ModelKind::Tiny), OcrPhase::Idle);
+        assert!(!status.ready(ModelKind::Tiny));
+    }
+
+    /// 失败必须留下原因，界面靠它说话；失败不算就绪。
+    #[test]
+    fn 失败留下原因且不算就绪() {
+        let mut status = EngineStatus::new();
+        status.begin(ModelKind::Small);
+        status.fail("解压 rec.onnx 失败：磁盘满".to_string());
+
+        let phase = status.phase_of(ModelKind::Small);
+        assert_eq!(phase, OcrPhase::Failed("解压 rec.onnx 失败：磁盘满".to_string()));
+        assert_eq!(phase.error(), Some("解压 rec.onnx 失败：磁盘满"));
+        assert!(!status.ready(ModelKind::Small));
+    }
+
+    /// 换档回已就绪的档位时，状态要跟着目标档位走，不能还报旧档位就绪。
+    #[test]
+    fn 换档后旧档位不再报就绪() {
+        let mut status = EngineStatus::new();
+        status.begin(ModelKind::Tiny);
+        status.commit();
+
+        status.begin(ModelKind::Small);
+        assert!(!status.ready(ModelKind::Tiny));
+        assert_eq!(status.phase_of(ModelKind::Tiny), OcrPhase::Idle);
     }
 }

@@ -57,7 +57,7 @@ describe("取图链路（T1 / T3 / T4 / T6）", () => {
     getBackend().tauri = true;
     getBackend().pickImageAsDataUrl.mockResolvedValue("data:image/png;base64,AA");
     getBackend().recognize.mockRejectedValue("识别失败：模型未就绪");
-    getBackend().appPhase.mockResolvedValue({ ocr: true, layout: "ready" });
+    getBackend().appPhase.mockResolvedValue({ ocr: "ready", ocr_error: null, layout: "ready" });
     renderApp();
     await click.click(screen.getByTestId("import-file"));
     await waitFor(() => expect(screen.getByTestId("errorbar-text")).toHaveTextContent("识别失败：模型未就绪"));
