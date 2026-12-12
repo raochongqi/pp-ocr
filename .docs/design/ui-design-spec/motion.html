@@ -31,11 +31,14 @@
   .a4 { width: 540px; }
   .a4demo { display: flex; gap: 14px; align-items: flex-start; }
   .mini2 { flex: 0 0 120px; height: 240px; border: 1px solid #999; display: flex; flex-direction: column; position: relative; overflow: hidden; background: #fff; }
-  .mini2 .bar2 { flex: 0 0 20px; background: #e6e6e6; border-bottom: 1px solid #999; font-size: 9px; display: flex; align-items: center; justify-content: center; }
-  .mini2 .stage2 { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; background: #fafafa; }
+  .mini2 .bar2 { flex: 0 0 16px; background: #e6e6e6; border-bottom: 1px solid #999; font-size: 9px; display: flex; align-items: center; justify-content: center; }
+  .mini2 .stage2 { flex: 0 0 auto; height: 134px; display: flex; align-items: center; justify-content: center; background: #fafafa; animation: a4stage 2600ms ease-out infinite; }
   .mini2 .stage2 .cap2 { font-size: 10px; color: #777; }
-  .mini2 .drawer2 { flex: 0 0 auto; height: 0; background: #e6e6e6; border-top: 1px solid #999; animation: a4grow 2600ms ease-out infinite; }
-  @keyframes a4grow { 0%, 10% { height: 0 } 35%, 75% { height: 160px } 92%, 100% { height: 0 } }
+  .mini2 .panel2 { flex: 0 0 90px; height: 90px; background: #f2f2f2; border-top: 1px dashed #bbb; display: flex; align-items: center; justify-content: center; font-size: 9px; color: #777; }
+  .mini2 .drawer2 { position: absolute; left: 0; right: 0; bottom: 0; height: 0; background: #e6e6e6; border-top: 1px solid #999; animation: a4grow 2600ms ease-out infinite; }
+  /* 两段：0→90 只盖选图区（取景区不动），90→160 才把取景区一起上抬 */
+  @keyframes a4grow { 0%, 10% { height: 0 } 24% { height: 90px } 35%, 75% { height: 160px } 92%, 100% { height: 0 } }
+  @keyframes a4stage { 0%, 10% { height: 134px } 24% { height: 134px } 35%, 75% { height: 64px } 92%, 100% { height: 134px } }
   .a4meta { flex: 1; min-width: 0; }
   .track { height: 6px; background: #ddd; position: relative; margin: 2px 0 8px; }
   .track i { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: #333; animation: a4track 2600ms ease-out infinite; }
@@ -105,23 +108,25 @@
   </div>
 
   <div class="card a4" data-anim="A4">
-    <h2>A4 结果抽屉升起（抽屉 0 → 2H/3，同时取景区被压缩）</h2>
+    <h2>A4 结果抽屉升起（两段：先盖选图区，再连取景区一起上抬）</h2>
     <div class="k">结果出现 · 竖屏 · 220ms ease-out</div>
     <div class="a4demo">
       <div class="mini2">
-        <div class="bar2">顶栏</div>
-        <div class="stage2"><span class="cap2">图片（被压缩）</span></div>
+        <div class="bar2">顶栏 54</div>
+        <div class="stage2"><span class="cap2">图片（会被压）</span></div>
+        <div class="panel2">选图区 300</div>
         <div class="drawer2"></div>
       </div>
       <div class="a4meta">
         <div class="track"><i></i></div>
         <table class="kf">
-          <tr><th>关键时刻</th><th>抽屉</th><th>取景区</th></tr>
-          <tr><td>起帧 0ms</td><td>0</td><td>body（图占满）</td></tr>
-          <tr><td>中间 110ms</td><td>H/3</td><td>body − H/3（图正在被压）</td></tr>
-          <tr><td>末帧 220ms</td><td>2H/3</td><td>H/3 − 顶栏</td></tr>
+          <tr><th>关键时刻</th><th>抽屉</th><th>取景区</th><th>选图区</th></tr>
+          <tr><td>起帧 0ms</td><td>0</td><td>446（body − 300）</td><td>300，完整可见（500–800）</td></tr>
+          <tr><td>中间 110ms</td><td>267</td><td>446（还没开始缩）</td><td>只在抽屉上方露出上沿 33（500–533）</td></tr>
+          <tr><td>拐点 ≈124ms</td><td>300</td><td>446</td><td>刚好被抽屉完全盖住</td></tr>
+          <tr><td>末帧 220ms</td><td>533</td><td>213（H/3 − 顶栏）</td><td>顶边被抬到 267（= 抽屉顶边），底边 567</td></tr>
         </table>
-        <div class="cap">抽屉与取景区是**同一个布局量的两端**：取景区高 = body − 抽屉高。抽屉长多少，图就缩多少，不是抽屉盖在图上。<br>@360×800：抽屉 0 → 533、图 446 → 213；拖动期间无补间（跟手）。</div>
+        <div class="cap">抽屉 <b>低于选图区高（300）</b>时：选图区不动，只是被抽屉从下往上盖住，取景区一直是 446。<br>抽屉 <b>超过 300</b> 之后：底层垫出 basePad = 抽屉高 − 300，取景区与选图区一起上移，选图区顶边始终贴着抽屉顶边。<br>以现有实现为准（basePad，<code>src/App.tsx:1069</code>）。拖动期间无补间（跟手）。</div>
       </div>
     </div>
   </div>

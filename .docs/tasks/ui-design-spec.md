@@ -120,6 +120,7 @@ worktree：`F:/programing/ocr2_wt/ui-design-spec`
 - R11 形态按「平台 + 方向」分流：手机竖屏用底部抽屉（A），手机横屏与桌面用左右两栏 + 右栏「导入 / 结果」页签（B）[→ 用户原话 2026-12-12T09:52]
 - R12 三等分的基数是应用自身内容区高（CSS 布局视口高），不是含系统栏的物理屏；抽屉 = 2/3、顶区 = 1/3，顶区含顶栏 [→ 用户原话 2026-12-12T10:00 左右]
 - R13 导入入口的可用项与文案只看平台，不看形态：横屏手机上仍然是相机 / 相册 / 剪贴板 [→ 用户原话 2026-12-12T10:05 左右]
+- R14 外观用 MUI 原生的深色 / 浅色，不自造配色；行为是「跟随系统 + 可手动覆盖」，切换入口就是顶栏那个 ☾ [→ 用户原话 2026-12-12T11:16]
 
 外观：有 .docs/design/ui-design-spec/mock.html
 
@@ -184,6 +185,17 @@ coverage: mock.html 九个帧（竖屏选择器/识别中/结果、横屏结果�
 - 右栏宽不是用户原话：09:52 的原话只说「竖屏用 A、横屏和桌面用 B」，没有宽度；用户指的 B（`variant-b.html`）右栏是 452，定稿样张改成了 clamp(320px, 40%, 560px)（1280 下 512）。这条是补齐项，记在规格 §8.3 第 1 条（用户 2026-12-12「补齐的八条暂定如此」暂定），不挂在 R11 下。
   - ④ 写死的尺寸：右栏 452（`src/styles.css:272`）、选图区 300（`src/App.tsx:102`、`:1168`）——横屏手机上右栏占 56%，得按形态给比例或上限；
   - ⑤ 安全区只算了上下（`src/App.tsx:782`、`:787`、`:798`），横屏时刘海在左右，`env(safe-area-inset-left/right)` 没处理；且这段只在挂载时跑一次（`src/App.tsx:800`），旋转后不重算。
+- **深浅色的现状（存储与初值）**：`localStorage` 的键是 `ppocr-theme`（读 `src/App.tsx:710`、写 `src/App.tsx:753`），值只有 `dark` / `light`。初值逻辑：存过就用存的，没存过取 `window.matchMedia('(prefers-color-scheme: dark)')`（`src/App.tsx:713`）；只在挂载时读一次，**没有监听媒体查询变化**，所以运行中系统换主题不会自动跟随。
+- **MUI 9.6.0 的深浅色两条路（实测产物，`npm pack @mui/material@9.6.0`，2756 个文件）**：
+  - 经典路径：`createTheme({ palette: { mode } })`、不传 `colorSchemes` / `cssVariables` → `styles/createTheme.js:57` 起走 `createThemeNoVars`，注释写着「Behaves exactly as v5」，不产生 CSS 变量主题。
+  - 变量路径：传 `colorSchemes` 或 `cssVariables` → `styles/createTheme.js:120` 走 `createThemeWithVars`，主题变成 CSS 变量主题（`CssVarsProvider` / `InitColorSchemeScript` 那一套）。
+  - `CssBaseline` 两条路都会注入 `:has()`：经典路径是 `:root:has(mui-ecs){color-scheme:…}`（`CssBaseline.js:96-100`），变量路径是每个 scheme 一条 `:not(:has(...))`（`:107`、`:114`）。Chrome 69 不认 `:has()`（105 起）也不认 `color-scheme`（81 起），这几条整条被丢弃——后果是原生滚动条 / 表单控件的深色适配不生效，**主题切换本身不依赖它们**（经典靠换 `palette` 重渲染，变量路径靠 CSS 变量 + `[data-mui-color-scheme]` 属性选择器，属性选择器 Chrome 69 支持）。
+  - 但 `.docs/investigations/mui-webview-compat.md` 对 v9.6.0「不白屏、不抛错」的结论带前提：**不用 CSS 变量主题、不开 nativeColor**。走变量路径就破了这个前提。
+  - 另外 `prefers-color-scheme` 媒体查询是 Chrome 76 才有的，Chrome 69 上恒为 false。
+  - 其余 `:has()` 命中都在默认不启用的特性里：`enhanceDensity.js` 22 处（用 `density` 才生效）、`NativeSelectInput.js` 7 处（用 `NativeSelect` 才生效）、`enhanceHighContrast.js` 1 处（高对比主题才生效）；本应用三者都不用。
+- **结论（写进规格的实现约束）**：必须走经典 `createTheme({ palette: { mode } })` + `ThemeProvider`，不用 `CssVarsProvider` / `colorSchemes` / `InitColorSchemeScript` / `cssVariables`。代价：没有 `useColorScheme()` 与 `data-mui-color-scheme`，系统偏好只能自己用 `matchMedia` 接，而 Chrome 69 上拿不到 → 初始浅色，靠 ☾ 手动切。
+- **A4 起帧的真实形态（用户 2026-12-12T11:16 纠正）**：起帧不是图满高，而是「选择器态」——取景区 = body − 选图区（@360×800 = 446），选图区 300 在 54+446 = 500 之下。抽屉升起分两段：抽屉高 < 300 时 `basePad = max(0, 抽屉高 − 300) = 0`，取景区一直是 446，选图区不动、只是被抽屉从下往上盖住；抽屉高 > 300 之后 `basePad` 才增长，取景区与选图区一起上移，选图区顶边始终贴着抽屉顶边。末帧抽屉 533、取景区 213、选图区顶边 267。
+
 ### 1.3 范围
 
 - 文件所有权（只碰这些）：
@@ -262,9 +274,9 @@ coverage: mock.html 九个帧（竖屏选择器/识别中/结果、横屏结果�
 
 | 文件 | 行数 | 为什么 |
 |---|---|---|
-| `.docs/design/ui-design-spec/spec.md` | 570 | 布局与功能规格：§0 视口与比例约定 / §1 三形态骨架 / §2 十五个组件 / §3 状态与迁移 / §4 动画 / §5 边界处理 / §6 样张索引 / §7 覆盖矩阵 / §8 未覆盖与八条暂定项 |
+| `.docs/design/ui-design-spec/spec.md` | 576 | 布局与功能规格：§0 视口与比例约定 / §1 三形态骨架 / §2 十五个组件 / §3 状态与迁移 / §4 动画 / §5 边界处理 / §6 样张索引 / §7 覆盖矩阵 / §8 未覆盖与八条暂定项 |
 | `.docs/design/ui-design-spec/mock.html` | 293 | 真视口线框样张，九帧；`?view=<id>` 单帧 1:1 直出。**这是用户过目并批准的那份** |
-| `.docs/design/ui-design-spec/motion.html` | 200 | 动效样张：A1–A12 每条一个可播放演示 + T1–T6 状态机表（用户尚未过目） |
+| `.docs/design/ui-design-spec/motion.html` | 205 | 动效样张：A1–A12 每条一个可播放演示 + T1–T6 状态机表（用户尚未过目） |
 | `.docs/design/ui-design-spec/edges.html` | 261 | 边界样张：§5.1–§5.8 每节一个帧或卡片（用户尚未过目） |
 | `.docs/design/ui-design-spec/wire.css` | 142 | 样张共用的线框样式（中性灰，不含视觉规格） |
 | `.docs/design/ui-design-spec/variant-a.html` | 157 | G1 骨架选项记录：A 现状延续（取景区 + 底部抽屉） |
@@ -460,17 +472,6 @@ P0：0   P1：0   P2：4   P3：2
   C7 真机截图    九帧 1:1 PNG 齐，motion.png 1400×1200、edges.png 1400×1600；我另在浏览器逐帧量了九帧：stage 446/213、sheet 533、colR 320/512、页签 37、popover 272×163、errbar 34 —— 与第 1 轮逐项相同，wire.css 的改动对这九帧零影响
   D1 设计一致    只重看受影响的两处：v-landscape（仍单行 40，spec 已改成与帧一致 ✓）、v-result（213/533 未变 ✓）。新样张：motion.html 12 张演示卡 + T1–T6 表、edges.html 8 节都有实体内容，配色全中性灰，时长与 §4.2 一致
   C8 模块边界与抽象 仍无 src 改动、无跨模块 import；脚本仍是单入口；两份新 HTML 属文档产物，未新增运行时抽象
-### 4.6 用户看图后的两处纠正（2026-12-12T11:0x）
-
-| 项 | 改了什么 | 证据 |
-|---|---|---|
-| A4 重做 | `motion.html` 的 A4 从「一根高度条」改成「迷你手机 + 进度轨 + 关键帧表」：抽屉 0 → 2H/3 与取景区 body → H/3 − 顶栏在同一个 demo 里同时变动，起帧 / 中间 / 末帧三行写清数值；文案写明「抽屉与取景区是同一个布局量的两端」 | 浏览器实测：把抽屉设成 160 时取景区被压到 58（240 高的演示框，含顶栏与边框），不是叠盖 |
-| 规格补层 | `spec` §4.2 的 A4 行改成「抽屉 0 → 2H/3；同一动画里取景区 body → H/3 − 顶栏（图被压缩）」；§3.2 的 T2 补一句「取景区 = body − 抽屉高，两者是同一个布局量的两端，不是抽屉盖在图上」 | 闸门 `--verify-refs` 通过 |
-| 左右安全区撤 | `spec` §5.4 改为「只做上下让位；左右安全区本轮不做」，§5.4 标题、§7.4、§8.4 第 9 条同步；`edges.html` 的横屏帧删掉左右条纹与相关文案，图注写「左右安全区本轮不做」 | 浏览器实测 `edges.html` 无 `.safe-*` 元素，文案已更新 |
-| 清单对齐 | §1.7 第 4 条按用户 11:08 原话改成「用户过目图片样张后给出原话」，§2.8 同步；拍板栏**留空**，等用户看过改版样张再填 | 见 §1.7 表下那行说明 |
-
-- 本轮没有动 `mock.html`（设计锁仍 `1fd9dd36…`）；`motion.html` / `edges.html` 不在锁内，改动不需要重批。
-
 最重的一条：新增的 motion.html / edges.html 没有写进 spec 的样张索引——下一任务只读 spec.md 的话，不知道有这两份。
 修完回看：① spec §6 补两行 + R2 那句「覆盖 100% 证明什么、不证明什么」；② R3 的处置是否已报 lead（它改不了，只能等重批或写进 §4.2）。
 ```
@@ -621,7 +622,25 @@ P0：0   P1：0   P2：0   P3：1（不打回）
 
 - 本轮没有动 `mock.html` 与 `wire.css`，设计锁仍 `1fd9dd36…`，九帧不重拍。
 
+### 4.6 用户看图后的两处纠正（2026-12-12T11:0x）
+
+| 项 | 改了什么 | 证据 |
+|---|---|---|
+| A4 重做 | `motion.html` 的 A4 从「一根高度条」改成「迷你手机 + 进度轨 + 关键帧表」：抽屉 0 → 2H/3 与取景区 body → H/3 − 顶栏在同一个 demo 里同时变动，起帧 / 中间 / 末帧三行写清数值；文案写明「抽屉与取景区是同一个布局量的两端」 | 浏览器实测：把抽屉设成 160 时取景区被压到 58（240 高的演示框，含顶栏与边框），不是叠盖 |
+| 规格补层 | `spec` §4.2 的 A4 行改成「抽屉 0 → 2H/3；同一动画里取景区 body → H/3 − 顶栏（图被压缩）」；§3.2 的 T2 补一句「取景区 = body − 抽屉高，两者是同一个布局量的两端，不是抽屉盖在图上」 | 闸门 `--verify-refs` 通过 |
+| 左右安全区撤 | `spec` §5.4 改为「只做上下让位；左右安全区本轮不做」，§5.4 标题、§7.4、§8.4 第 9 条同步；`edges.html` 的横屏帧删掉左右条纹与相关文案，图注写「左右安全区本轮不做」 | 浏览器实测 `edges.html` 无 `.safe-*` 元素，文案已更新 |
+| 清单对齐 | §1.7 第 4 条按用户 11:08 原话改成「用户过目图片样张后给出原话」，§2.8 同步；拍板栏**留空**，等用户看过改版样张再填 | 见 §1.7 表下那行说明 |
+
+- 本轮没有动 `mock.html`（设计锁仍 `1fd9dd36…`）；`motion.html` / `edges.html` 不在锁内，改动不需要重批。
 
 
 
+### 4.7 深浅色定案与 A4 起帧纠正（2026-12-12T11:12 / 11:16）
 
+| 项 | 改了什么 | 证据 |
+|---|---|---|
+| 深浅色定案 | spec §5.5 重写：外观用 MUI 原生深/浅色调色板、不自造配色；行为＝跟随系统 + 可手动覆盖（初始取 prefers-color-scheme，手动切换写 localStorage 的 ppocr-theme，下次优先用存下的值）；顶栏 ☾ 就是入口；运行中系统换主题不自动跟随（现状只读一次）。任务书 §1.1 新增 R14 | 闸门 --verify-refs 通过；§1.7 现为 14 条要求 |
+| 实现路径核实 | 拉 @mui/material@9.6.0（2756 个文件）核过：不传 colorSchemes / cssVariables 时 styles/createTheme.js 第 57 行走 createThemeNoVars（注释「Behaves exactly as v5」）；传了就变 CSS 变量主题（第 120 行）。两条路的 CssBaseline 都会注入 :has()（经典路径 CssBaseline.js 第 96–100 行，变量路径第 107 / 114 行），Chrome 69 整条丢弃；变量路径还破掉 mui-webview-compat 里「不用 CSS 变量主题」的前提 | 规格 §5.5 写成硬约束：只许经典 palette.mode + ThemeProvider；代价写明（没有 useColorScheme / data-mui-color-scheme，系统偏好自己 matchMedia，Chrome 69 上拿不到） |
+| A4 起帧纠正 | 起帧改成选择器态（图 446、选图区 300 在 500–800）；分两段：抽屉 < 300 时选图区不动、只被盖；> 300 才垫 basePad 连取景区一起上抬。motion.html 的 A4 卡换成「迷你手机（含选图区）+ 进度轨 + 四行关键帧表」；spec §4.2 的 A4 行、§3.2 的 T2 同步 | 浏览器实测：抽屉设 90 时取景区仍 134（演示比例）、选图区顶边 151 与抽屉顶边 150 对齐；设 160 时取景区 64、选图区顶边 81 与抽屉顶边 80 对齐 |
+
+- 本轮没有动 mock.html（锁仍 1fd9dd36…）与 edges.html。
