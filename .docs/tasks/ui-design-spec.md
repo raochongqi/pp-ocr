@@ -124,6 +124,16 @@ worktree：`F:/programing/ocr2_wt/ui-design-spec`
 - 收起态（选择器 / 识别中）不变：抽屉 0，取景区 = 800 − 54 − 300 = **446**。这两种态的抽屉高度分别是 533.3 与 0，规格里要分开写。
 - 没有「结果态但抽屉收起」这第三种态：手机上把抽屉下拉超过 60px 就回选择器并清结果（`src/App.tsx:1060`），所以结果态的抽屉只有展开一种高度。
 
+- **`wide` 怎么判（现状，用于「按方向分流」的核对）**：宽度断点 `WIDE = 780`（`src/App.tsx:100`），`useIsWide` 就是 `window.innerWidth >= WIDE`（`src/App.tsx:107`），只在 `resize` 时重判（`src/App.tsx:109`）。**全仓没有方向判断**：没有 orientation 相关 API，`matchMedia` 只用了一次而且是给深色模式用的（`src/App.tsx:713`），也没有监听 `orientationchange`。
+- **各形态今天落到哪一支**：横屏手机（360×800 旋转成 800×360，innerWidth 800 ≥ 780）现在就走桌面分支（`src/App.tsx:1211`），右栏固定 452（`src/styles.css:272`）吃掉 800 的 56%，左侧取景区只剩约 348×306；竖屏平板 768 宽（< 780）走手机分支（带抽屉），800 宽的竖屏平板走桌面分支——「平板」没有独立一支，只看宽度；桌面窗口拖到 780 以下也会掉进手机分支。
+- **三个彼此独立的信号**（改按方向分流时不能再用一个布尔兼任）：布局看宽度（`src/App.tsx:100`）、Android 特性看 UA（`src/App.tsx:97`，控制剪贴板入口 `src/App.tsx:554` 与空态文案 `src/App.tsx:231`）、手势看触摸能力 `"ontouchstart" in window`（`src/App.tsx:1082`，决定抽屉用 touch 还是 pointer 事件）。
+- **高度只在 re-render 时重算**：`bodyH` 是 render 时算的（`src/App.tsx:1063`），而 `useIsWide` 只在布尔翻转才 setState（`src/App.tsx:109`）——手机每次旋转都跨 780 所以碰巧能更新；平板在 780 以上转屏不会，抽屉高度会停在旧值。
+- **改成按方向分流要动的 5 处**：
+  - ① `useIsWide`（`src/App.tsx:106`）换成返回形态（底部抽屉 / 左右分栏）的判定，输入改成方向 + 平台，监听 `resize` 与 `orientationchange`；
+  - ② `wide` 的 9 个使用点：`src/App.tsx:805`（下拉手势只在抽屉形态绑定）、`:849`（effect 依赖）、`:1066`–`:1069`（抽屉高与底层 padding）、`:1072`（sheet 样式）、`:1116`（把手渲染）、`:1136`（`desktop` prop）、`:1211`（两套 render 分支）；
+  - ③ 「形态」与「平台」拆开：`desktop` 这个 prop 现在还兼管文案「选择文件 / 从相册选择」（`src/App.tsx:549`）与「换一张」按钮（`src/App.tsx:595`），横屏手机上该显示哪个文案要单独定；
+  - ④ 写死的尺寸：右栏 452（`src/styles.css:272`）、选图区 300（`src/App.tsx:102`、`:1168`）——横屏手机上右栏占 56%，得按形态给比例或上限；
+  - ⑤ 安全区只算了上下（`src/App.tsx:782`、`:787`、`:798`），横屏时刘海在左右，`env(safe-area-inset-left/right)` 没处理；且这段只在挂载时跑一次（`src/App.tsx:800`），旋转后不重算。
 ### 1.3 范围
 
 - 文件所有权（只碰这些）：
