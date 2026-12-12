@@ -72,6 +72,8 @@ impl OcrPhase {
 struct EngineStatus {
     kind: ModelKind,
     phase: OcrPhase,
+    /// 每发起一次加载 +1；结果回写前比对，过期的那次丢弃
+    generation: u64,
 }
 
 impl EngineStatus {
@@ -79,6 +81,7 @@ impl EngineStatus {
         Self {
             kind: ModelKind::Tiny,
             phase: OcrPhase::Idle,
+            generation: 0,
         }
     }
 
@@ -96,20 +99,30 @@ impl EngineStatus {
         self.kind == kind && self.phase == OcrPhase::Ready
     }
 
-    /// 记下「开始为目标档位加载」。
-    fn begin(&mut self, kind: ModelKind) {
+    /// 记下「开始为目标档位加载」，返回本次代数。
+    fn begin(&mut self, kind: ModelKind) -> u64 {
         self.kind = kind;
         self.phase = OcrPhase::Loading;
+        self.generation += 1;
+        self.generation
     }
 
-    /// 加载成功。
-    fn commit(&mut self) {
+    /// 加载成功；代数过期（期间又发起了新加载）则丢弃并返回 false。
+    fn commit(&mut self, generation: u64) -> bool {
+        if generation != self.generation {
+            return false;
+        }
         self.phase = OcrPhase::Ready;
+        true
     }
 
-    /// 加载失败，留下原因供界面显示。
-    fn fail(&mut self, reason: String) {
+    /// 加载失败，留下原因；代数过期则丢弃并返回 false。
+    fn fail(&mut self, generation: u64, reason: String) -> bool {
+        if generation != self.generation {
+            return false;
+        }
         self.phase = OcrPhase::Failed(reason);
+        true
     }
 }
 
@@ -232,8 +245,8 @@ impl OcrState {
             return false;
         }
         if let Ok(mut status) = self.status.lock() {
-            status.begin(kind);
-            status.commit();
+            let generation = status.begin(kind);
+            status.commit(generation);
         }
         true
     }
@@ -249,39 +262,55 @@ impl OcrState {
      * @returns 建好了 Ok；否则带上可读原因，界面直接显示这一句
      */
     pub fn ensure(&self, kind: ModelKind, app_data: Option<&std::path::Path>) -> Result<(), String> {
-        if self.adopt_engine(kind) {
-            return Ok(());
-        }
+        // 用户连点换档时会被更晚的一次超越：重来一次，最多三次
+        for _ in 0..3 {
+            if self.adopt_engine(kind) {
+                return Ok(());
+            }
 
-        let _serial = self.loading.lock().map_err(|_| "模型加载锁已损坏".to_string())?;
+            let _serial = self.loading.lock().map_err(|_| "模型加载锁已损坏".to_string())?;
 
-        // 等锁期间可能已经被别的调用建好了
-        if self.adopt_engine(kind) {
-            return Ok(());
-        }
+            // 等锁期间可能已经被别的调用建好了
+            if self.adopt_engine(kind) {
+                return Ok(());
+            }
 
-        if let Ok(mut status) = self.status.lock() {
-            status.begin(kind);
-        }
+            let generation = match self.status.lock() {
+                Ok(mut status) => status.begin(kind),
+                Err(_) => return Err("模型状态锁已损坏".to_string()),
+            };
 
-        match load_engine(kind, app_data) {
-            Ok(engine) => {
-                {
+            match load_engine(kind, app_data) {
+                Ok(engine) => {
+                    // 代数过期说明期间又换了档：这个引擎丢掉，重来
+                    let fresh = match self.status.lock() {
+                        Ok(status) => status.generation == generation,
+                        Err(_) => false,
+                    };
+                    if !fresh {
+                        continue;
+                    }
                     let mut guard = self.engine.lock().map_err(|_| "引擎锁已损坏".to_string())?;
                     *guard = Some(engine);
+                    drop(guard);
+                    if let Ok(mut status) = self.status.lock() {
+                        status.commit(generation);
+                    }
+                    return Ok(());
                 }
-                if let Ok(mut status) = self.status.lock() {
-                    status.commit();
+                Err(reason) => {
+                    let fresh = match self.status.lock() {
+                        Ok(mut status) => status.fail(generation, reason.clone()),
+                        Err(_) => false,
+                    };
+                    if !fresh {
+                        continue;
+                    }
+                    return Err(reason);
                 }
-                Ok(())
-            }
-            Err(reason) => {
-                if let Ok(mut status) = self.status.lock() {
-                    status.fail(reason.clone());
-                }
-                Err(reason)
             }
         }
+        Err("模型切换过于频繁，请稍后再试".to_string())
     }
 
     /// 识别一张已解码的图；目标档位的引擎还没好就先建（见 ensure）。
@@ -299,6 +328,9 @@ impl OcrState {
 
         let mut guard = self.engine.lock().map_err(|_| "引擎锁已损坏".to_string())?;
         let engine = guard.as_mut().ok_or("引擎未就绪")?;
+        if engine.kind != kind {
+            return Err(format!("引擎档位不是{}，请重试", kind.label()));
+        }
         let started = Instant::now();
         let result = engine
             .inner
@@ -379,11 +411,11 @@ mod tests {
     #[test]
     fn 加载中到就绪只对目标档位生效() {
         let mut status = EngineStatus::new();
-        status.begin(ModelKind::Small);
+        let generation = status.begin(ModelKind::Small);
         assert_eq!(status.phase_of(ModelKind::Small), OcrPhase::Loading);
         assert!(!status.ready(ModelKind::Small));
 
-        status.commit();
+        assert!(status.commit(generation));
         assert_eq!(status.phase_of(ModelKind::Small), OcrPhase::Ready);
         assert!(status.ready(ModelKind::Small));
         // 另一个档位不受影响
@@ -395,8 +427,8 @@ mod tests {
     #[test]
     fn 失败留下原因且不算就绪() {
         let mut status = EngineStatus::new();
-        status.begin(ModelKind::Small);
-        status.fail("解压 rec.onnx 失败：磁盘满".to_string());
+        let generation = status.begin(ModelKind::Small);
+        assert!(status.fail(generation, "解压 rec.onnx 失败：磁盘满".to_string()));
 
         let phase = status.phase_of(ModelKind::Small);
         assert_eq!(phase, OcrPhase::Failed("解压 rec.onnx 失败：磁盘满".to_string()));
@@ -408,11 +440,28 @@ mod tests {
     #[test]
     fn 换档后旧档位不再报就绪() {
         let mut status = EngineStatus::new();
-        status.begin(ModelKind::Tiny);
-        status.commit();
+        let tiny = status.begin(ModelKind::Tiny);
+        assert!(status.commit(tiny));
 
         status.begin(ModelKind::Small);
         assert!(!status.ready(ModelKind::Tiny));
         assert_eq!(status.phase_of(ModelKind::Tiny), OcrPhase::Idle);
+    }
+
+    /// 过期的那次加载不许覆盖最新档位的状态（连点「标准→轻量」时小档后到）。
+    #[test]
+    fn 过期的加载结果被丢弃() {
+        let mut status = EngineStatus::new();
+        let old = status.begin(ModelKind::Small);
+        let latest = status.begin(ModelKind::Tiny);
+
+        assert!(!status.commit(old), "过期代数不该被采用");
+        assert!(!status.fail(old, "小档加载失败".to_string()));
+        assert_eq!(status.phase_of(ModelKind::Tiny), OcrPhase::Loading);
+        assert_eq!(status.phase_of(ModelKind::Small), OcrPhase::Idle);
+
+        assert!(status.commit(latest));
+        assert!(status.ready(ModelKind::Tiny));
+        assert_eq!(status.phase_of(ModelKind::Small), OcrPhase::Idle);
     }
 }
