@@ -135,3 +135,16 @@ New-Item -ItemType Directory -Force "$dst\arm64-v8a","$dst\x86_64" | Out-Null
 Copy-Item "$src\arm64-v8a\libonnxruntime.so" "$dst\arm64-v8a\" -Force
 Copy-Item "$src\x86_64\libonnxruntime.so" "$dst\x86_64\" -Force
 ```
+
+### Android 资源与库：不止 .so，`res/mipmap-*` 也必须先补
+
+`tauri android build` 只会自动放进 `libc++_shared.so` 与本项目 `libocr_tauri_lib.so`，**ORT 的 dylib 与启动器图标都不会自动生成**：
+
+| 缺什么 | 症状 |
+|---|---|
+| `jniLibs/<abi>/libonnxruntime.so` | 能编能装，加载引擎 `dlopen` 失败，界面停在「加载模型中」或直接 panic |
+| `src-tauri/gen/android/app/src/main/res/mipmap-*/`（及两个 `ic_launcher_*.xml`） | **编译期直接失败**：AAPT `resource mipmap/ic_launcher not found` |
+
+两者都在 `.gitignore` 里，新 worktree 默认都没有。从 `F:\programing\ocr1\ocr-tauri\src-tauri\gen\android\app\src\main\res\` 与 `...\jniLibs\` 拷，或用主仓 `F:\programing\ocr2\` 里现成的。
+
+**设备协调**：只有两台 AVD。两个任务并行时，一台归一个任务（当前：崩溃任务用 `emulator-5554`，模型任务用 `emulator-5556`），否则日志里会出现「不是我点的」事件，证据作废。
