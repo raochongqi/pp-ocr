@@ -1,0 +1,263 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>边界处理 · 样张（PP-OCRv6）</title>
+<link rel="stylesheet" href="wire.css">
+<style>
+  /* 边界样张：只画「这种情况界面长什么样」。颜色/字号/圆角/阴影由 MUI 决定。 */
+  body { padding: 24px 24px 60px; }
+  h1 { font-size: 15px; font-weight: 600; margin-bottom: 6px; }
+  .lead { color: #555; margin-bottom: 20px; }
+  h2.sec { font-size: 13px; font-weight: 600; margin: 22px 0 10px; border-bottom: 1px solid #ccc; padding-bottom: 5px; }
+  .row { display: flex; flex-wrap: wrap; gap: 22px; align-items: flex-start; }
+  .item { }
+  .item .lbl { font-size: 11px; color: #555; margin-top: 5px; max-width: 360px; }
+  .frame { border: 0; outline: 1px solid #777; }
+  .mini { width: 360px; height: 420px; }
+  .short { height: 400px; }
+  .narrow { width: 300px; height: 420px; }
+  .landscape { width: 800px; height: 360px; }
+  .frame .stage { overflow: hidden; }
+  .frame .stage .phimg { max-height: calc(100% - 32px); }
+  .safe-l, .safe-r { position: absolute; top: 0; bottom: 0; width: 24px; background: repeating-linear-gradient(45deg,#eee,#eee 4px,#f8f8f8 4px,#f8f8f8 8px); }
+  .safe-l { left: 0; } .safe-r { right: 0; }
+  .card { width: 360px; border: 1px solid #999; background: #fff; padding: 10px 12px; font-size: 12px; }
+  .card b { display: block; margin-bottom: 6px; }
+  .card ul { margin: 0 0 0 16px; padding: 0; }
+  .card li { margin: 3px 0; line-height: 1.5; }
+  .empty { flex: 1; display: flex; align-items: center; justify-content: center; color: #666; font-size: 12px; }
+  .disabled { border: 1px solid #ccc; color: #aaa; height: 40px; display: flex; align-items: center; justify-content: center; font-size: 13px; }
+  .errbar2 { position: absolute; left: 0; right: 0; top: 54px; height: 34px; background: #e6e6e6; border-bottom: 1px solid #999; display: flex; align-items: center; }
+  .errbar2 .m { flex: 1; padding-left: 14px; font-size: 12px; color: #444; }
+  .errbar2 .c { padding: 0 14px; font-size: 12px; color: #666; }
+  .cam2 { position: absolute; inset: 0; background: #222; color: #eee; display: flex; align-items: center; justify-content: center; }
+  .cam2 .msg2 { max-width: 260px; border: 1px solid #888; padding: 10px 12px; font-size: 12px; line-height: 1.6; }
+  .crow { display: flex; align-items: center; gap: 8px; height: 34px; padding: 0 12px; border-bottom: 1px solid #eee; font-size: 12px; }
+  .crow .idx2 { color: #999; }
+</style>
+</head>
+<body>
+<h1>边界处理 · 样张</h1>
+<div class="lead">每一节对应 <code>spec.md</code> §5 的一个小节（<code>data-sec</code>）。这些是「出现异常或极限时界面长什么样」的线框，不是第二套视觉。</div>
+
+<h2 class="sec">§5.1 空与单行</h2>
+<div class="row" data-sec="5.1">
+  <div class="item">
+    <div class="frame mini">
+      <div class="screen">
+        <div class="wbar"><span class="name">PP-OCRv6</span><i class="dot"></i><span class="status">离线</span><span class="spacer"></span><span class="iconbtn">⋯</span><span class="iconbtn">☾</span></div>
+        <div class="stage" style="height:213px;flex:0 0 213px"><div class="phimg" style="width:120px;height:150px"><span>图片占位</span></div></div>
+        <div class="sheet" style="height:207px">
+          <div class="handle"><i></i></div>
+          <div class="shead"><span class="n">0</span><span>行</span><span class="sep"></span><span>0.42 s</span><span class="spacer"></span></div>
+          <div class="empty">没有识别到文字</div>
+          <div class="foot"><div class="disabled">复制全部（不可用）</div></div>
+        </div>
+      </div>
+    </div>
+    <div class="lbl">识别成功但 0 行：给一句话空态，段控与全选隐藏，复制全部禁用。</div>
+  </div>
+  <div class="item">
+    <div class="frame mini">
+      <div class="screen">
+        <div class="wbar"><span class="name">PP-OCRv6</span><i class="dot"></i><span class="status">离线</span><span class="spacer"></span><span class="iconbtn">⋯</span><span class="iconbtn">☾</span></div>
+        <div class="stage" style="height:213px;flex:0 0 213px"><div class="phimg" style="width:120px;height:150px"><span>图片占位</span></div></div>
+        <div class="sheet" style="height:207px">
+          <div class="handle"><i></i></div>
+          <div class="shead"><span class="n">1</span><span>段</span><span class="sep"></span><span>1 行</span><span class="sep"></span><span>0.51 s</span><span class="spacer"></span><span class="seg"><span class="on">段落</span><span>段内</span><span>行</span></span><span class="chkbox"></span><span>全选</span></div>
+          <div class="list">
+            <div class="pblock"><div class="phead"><span class="tag">标题</span><span>1 行</span><span style="flex:1"></span><span class="chkbox"></span></div><div class="ptext">关于调整园区门禁时段的通知</div></div>
+          </div>
+          <div class="foot"><div class="btn">复制全部</div></div>
+        </div>
+      </div>
+    </div>
+    <div class="lbl">只有 1 段 / 1 行：照常显示，不做特殊处理，也不隐藏复制。</div>
+  </div>
+</div>
+
+<h2 class="sec">§5.2 超长与超多</h2>
+<div class="row" data-sec="5.2">
+  <div class="item">
+    <div class="frame mini">
+      <div class="screen">
+        <div class="sheet" style="position:relative;height:100%">
+          <div class="shead"><span class="n">3</span><span>段</span><span class="sep"></span><span>14 行</span><span class="spacer"></span><span class="seg"><span class="on">段落</span><span>段内</span><span>行</span></span></div>
+          <div class="list">
+            <div class="pblock"><div class="phead"><span class="tag">正文</span><span>9 行</span><span style="flex:1"></span><span>展开</span><span class="chkbox"></span></div><div class="ptext" style="max-height:44px;overflow:hidden">经研究决定，自 2026 年 6 月 1 日起，东门与北门的开放时间统一调整为 06:30—22:00，其余时间请由南门刷卡通行。来访人员须由接待单位…</div></div>
+            <div class="pblock"><div class="phead"><span class="tag">正文</span><span>2 行</span><span style="flex:1"></span><span class="chkbox"></span></div><div class="ptext">特此通知 后勤保障部</div></div>
+          </div>
+          <div class="foot"><div class="btn">复制全部</div></div>
+        </div>
+      </div>
+    </div>
+    <div class="lbl">段落超过两行：截断 + 「展开」；展开后不限高，靠列表滚动。</div>
+  </div>
+  <div class="item">
+    <div class="frame mini">
+      <div class="screen">
+        <div class="sheet" style="position:relative;height:100%">
+          <div class="shead"><span class="n">248</span><span>行</span><span class="sep"></span><span>12.4 s</span><span class="spacer"></span><span class="seg"><span>段落</span><span>段内</span><span class="on">行</span></span><span class="chkbox"></span><span>全选</span></div>
+          <div class="list">
+            <div class="lrow"><span class="idx">01</span><span class="txt">识别文本第 1 行（示例）</span><span class="score">99.0%</span><span class="copy"></span><span class="chkbox"></span></div>
+            <div class="lrow"><span class="idx">02</span><span class="txt">识别文本第 2 行（示例）</span><span class="score">98.1%</span><span class="copy"></span><span class="chkbox"></span></div>
+            <div class="lrow"><span class="idx">03</span><span class="txt">识别文本第 3 行（示例）</span><span class="score">97.2%</span><span class="copy"></span><span class="chkbox"></span></div>
+            <div class="lrow"><span class="idx">04</span><span class="txt">识别文本第 4 行（示例）</span><span class="score">96.3%</span><span class="copy"></span><span class="chkbox"></span></div>
+            <div class="lrow"><span class="idx">05</span><span class="txt">识别文本第 5 行（示例）</span><span class="score">95.4%</span><span class="copy"></span><span class="chkbox"></span></div>
+            <div class="lrow"><span class="idx">06</span><span class="txt">识别文本第 6 行（示例）</span><span class="score">94.5%</span><span class="copy"></span><span class="chkbox"></span></div>
+            <div class="lrow"><span class="idx">07</span><span class="txt">识别文本第 7 行（示例）</span><span class="score">99.6%</span><span class="copy"></span><span class="chkbox"></span></div>
+            <div class="lrow"><span class="idx">08</span><span class="txt">识别文本第 8 行（示例）</span><span class="score">98.7%</span><span class="copy"></span><span class="chkbox"></span></div>
+            <div class="lrow"><span class="idx">09</span><span class="txt">识别文本第 9 行（示例）</span><span class="score">97.8%</span><span class="copy"></span><span class="chkbox"></span></div>
+          </div>
+          <div class="foot"><div class="btn">复制全部</div></div>
+        </div>
+      </div>
+    </div>
+    <div class="lbl">行数很多（示例 248 行）：列表滚动可用；超过 200 行时动画降级为直接跳变。</div>
+  </div>
+</div>
+
+<h2 class="sec">§5.3 失败、取消、权限</h2>
+<div class="row" data-sec="5.3">
+  <div class="item">
+    <div class="frame mini">
+      <div class="screen">
+        <div class="wbar"><span class="name">PP-OCRv6</span><i class="dot"></i><span class="status">离线</span><span class="spacer"></span><span class="iconbtn">⋯</span><span class="iconbtn">☾</span></div>
+        <div class="stage" style="flex:1"><div class="phimg" style="width:300px;height:190px;flex-direction:column;gap:10px"><div><b>此处放置图片</b></div><div style="font-size:12px;color:#888">从相册选择，或拖进来</div></div></div>
+        <div class="panel" style="height:300px;display:flex;flex-direction:column">
+          <div class="improw" style="min-height:74px"><span class="ic">↻</span><span class="mid"><div class="t">重新识别此图片</div><div class="s">沿用当前图片，重跑一遍</div></span><span class="chev">›</span></div>
+          <div class="improw" style="min-height:74px"><span class="ic">◎</span><span class="mid"><div class="t">拍照</div><div class="s">对准纸张，自动框选</div></span><span class="chev">›</span></div>
+          <div class="improw" style="min-height:74px"><span class="ic">▤</span><span class="mid"><div class="t">从相册选择</div><div class="s">PNG · JPG · WEBP</div></span><span class="chev">›</span></div>
+          <div class="hint" style="flex:1">识别失败后回到这里，图还在，可以直接重试。</div>
+        </div>
+      </div>
+      <div class="errbar2"><span class="m">识别失败：图片解码错误</span><span class="c">关闭</span></div>
+    </div>
+    <div class="lbl">识别失败 / 图片解码失败：错误条给一句话原因，回选择器，图片保留。</div>
+  </div>
+  <div class="item">
+    <div class="frame mini">
+      <div class="cam2"><div class="msg2">相机打不开：Permission denied<br><span style="color:#bbb">（仍可关闭，回到选择器）</span></div></div>
+    </div>
+    <div class="lbl">相机打不开 / 权限被拒：在相机层里显示原因，仍可关闭。</div>
+  </div>
+  <div class="item">
+    <div class="frame mini">
+      <div class="screen">
+        <div class="wbar"><span class="name">PP-OCRv6</span><i class="dot"></i><span class="status">离线</span><span class="spacer"></span><span class="iconbtn">⋯</span><span class="iconbtn">☾</span></div>
+        <div class="stage" style="flex:1"><div class="phimg" style="width:300px;height:190px;flex-direction:column;gap:10px"><div><b>此处放置图片</b></div><div style="font-size:12px;color:#888">选择文件、粘贴，或拖进来</div></div></div>
+        <div class="panel" style="height:300px;display:flex;flex-direction:column">
+          <div class="improw" style="min-height:74px"><span class="ic">▣</span><span class="mid"><div class="t">从剪贴板粘贴</div><div class="s">截图后直接粘进来</div></span><span class="chev">›</span></div>
+          <div class="hint" style="flex:1">剪贴板里没有图时，只出一条错误条，界面其他部分不动。</div>
+        </div>
+      </div>
+      <div class="errbar2"><span class="m">剪贴板里没有图片</span><span class="c">关闭</span></div>
+    </div>
+    <div class="lbl">剪贴板里没有图片：错误条一句话，停在选择器；选择器取消则不报错、不提示。</div>
+  </div>
+</div>
+
+<h2 class="sec">§5.4 小窗、矮窗、安全区、DPR</h2>
+<div class="row" data-sec="5.4">
+  <div class="item">
+    <div class="frame mini short">
+      <div class="screen">
+        <div class="wbar"><span class="name">PP-OCRv6</span><i class="dot"></i><span class="status">离线</span><span class="spacer"></span><span class="iconbtn">⋯</span><span class="iconbtn">☾</span></div>
+        <div class="stage" style="height:113px;flex:0 0 113px"><div class="phimg" style="width:120px;height:80px"><span>图片占位</span></div></div>
+        <div class="sheet" style="height:300px">
+          <div class="handle"><i></i></div>
+          <div class="shead"><span class="n">14</span><span>行</span><span class="sep"></span><span>1.82 s</span><span class="spacer"></span><span class="seg"><span class="on">段落</span><span>段内</span><span>行</span></span></div>
+          <div class="list"><div class="pblock"><div class="phead"><span class="tag">正文</span><span>9 行</span><span style="flex:1"></span><span>展开</span><span class="chkbox"></span></div><div class="ptext">极矮窗口：抽屉由选图区托底，不再矮于 300。</div></div></div>
+          <div class="foot"><div class="btn">复制全部</div></div>
+        </div>
+      </div>
+    </div>
+    <div class="lbl">极矮窗（H = 400）：抽屉 = max(2H/3, 300) = 300，取景区 = body − 300 = 113，不留残条。</div>
+  </div>
+  <div class="item">
+    <div class="frame landscape">
+      <div class="screen">
+        <div class="wbar"><span class="name">PP-OCRv6</span><i class="dot"></i><span class="status">离线</span><span class="spacer"></span><span class="iconbtn">⋯</span><span class="iconbtn">☾</span></div>
+        <div class="cols">
+          <div class="colL" style="position:relative"><div class="stage"><span class="safe-l"></span><div class="phimg" style="width:220px;height:200px"><span>图片占位</span></div></div></div>
+          <div class="colR" style="flex:0 0 320px;position:relative"><span class="safe-r"></span>
+            <div class="tabs2"><span>导入</span><span class="on">结果</span></div>
+            <div class="shead"><span class="n">14</span><span>行</span><span class="sep"></span><span>1.82 s</span><span class="spacer"></span><span class="seg"><span class="on">段落</span><span>段内</span><span>行</span></span></div>
+            <div class="list"><div class="pblock"><div class="phead"><span class="tag">正文</span><span>9 行</span><span style="flex:1"></span><span class="chkbox"></span></div><div class="ptext">横屏时刘海在左右：两条安全区不让内容钻进去。</div></div></div>
+            <div class="foot"><div class="btn">复制全部</div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="lbl">横屏安全区：左右各留一条安全区（斜纹处），内容不贴边；DPR 不影响布局（全部按 CSS px）。</div>
+  </div>
+  <div class="item">
+    <div class="frame narrow">
+      <div class="screen">
+        <div class="wbar"><span class="name">PP-OCRv6</span><span class="spacer"></span><span class="iconbtn">⋯</span></div>
+        <div class="stage" style="height:160px;flex:0 0 160px"><div class="phimg" style="width:200px;height:110px"><span>图片占位</span></div></div>
+        <div class="sheet" style="height:200px">
+          <div class="handle"><i></i></div>
+          <div class="shead narrow" style="flex:0 0 auto;padding:6px 14px;height:auto"><span class="n">14</span><span>行</span><span class="sep"></span><span>1.82 s</span><span class="spacer"></span><span class="seg"><span class="on">段落</span><span>段内</span><span>行</span></span></div>
+          <div class="list"><div class="pblock"><div class="phead"><span class="tag">正文</span><span>9 行</span><span style="flex:1"></span><span class="chkbox"></span></div><div class="ptext">极窄：内容压缩，不出现横向滚动。</div></div></div>
+          <div class="foot"><div class="btn">复制全部</div></div>
+        </div>
+      </div>
+    </div>
+    <div class="lbl">极窄（300 宽）：内容压缩，不出现横向滚动。</div>
+  </div>
+</div>
+
+<h2 class="sec">§5.5 主题与系统栏</h2>
+<div class="row" data-sec="5.5">
+  <div class="card"><b>深浅色与系统栏</b>
+    <ul>
+      <li>默认跟随系统深 / 浅色；手动切换后记住，不再跟随。</li>
+      <li>切换不重载页面、不丢结果。</li>
+      <li>Android 状态栏与导航栏跟随应用主题。</li>
+      <li>具体颜色由 MUI 主题决定，本样张不画。</li>
+    </ul>
+  </div>
+</div>
+
+<h2 class="sec">§5.6 平台差异</h2>
+<div class="row" data-sec="5.6">
+  <div class="card"><b>导入入口只看平台</b>
+    <ul>
+      <li>手机：拍照 / 从相册选择 / 从剪贴板粘贴。</li>
+      <li>桌面：拍照 / 选择文件 / 从剪贴板粘贴；另支持 Ctrl+V 与拖放。</li>
+      <li>横屏手机仍是手机的那三项（不看形态）。</li>
+      <li>空态副文案：手机「从相册选择，或拖进来」；桌面「选择文件、粘贴，或拖进来」。</li>
+    </ul>
+  </div>
+</div>
+
+<h2 class="sec">§5.7 选中与复制</h2>
+<div class="row" data-sec="5.7">
+  <div class="card"><b>复制的取数规则</b>
+    <ul>
+      <li>没有勾选 → 复制全部行；有勾选 → 只复制勾选行。</li>
+      <li>顺序：段落 / 段内按段落顺序，行视图按行顺序。</li>
+      <li>多行用换行拼接，不带序号与置信度。</li>
+      <li>复制全部按钮 1.5 秒内显示「已复制」。</li>
+      <li>重跑识别、换图、回选择器都清空勾选。</li>
+    </ul>
+  </div>
+</div>
+
+<h2 class="sec">§5.8 连点与重复提交</h2>
+<div class="row" data-sec="5.8">
+  <div class="card"><b>连点防护</b>
+    <ul>
+      <li>识别进行中，导入入口点了忽略，不并发识别。</li>
+      <li>快门连点只认第一帧，随后关相机进识别。</li>
+      <li>设置里连点同一档位不重复重建引擎。</li>
+      <li>复制全部连点只保留最后一次的 1.5 秒反馈。</li>
+    </ul>
+  </div>
+</div>
+
+<p style="margin-top:20px;color:#555;font-size:12px">每一节都有 <code>data-sec="5.x"</code>，与 <code>spec.md</code> §5 的小节号一一对应；覆盖情况由 <code>scripts/check-design-coverage.ps1</code> 核对。</p>
+</body>
+</html>

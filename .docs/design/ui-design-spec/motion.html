@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>动效与界面变换 · 样张（PP-OCRv6）</title>
+<link rel="stylesheet" href="wire.css">
+<style>
+  /* 动效样张：只演示「动什么、多久、什么缓动」。颜色/字号/圆角/阴影由 MUI 决定。 */
+  body { padding: 24px 24px 60px; }
+  h1 { font-size: 15px; font-weight: 600; margin-bottom: 6px; }
+  .lead { color: #555; margin-bottom: 18px; }
+  .grid { display: flex; flex-wrap: wrap; gap: 16px; }
+  .card { width: 260px; border: 1px solid #999; background: #fff; padding: 10px 12px 12px; }
+  .card h2 { font-size: 13px; font-weight: 600; margin-bottom: 2px; }
+  .card .k { font-size: 11px; color: #777; margin-bottom: 8px; }
+  .demo { height: 54px; border: 1px dashed #ccc; display: flex; align-items: center; justify-content: center; position: relative; overflow: hidden; background: #fafafa; }
+  .cap { font-size: 11px; color: #555; margin-top: 6px; line-height: 1.5; }
+  /* A1 状态点呼吸 */
+  .a1 .dot { width: 8px; height: 8px; border-radius: 50%; background: #333; animation: a1breathe 1200ms ease-in-out infinite; }
+  @keyframes a1breathe { 0%,100% { opacity: .25 } 50% { opacity: 1 } }
+  /* A2 顶栏扫光 */
+  .a2 { background: #e6e6e6; }
+  .a2 .sweep { position: absolute; left: 0; right: 0; bottom: 0; height: 2px; overflow: hidden; }
+  .a2 .sweep::after { content: ""; position: absolute; top: 0; width: 90px; height: 2px; background: #333; animation: a2sweep 1400ms linear infinite; }
+  @keyframes a2sweep { from { transform: translateX(-90px) } to { transform: translateX(260px) } }
+  /* A3 进度条 */
+  .a3 .bar { width: 160px; height: 3px; background: #ddd; position: relative; overflow: hidden; }
+  .a3 .bar::after { content: ""; position: absolute; left: 0; top: 0; width: 42%; height: 3px; background: #333; animation: a3run 1400ms ease-in-out infinite; }
+  @keyframes a3run { 0% { transform: translateX(-100%) } 100% { transform: translateX(240%) } }
+  /* A4 抽屉高度 */
+  .a4 .sheet2 { position: absolute; left: 0; right: 0; bottom: 0; height: 18px; background: #e6e6e6; border-top: 1px solid #999; animation: a4h 2200ms ease-out infinite; }
+  @keyframes a4h { 0%,20% { height: 18px } 45%,75% { height: 44px } 95%,100% { height: 18px } }
+  /* A5 下拉回弹 */
+  .a5 .sheet2 { position: absolute; left: 0; right: 0; bottom: 0; height: 20px; background: #e6e6e6; border-top: 1px solid #999; animation: a5y 1800ms ease-out infinite; }
+  @keyframes a5y { 0%,15% { transform: translateY(0) } 45% { transform: translateY(16px) } 60%,100% { transform: translateY(0) } }
+  /* A6 页签内容淡入 */
+  .a6 .pane { width: 160px; height: 30px; background: #e6e6e6; display: flex; align-items: center; justify-content: center; font-size: 11px; animation: a6fade 2000ms ease-out infinite; }
+  @keyframes a6fade { 0%,10% { opacity: 0 } 30%,85% { opacity: 1 } 100% { opacity: 0 } }
+  /* A7 错误条高度 */
+  .a7 .err2 { position: absolute; left: 0; right: 0; top: 0; height: 0; background: #e6e6e6; border-bottom: 1px solid #999; overflow: hidden; animation: a7h 2000ms ease-out infinite; }
+  @keyframes a7h { 0%,15% { height: 0 } 40%,80% { height: 22px } 100% { height: 0 } }
+  /* A8 行选中 */
+  .a8 .row2 { width: 170px; height: 22px; border: 1px solid #ccc; position: relative; animation: a8bg 1800ms ease-out infinite; }
+  .a8 .row2::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: #333; animation: a8bar 1800ms ease-out infinite; }
+  @keyframes a8bg { 0%,20% { background: #fff } 50%,85% { background: #efefef } 100% { background: #fff } }
+  @keyframes a8bar { 0%,20% { width: 0 } 50%,85% { width: 3px } 100% { width: 0 } }
+  /* A9 框线 */
+  .a9 .box2 { width: 90px; height: 30px; border: 1px solid #bbb; animation: a9b 1600ms ease-out infinite; }
+  @keyframes a9b { 0%,20% { border-color: #bbb; background: #fff } 55%,80% { border-color: #333; background: #eee } 100% { border-color: #bbb; background: #fff } }
+  /* A10 复制图标 */
+  .a10 .ic2 { position: relative; width: 20px; height: 20px; }
+  .a10 .ic2 span { position: absolute; inset: 0; border: 1px solid #666; animation: a10c 1600ms ease-out infinite; }
+  .a10 .ic2 span.b { border: 0; font-size: 14px; text-align: center; line-height: 18px; animation: a10k 1600ms ease-out infinite; }
+  @keyframes a10c { 0%,45% { opacity: 1 } 60%,100% { opacity: 0 } }
+  @keyframes a10k { 0%,45% { opacity: 0 } 60%,100% { opacity: 1 } }
+  /* A11 段落展开 */
+  .a11 .para2 { width: 170px; border: 1px solid #ccc; padding: 4px 6px; font-size: 11px; overflow: hidden; animation: a11h 2400ms ease-out infinite; }
+  @keyframes a11h { 0%,15% { height: 30px } 45%,80% { height: 52px } 100% { height: 30px } }
+  /* A12 悬停 */
+  .a12 .btn2 { width: 120px; height: 28px; border: 1px solid #999; background: #fff; transition: background 120ms ease-out; display: flex; align-items: center; justify-content: center; font-size: 11px; }
+  .a12 .btn2:hover { background: #e6e6e6; }
+  table.t { border-collapse: collapse; margin-top: 22px; width: 100%; max-width: 980px; font-size: 12px; }
+  table.t th, table.t td { border: 1px solid #bbb; padding: 6px 8px; text-align: left; }
+  table.t th { background: #eee; }
+  code { background: #f2f2f2; padding: 0 3px; }
+</style>
+</head>
+<body>
+<h1>动效与界面变换 · 样张</h1>
+<div class="lead">每条动效一个演示框，循环播放以展示「动什么、多久、什么缓动」；真实界面里由状态变化触发一次。颜色 / 字号 / 圆角 / 阴影由 MUI 默认主题决定。</div>
+
+<div class="grid">
+
+  <div class="card a1" data-anim="A1">
+    <h2>A1 状态点呼吸</h2>
+    <div class="k">顶栏状态点 · 模型加载中</div>
+    <div class="demo"><i class="dot"></i></div>
+    <div class="cap">透明度 0.25 ↔ 1 · 循环 · 1200ms ease-in-out<br>就绪即停，回常亮</div>
+  </div>
+
+  <div class="card a2" data-anim="A2">
+    <h2>A2 顶栏扫光</h2>
+    <div class="k">识别中 · 顶栏底边 2px</div>
+    <div class="demo"><i class="sweep"></i></div>
+    <div class="cap">横向平移 · 循环 · 1400ms linear<br>结果或失败即移除</div>
+  </div>
+
+  <div class="card a3" data-anim="A3">
+    <h2>A3 识别进度条</h2>
+    <div class="k">识别中块 · 不确定态</div>
+    <div class="demo"><div class="bar"></div></div>
+    <div class="cap">滑块往返 · 循环 · 1400ms ease-in-out<br>不做真实百分比</div>
+  </div>
+
+  <div class="card a4" data-anim="A4">
+    <h2>A4 抽屉高度</h2>
+    <div class="k">结果出现 / 窗口缩放</div>
+    <div class="demo"><div class="sheet2"></div></div>
+    <div class="cap">高度 · 220ms ease-out<br>拖动期间无补间</div>
+  </div>
+
+  <div class="card a5" data-anim="A5">
+    <h2>A5 下拉回弹</h2>
+    <div class="k">松手位移 ≤ 60</div>
+    <div class="demo"><div class="sheet2"></div></div>
+    <div class="cap">位移回弹 · 220ms ease-out<br>&gt; 60 直接收起，不带补间</div>
+  </div>
+
+  <div class="card a6" data-anim="A6">
+    <h2>A6 页签内容淡入</h2>
+    <div class="k">横屏 / 桌面 · 切页签</div>
+    <div class="demo"><div class="pane">结果 / 导入</div></div>
+    <div class="cap">透明度 · 160ms ease-out<br>不做横向滑动</div>
+  </div>
+
+  <div class="card a7" data-anim="A7">
+    <h2>A7 错误条高度</h2>
+    <div class="k">出现 / 关闭</div>
+    <div class="demo"><div class="err2"></div></div>
+    <div class="cap">高度 · 出现 160ms ease-out / 收起 120ms ease-in<br>新错误立即替换</div>
+  </div>
+
+  <div class="card a8" data-anim="A8">
+    <h2>A8 行选中</h2>
+    <div class="k">勾选 / 取消</div>
+    <div class="demo"><div class="row2"></div></div>
+    <div class="cap">底色 + 左侧竖条宽度 · 120ms ease-out<br>大列表直接跳变</div>
+  </div>
+
+  <div class="card a9" data-anim="A9">
+    <h2>A9 框线选中</h2>
+    <div class="k">检测框 / 区域框</div>
+    <div class="demo"><div class="box2"></div></div>
+    <div class="cap">边框与底色 · 120ms ease-out<br>与行选中同步</div>
+  </div>
+
+  <div class="card a10" data-anim="A10">
+    <h2>A10 行内复制</h2>
+    <div class="k">点复制</div>
+    <div class="demo"><div class="ic2"><span></span><span class="b">✓</span></div></div>
+    <div class="cap">图标 ↔ 对勾交叉淡入 · 120ms ease-out<br>1.5s 后自动复原</div>
+  </div>
+
+  <div class="card a11" data-anim="A11">
+    <h2>A11 段落展开</h2>
+    <div class="k">展开 / 收起</div>
+    <div class="demo"><div class="para2">第一行<br>第二行</div></div>
+    <div class="cap">高度 · 160ms ease-out<br>列表滚动时不补间</div>
+  </div>
+
+  <div class="card a12" data-anim="A12">
+    <h2>A12 按钮悬停</h2>
+    <div class="k">仅桌面</div>
+    <div class="demo"><div class="btn2">复制全部</div></div>
+    <div class="cap">底色 · 120ms ease-out<br>触摸设备无悬停态</div>
+  </div>
+
+</div>
+
+<h2 style="font-size:14px;margin:26px 0 8px">界面变换（状态机）</h2>
+<table class="t">
+  <tr><th>#</th><th>从 → 到</th><th>触发</th><th>副作用</th></tr>
+  <tr data-trans="T1"><td>T1</td><td>选择器 → 识别中</td><td>选图 / 拍照 / 粘贴 / 拖放 / 重新识别</td><td>图片先摆上取景区，顶栏出现扫光，入口不可重复触发</td></tr>
+  <tr data-trans="T2"><td>T2</td><td>识别中 → 结果</td><td>识别成功</td><td>写入行与区域，清勾选与展开，视图回段落；竖屏抽屉升起，横屏/桌面切到结果页签</td></tr>
+  <tr data-trans="T3"><td>T3</td><td>识别中 → 选择器</td><td>识别失败</td><td>错误条显示原因，图片保留</td></tr>
+  <tr data-trans="T4"><td>T4</td><td>识别中 → 选择器</td><td>取消识别</td><td>图片保留，可重试</td></tr>
+  <tr data-trans="T5"><td>T5</td><td>结果 → 选择器</td><td>换一张 / 下拉 &gt; 60 / Esc</td><td>清结果与选择态，图片保留</td></tr>
+  <tr data-trans="T6"><td>T6</td><td>选择器 → 选择器</td><td>取消系统选择器</td><td>无变化，不报错</td></tr>
+</table>
+
+<p style="margin-top:18px;color:#555;font-size:12px">说明：A1–A12 与 T1–T6 的编号与 <code>spec.md</code> §4.2、§3.2 一一对应；这份样张只演示时序与缓动，不给视觉值。</p>
+</body>
+</html>

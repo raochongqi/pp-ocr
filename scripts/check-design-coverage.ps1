@@ -1,13 +1,15 @@
 <#
 .SYNOPSIS
-  UI 设计规格覆盖核对：把源码里数得出来的界面事实与设计规格对账。
+  UI 设计规格覆盖核对：把源码里数得出来的界面事实与设计规格、样张对账。
 
 .DESCRIPTION
-  从 src/App.tsx 与 src/styles.css 里抽出可机械枚举的界面事实——组件函数名、状态字段名、
-  动画关键帧名、具名常量——逐条检查它们是否出现在设计规格 .docs/design/ui-design-spec/spec.md 里。
-  任何一条没出现都算遗漏：说明规格漏写了这个组件、状态、动画或常量。
+  做四件事：
+  1. 从 src/App.tsx 与 src/styles.css 抽出可机械枚举的界面事实——组件函数名、状态字段名、动画关键帧名、具名常量——逐条检查是否出现在设计规格 spec.md 里；
+  2. 从 spec.md 的 §4.2 抽出动效编号（A1…），检查动效样张 motion.html 里每条都有演示；
+  3. 从 spec.md 的 §3.2 抽出界面变换编号（T1…），检查 motion.html 里每条都有说明；
+  4. 从 spec.md 的 §5 抽出边界小节号（5.1…），检查边界样张 edges.html 里每节都有对应样张。
 
-  这个脚本只核对「有没有写到」，不判断「写得对不对」。写法是否覆盖全部行为，仍由人读规格判断。
+  这个脚本只核对「有没有写到、有没有对应样张」，不判断「写得对不对」。行为是否正确仍由人读规格判断。
 
 .PARAMETER RepoRoot
   仓库根目录，默认取本脚本所在目录的上一级。
@@ -40,9 +42,6 @@ if ($Spec -eq "") {
   $Spec = Join-Path $RepoRoot ".docs/design/ui-design-spec/spec.md"
 }
 
-$appPath = Join-Path $RepoRoot "src/App.tsx"
-$cssPath = Join-Path $RepoRoot "src/styles.css"
-
 <#
 .SYNOPSIS
   读取文件全文，文件不存在时以退出码 3 结束。
@@ -58,10 +57,6 @@ function Read-Required([string]$Path, [string]$Label) {
   }
   return Get-Content -Raw -LiteralPath $Path
 }
-
-$appText = Read-Required $appPath "前端组件源码"
-$cssText = Read-Required $cssPath "样式表"
-$specText = Read-Required $Spec "设计规格"
 
 <#
 .SYNOPSIS
@@ -79,41 +74,64 @@ function Get-Tokens([string]$Text, [string]$Pattern) {
   return @($found | Sort-Object -Unique)
 }
 
-$components = Get-Tokens $appText '(?m)^function ([A-Z]\w*)'
-$states = Get-Tokens $appText 'const \[(\w+), set'
-$keyframes = Get-Tokens $cssText '@keyframes ([\w-]+)'
-$constants = Get-Tokens $appText 'const (WIDE|IMPORT_H|DRAWER_RATIO)\b'
+$appPath = Join-Path $RepoRoot "src/App.tsx"
+$cssPath = Join-Path $RepoRoot "src/styles.css"
+$motionPath = Join-Path $RepoRoot ".docs/design/ui-design-spec/motion.html"
+$edgesPath = Join-Path $RepoRoot ".docs/design/ui-design-spec/edges.html"
 
-$groups = @(
-  @{ Name = "组件"; Tokens = $components },
-  @{ Name = "状态"; Tokens = $states },
-  @{ Name = "动画"; Tokens = $keyframes },
-  @{ Name = "常量"; Tokens = $constants }
+$appText = Read-Required $appPath "前端组件源码"
+$cssText = Read-Required $cssPath "样式表"
+$specText = Read-Required $Spec "设计规格"
+$motionText = Read-Required $motionPath "动效样张"
+$edgesText = Read-Required $edgesPath "边界样张"
+
+# ── 一、源码事实 → 规格正文 ─────────────────────────────
+$sourceGroups = @(
+  @{ Name = "组件"; Tokens = (Get-Tokens $appText '(?m)^function ([A-Z]\w*)') },
+  @{ Name = "状态"; Tokens = (Get-Tokens $appText 'const \[(\w+), set') },
+  @{ Name = "动画"; Tokens = (Get-Tokens $cssText '@keyframes ([\w-]+)') },
+  @{ Name = "常量"; Tokens = (Get-Tokens $appText 'const (WIDE|IMPORT_H|DRAWER_RATIO)\b') }
+)
+
+# ── 二、规格编号 → 样张 ─────────────────────────────────
+$sampleGroups = @(
+  @{ Name = "动效样张"; Tokens = (Get-Tokens $specText '\| (A\d+) \|'); Text = $motionText; Attr = 'data-anim' },
+  @{ Name = "变换说明"; Tokens = (Get-Tokens $specText '\| (T\d+) \|'); Text = $motionText; Attr = 'data-trans' },
+  @{ Name = "边界样张"; Tokens = (Get-Tokens $specText '(?m)^### (5\.\d) '); Text = $edgesText; Attr = 'data-sec' }
 )
 
 $total = 0
 $hit = 0
 $missing = @()
 
-foreach ($g in $groups) {
+foreach ($g in $sourceGroups) {
   $inGroup = 0
   $groupHit = 0
   foreach ($t in $g.Tokens) {
     $inGroup++
     $total++
     $pattern = '(?<![\w-])' + [regex]::Escape($t) + '(?![\w-])'
-    if ($specText -match $pattern) {
-      $hit++
-      $groupHit++
-    } else {
-      $missing += ("{0}：{1}" -f $g.Name, $t)
-    }
+    if ($specText -match $pattern) { $hit++; $groupHit++ }
+    else { $missing += ("{0}：{1}" -f $g.Name, $t) }
+  }
+  Write-Output ("{0} {1}/{2}" -f $g.Name, $groupHit, $inGroup)
+}
+
+foreach ($g in $sampleGroups) {
+  $inGroup = 0
+  $groupHit = 0
+  foreach ($t in $g.Tokens) {
+    $inGroup++
+    $total++
+    $needle = '{0}="{1}"' -f $g.Attr, $t
+    if ($g.Text.Contains($needle)) { $hit++; $groupHit++ }
+    else { $missing += ("{0}：{1}" -f $g.Name, $t) }
   }
   Write-Output ("{0} {1}/{2}" -f $g.Name, $groupHit, $inGroup)
 }
 
 if ($total -eq 0) {
-  Write-Output "✗ 没有从源码里抽到任何界面事实，检查正则是否与当前源码结构匹配"
+  Write-Output "✗ 没有抽到任何事实或编号，检查正则是否与当前源码 / 规格结构匹配"
   exit 3
 }
 
@@ -122,6 +140,6 @@ if ($missing.Count -eq 0) {
   exit 0
 }
 
-Write-Output "覆盖 $hit/$total：以下界面事实没有写进规格"
+Write-Output "覆盖 $hit/$total：以下条目没有落点"
 foreach ($m in $missing) { Write-Output ("  - " + $m) }
 exit 1
