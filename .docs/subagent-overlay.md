@@ -71,6 +71,7 @@ status_doc: .docs/STATUS.md
 - **两处 models 别搞混**：`src-tauri/resources/models/` 是构建期打包的 5 个文件（`pp_ocrv6_*/` 与 `pp_doclayout_v4/`）；
   仓库根 `models/` 是原始 Paddle 导出（`PP-OCRv6_small_*_onnx/inference.onnx`），构建不读。
   两者都不能被 `.gitignore` 吃掉（`ppocr-rs-local/.gitignore` 里就有一条 `*.onnx`，只作用于它自己的子树）。
+- **`cargo test` 并行跑可能报 `found staticlib … instead of rlib`**（proc-macro 产物的 debug/build 竞态）；本机三次复现、单 target 从不失败。稳妥写法：`cargo test -j 1`。
 - Android `jniLibs/` 里的 so 在 ocr1 是软链（指向 `target/<triple>/release/` 与 NDK）。整目录复制会把链接目标实体化，
   137 MB 白占盘；`app/.gitignore` 本来就把它们排除，`tauri android build` 时重新生成。
 

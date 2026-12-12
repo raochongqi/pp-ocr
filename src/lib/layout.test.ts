@@ -1,0 +1,151 @@
+import { describe, expect, it } from "vitest";
+import { MIN_BODY, TOP_BAR_LANDSCAPE, TOP_BAR_PORTRAIT, computeLayout, readLayoutEnv } from "./layout";
+
+/** 造一份竖屏 Android 环境；视口高是整屏（edge-to-edge），系统栏高度另由 insets 传入 */
+const portrait = (over: Partial<Parameters<typeof computeLayout>[0]> = {}) => ({
+  width: 360,
+  height: 800,
+  android: true,
+  landscape: false,
+  ...over,
+});
+
+describe("computeLayout 形态判定", () => {
+  it("Android 竖屏用抽屉", () => {
+    expect(computeLayout(portrait()).mode).toBe("drawer");
+  });
+
+  it("Android 横屏用分栏", () => {
+    expect(computeLayout(portrait({ width: 800, height: 360, landscape: true })).mode).toBe("panes");
+  });
+
+  it("桌面用分栏，与窗口宽窄无关", () => {
+    expect(computeLayout(portrait({ android: false, width: 1280, height: 800 })).mode).toBe("panes");
+    expect(computeLayout(portrait({ android: false, width: 400, height: 800 })).mode).toBe("panes");
+  });
+});
+
+describe("computeLayout 竖屏算式（设计稿 §5.4 + S1 顶栏）", () => {
+  it("没有系统栏时（桌面 / 浏览器）：内容高 = 视口高，顶栏只有内容高", () => {
+    const l = computeLayout(portrait());
+    expect(l.topBarContentH).toBe(TOP_BAR_PORTRAIT);
+    expect(l.topBarContentH).toBe(48);
+    expect(l.topBarH).toBe(48);
+    expect(l.contentH).toBe(800);
+    expect(l.bodyH).toBe(800 - 48);
+    expect(l.drawerH).toBeCloseTo(533.33, 1);
+    expect(l.stageH).toBeCloseTo(800 - 48 - 533.33, 1);
+  });
+
+  it("真机 360×800、系统栏 24 / 48：内容高 728，顶栏 72，抽屉 485.33，取景区 194.67", () => {
+    const l = computeLayout(portrait(), { insets: { top: 24, bottom: 48, left: 0, right: 0 } });
+    expect(l.contentH).toBe(728);
+    expect(l.topBarH).toBe(72);
+    expect(l.topBarContentH).toBe(48);
+    expect(l.bodyH).toBe(728 - 48);
+    expect(l.drawerH).toBeCloseTo(485.33, 1);
+    expect(l.stageH).toBeCloseTo(728 - 48 - 485.33, 1);
+    expect(l.stageH).toBeCloseTo(194.67, 1);
+  });
+
+  it("横屏顶栏内容高 40：800×360 真机（24 / 48）顶栏 64，内容区被 320 的下限顶住", () => {
+    const l = computeLayout(portrait({ width: 800, height: 360, landscape: true }), { insets: { top: 24, bottom: 48, left: 0, right: 0 } });
+    expect(l.topBarContentH).toBe(TOP_BAR_LANDSCAPE);
+    expect(l.topBarH).toBe(64);
+    // 360 − 24 − 48 = 288 < MIN_BODY(320)，按 §5.4 的下限取 320（矮屏靠滚动，不再塌成负数）
+    expect(l.contentH).toBe(320);
+    expect(l.bodyH).toBe(320 - 40);
+    expect(l.drawerH).toBe(0);
+  });
+
+  it("导入面板是内容撑开的：面板高进算式，取景区与底层垫高跟着变", () => {
+    const l = computeLayout(portrait(), { importPanelH: 367, insets: { top: 24, bottom: 48, left: 0, right: 0 } });
+    expect(l.pickerStageH).toBe(728 - 48 - 367);
+    expect(l.basePad).toBeCloseTo(485.33 - 367, 1);
+    expect(l.importMaxH).toBeCloseTo((728 * 2) / 3, 1);
+  });
+
+  it("量不到面板高（如还没渲染）时按 0 算，不会算成负数", () => {
+    const l = computeLayout(portrait());
+    expect(l.pickerStageH).toBe(800 - 48);
+    expect(l.basePad).toBeCloseTo(533.33, 1);
+  });
+
+  it("面板高超过内容区时被夹住，取景区不小于 0", () => {
+    const l = computeLayout(portrait(), { importPanelH: 5000 });
+    expect(l.pickerStageH).toBe(0);
+    expect(l.basePad).toBe(0);
+  });
+
+  it("insets 不合理（比半屏还大）时整组不采信，退回没有系统栏", () => {
+    const l = computeLayout(portrait(), { insets: { top: 900, bottom: 900, left: 0, right: 0 } });
+    expect(l.topBarH).toBe(48);
+    expect(l.contentH).toBe(800);
+    expect(l.bodyH).toBe(800 - 48);
+  });
+
+  it("insets 恰好等于半屏时不采信（边界：>= 一半即降级）", () => {
+    const l = computeLayout(portrait(), { insets: { top: 200, bottom: 200, left: 0, right: 0 } });
+    expect(l.topBarH).toBe(48);
+    expect(l.contentH).toBe(800);
+  });
+
+  it("侧边系统栏（横屏三键导航在右侧）：内容宽减掉右侧，右栏按内容宽算", () => {
+    const l = computeLayout(portrait({ width: 800, height: 360, landscape: true }), {
+      insets: { top: 24, bottom: 0, left: 0, right: 48 },
+    });
+    expect(l.contentW).toBe(800 - 48);
+    expect(l.sideW).toBe(320);
+  });
+
+  it("左右 insets 超过半屏时同样整组不采信", () => {
+    const l = computeLayout(portrait(), { insets: { top: 0, bottom: 0, left: 500, right: 500 } });
+    expect(l.contentW).toBe(360);
+  });
+
+  it("矮窗：内容区有下限，不会算成负数", () => {
+    expect(computeLayout(portrait({ height: 200 })).contentH).toBe(MIN_BODY);
+  });
+
+  it("矮屏抽屉跟着内容高缩，不再有固定面板高的兜底", () => {
+    const short = computeLayout(portrait({ height: 400 }));
+    expect(short.contentH).toBe(400);
+    expect(short.drawerH).toBeCloseTo(266.67, 1);
+  });
+});
+
+describe("computeLayout 分栏算式（设计稿 §1.2）", () => {
+  it("右栏 = clamp(40μ, 40%, 70μ)：窄窗取下限 320", () => {
+    expect(computeLayout(portrait({ width: 800, height: 360, landscape: true })).sideW).toBe(320);
+  });
+
+  it("桌面 1280 取 40% = 512", () => {
+    expect(computeLayout(portrait({ android: false, width: 1280, height: 800 })).sideW).toBe(512);
+  });
+
+  it("超宽窗口取上限 560", () => {
+    expect(computeLayout(portrait({ android: false, width: 1920, height: 1080 })).sideW).toBe(560);
+  });
+
+  it("分栏形态没有抽屉与垫高", () => {
+    const l = computeLayout(portrait({ width: 1280, height: 800, android: false }), { importPanelH: 300 });
+    expect(l.drawerH).toBe(0);
+    expect(l.basePad).toBe(0);
+    expect(l.stageH).toBe(l.bodyH);
+  });
+});
+
+describe("readLayoutEnv", () => {
+  it("按 UA 认 Android、按宽高认横屏", () => {
+    const env = readLayoutEnv({ width: 800, height: 360, userAgent: "Mozilla/5.0 (Linux; Android 9; Pixel)" });
+    expect(env).toEqual({ width: 800, height: 360, android: true, landscape: true });
+  });
+
+  it("桌面 UA 不算 Android，宽高比照样判横竖", () => {
+    const wide = readLayoutEnv({ width: 1280, height: 800, userAgent: "Mozilla/5.0 (Windows NT 10.0)" });
+    expect(wide.android).toBe(false);
+    expect(wide.landscape).toBe(true);
+    const tall = readLayoutEnv({ width: 800, height: 1200, userAgent: "Mozilla/5.0 (Windows NT 10.0)" });
+    expect(tall.landscape).toBe(false);
+  });
+});

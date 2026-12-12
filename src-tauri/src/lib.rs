@@ -18,13 +18,13 @@ use ocr::{OcrResult, OcrState};
 
 /// 选中的图片：base64 预览 + 原始尺寸。
 #[derive(Serialize)]
-struct PickedImage {
+pub struct PickedImage {
     /// data:image/png;base64,... 用于 <img> 预览
-    data_url: String,
-    width: u32,
-    height: u32,
+    pub data_url: String,
+    pub width: u32,
+    pub height: u32,
     /// 源文件路径（Android 上是缓存副本）
-    path: String,
+    pub path: String,
 }
 
 /// 版面模型状态：后台预热，识别时只读。
@@ -254,14 +254,19 @@ pub enum LayoutPhase {
 /**
  * 设置状态栏与导航栏颜色，让系统栏跟随应用主题。
  *
- * @param color 0xRRGGBB 颜色，透明度固定为不透明
- * @param light 是否用深色图标（浅色背景时传 true）
+ * 两条栏各有底色与图标亮度：关掉 edge-to-edge 之后它们由系统绘制，
+ * 不再被 WebView 盖住，所以底色要让它们各自跟自己旁边的那一块对齐。
+ *
+ * @param status 状态栏 0xRRGGBB，与顶栏同色（否则顶部横一条色差）
+ * @param nav 导航栏 0xRRGGBB，与页面底色同色
+ * @param status_light 状态栏是否用深色图标（浅色底传 true）
+ * @param nav_light 导航栏是否用深色图标
  */
 #[tauri::command]
-fn set_system_bars(color: u32, light: bool) -> Result<(), String> {
+fn set_system_bars(status: u32, nav: u32, status_light: bool, nav_light: bool) -> Result<(), String> {
     #[cfg(target_os = "android")]
     {
-        let r = android::set_system_bars(color, light);
+        let r = android::set_system_bars(status, nav, status_light, nav_light);
         if let Err(e) = &r {
             eprintln!("系统栏配色失败：{e}");
         }
@@ -269,7 +274,7 @@ fn set_system_bars(color: u32, light: bool) -> Result<(), String> {
     }
     #[cfg(not(target_os = "android"))]
     {
-        let _ = (color, light);
+        let _ = (status, nav, status_light, nav_light);
         Ok(())
     }
 }
@@ -282,15 +287,18 @@ mod android {
     /**
      * 调用主 Activity 暴露的静态方法改系统栏配色。
      *
-     * @param color 0xRRGGBB
-     * @param light 是否使用深色图标
+     * @param status 状态栏 0xRRGGBB
+     * @param nav 导航栏 0xRRGGBB
+     * @param status_light 状态栏是否用深色图标
+     * @param nav_light 导航栏是否用深色图标
      * @returns 调用失败时的错误描述
      */
-    pub fn set_system_bars(color: u32, light: bool) -> Result<(), String> {
+    pub fn set_system_bars(status: u32, nav: u32, status_light: bool, nav_light: bool) -> Result<(), String> {
         let ctx = ndk_context::android_context();
         let vm = unsafe { jni::JavaVM::from_raw(ctx.vm().cast()) }.map_err(|e| e.to_string())?;
         let mut env = vm.attach_current_thread().map_err(|e| e.to_string())?;
-        match call(&mut env, unsafe { JObject::from_raw(ctx.context().cast()) }, color, light) {
+        let ctx_obj = unsafe { JObject::from_raw(ctx.context().cast()) };
+        match call(&mut env, ctx_obj, status, nav, status_light, nav_light) {
             Ok(()) => Ok(()),
             Err(e) => {
                 // 把 Java 侧异常栈打到 logcat，便于定位
@@ -300,7 +308,62 @@ mod android {
         }
     }
 
-    fn call(env: &mut JNIEnv<'_>, context: JObject<'_>, color: u32, light: bool) -> Result<(), String> {
+    /**
+     * 读系统栏压住内容的高度（CSS px），由 `MainActivity.systemInsetsCss()` 算。
+     *
+     * @returns 上 / 下两个方向的让位高度
+     */
+    pub fn system_insets() -> Result<super::SystemInsets, String> {
+        let ctx = ndk_context::android_context();
+        let vm = unsafe { jni::JavaVM::from_raw(ctx.vm().cast()) }.map_err(|e| e.to_string())?;
+        let mut env = vm.attach_current_thread().map_err(|e| e.to_string())?;
+        let loader = env
+            .call_method(
+                &unsafe { JObject::from_raw(ctx.context().cast()) },
+                "getClassLoader",
+                "()Ljava/lang/ClassLoader;",
+                &[],
+            )
+            .and_then(|v| v.l())
+            .map_err(|e| format!("取 ClassLoader：{e}"))?;
+        let name = env
+            .new_string("com.ppocr.shell.MainActivity")
+            .map_err(|e| format!("构造类名：{e}"))?;
+        let class = env
+            .call_method(
+                &loader,
+                "loadClass",
+                "(Ljava/lang/String;)Ljava/lang/Class;",
+                &[JValue::Object(&name)],
+            )
+            .and_then(|v| v.l())
+            .map_err(|e| format!("加载类：{e}"))?;
+        let class = JClass::from(class);
+        let array = env
+            .call_static_method(class, "systemInsetsCss", "()[I", &[])
+            .and_then(|v| v.l())
+            .map_err(|e| format!("调用 systemInsetsCss：{e}"))?;
+        let array = jni::objects::JIntArray::from(array);
+        let len = env.get_array_length(&array).map_err(|e| e.to_string())? as usize;
+        let mut buf = vec![0i32; len.max(4)];
+        env.get_int_array_region(&array, 0, &mut buf[..len])
+            .map_err(|e| e.to_string())?;
+        Ok(super::SystemInsets {
+            top: buf.first().copied().unwrap_or(0),
+            bottom: buf.get(1).copied().unwrap_or(0),
+            left: buf.get(2).copied().unwrap_or(0),
+            right: buf.get(3).copied().unwrap_or(0),
+        })
+    }
+
+    fn call(
+        env: &mut JNIEnv<'_>,
+        context: JObject<'_>,
+        status: u32,
+        nav: u32,
+        status_light: bool,
+        nav_light: bool,
+    ) -> Result<(), String> {
         let loader = env
             .call_method(&context, "getClassLoader", "()Ljava/lang/ClassLoader;", &[])
             .and_then(|v| v.l())
@@ -319,12 +382,17 @@ mod android {
             .map_err(|e| format!("加载类：{e}"))?;
 
         let class = JClass::from(class);
-        let argb = (0xFF00_0000u32 | (color & 0x00FF_FFFF)) as i32;
+        let opaque = |color: u32| (0xFF00_0000u32 | (color & 0x00FF_FFFF)) as i32;
         env.call_static_method(
             class,
             "setSystemBars",
-            "(IZ)V",
-            &[JValue::Int(argb), JValue::Bool(u8::from(light))],
+            "(IIZZ)V",
+            &[
+                JValue::Int(opaque(status)),
+                JValue::Int(opaque(nav)),
+                JValue::Bool(u8::from(status_light)),
+                JValue::Bool(u8::from(nav_light)),
+            ],
         )
         .map(|_| ())
         .map_err(|e| format!("调用 setSystemBars：{e}"))
@@ -333,11 +401,11 @@ mod android {
 
 /// 一次识别的完整回包：原图、文字行、版面分段。
 #[derive(Serialize)]
-struct RecognizeOut {
-    image: PickedImage,
-    result: OcrResult,
+pub struct RecognizeOut {
+    pub image: PickedImage,
+    pub result: OcrResult,
     /// 版面区域；空表表示没装版面模型
-    regions: Vec<Region>,
+    pub regions: Vec<Region>,
 }
 
 /// 相邻且同类的正文区域合并成段落：上下间距小于行高的一半、横向有明显重叠。
@@ -377,7 +445,7 @@ pub fn merge_paragraphs(regions: &[layout::Detection]) -> Vec<layout::Detection>
 }
 
 /// 把文字行挂到版面区域上：按行中心点落在哪个区域，取面积最小的那个。
-fn attach_regions(
+pub fn attach_regions(
     regions: &[layout::Detection],
     lines: &[ocr::Line],
     width: u32,
@@ -420,6 +488,76 @@ fn attach_regions(
     out
 }
 
+/**
+ * 系统栏此刻压住内容的高度（CSS px）。
+ *
+ * 系统让位时是 0 / 0（Android ≤ 14，WebView 已被排在两条栏之间）；
+ * Android 15 起 targetSdk ≥ 35 被强制 edge-to-edge，这两个数才是前端要让出的高度。
+ */
+#[derive(serde::Serialize, Clone, Copy)]
+pub struct SystemInsets {
+    pub top: i32,
+    pub bottom: i32,
+    pub left: i32,
+    pub right: i32,
+}
+
+/// 读系统栏压住内容的高度；非 Android 恒为 0。
+#[tauri::command]
+fn system_insets() -> SystemInsets {
+    #[cfg(target_os = "android")]
+    {
+        match android::system_insets() {
+            Ok(insets) => insets,
+            Err(e) => {
+                eprintln!("读系统栏高度失败：{e}");
+                SystemInsets { top: 0, bottom: 0, left: 0, right: 0 }
+            }
+        }
+    }
+    #[cfg(not(target_os = "android"))]
+    {
+        SystemInsets { top: 0, bottom: 0, left: 0, right: 0 }
+    }
+}
+
+/// 前端当前是否能自己处理返回键（结果态 / 非导入页签时为真）。
+static BACK_CONSUMABLE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// 应用句柄，供 Android 返回键回调往 WebView 发事件。
+static APP_HANDLE: std::sync::OnceLock<tauri::AppHandle> = std::sync::OnceLock::new();
+
+/// 前端告诉后端「现在按返回键我能处理」，Android 侧据此决定消费还是交给系统。
+#[tauri::command]
+fn set_back_consumable(consumable: bool) {
+    BACK_CONSUMABLE.store(consumable, std::sync::atomic::Ordering::SeqCst);
+}
+
+/**
+ * Android 返回键的 JNI 入口（由 `MainActivity.nativeBack` 调用）。
+ *
+ * 事件不能在按键分发的调用栈里同步投递：那一刻 WebView 正在派发这个按键，
+ * 重入会让页面整屏变白（真机复现过）。这里另起一条线程发，调用方只拿布尔值。
+ *
+ * @returns 前端会处理返回 true（`app-back` 事件随后投递）；否则 false，由 Activity 交还系统
+ */
+#[cfg(target_os = "android")]
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_com_ppocr_shell_MainActivity_nativeBack(
+    _env: jni::JNIEnv,
+    _this: jni::objects::JObject,
+) -> jni::sys::jboolean {
+    let consumed = BACK_CONSUMABLE.load(std::sync::atomic::Ordering::SeqCst);
+    if consumed {
+        if let Some(app) = APP_HANDLE.get().cloned() {
+            std::thread::spawn(move || {
+                let _ = tauri::Emitter::emit(&app, "app-back", ());
+            });
+        }
+    }
+    jni::sys::jboolean::from(consumed)
+}
+
 /// 启动 Tauri 应用。
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -431,6 +569,7 @@ pub fn run() {
         .manage(OcrState::default())
         .manage(LayoutState::default())
         .setup(|app| {
+            let _ = APP_HANDLE.set(app.handle().clone());
             // 模型与引擎都在后台准备，第一次识别不必等加载
             let for_layout = app.handle().clone();
             std::thread::spawn(move || {
@@ -450,7 +589,9 @@ pub fn run() {
             recognize,
             recognize_data_url,
             app_phase,
-            set_system_bars
+            set_system_bars,
+            set_back_consumable,
+            system_insets
         ])
         .run(tauri::generate_context!())
         .expect("Tauri 启动失败");

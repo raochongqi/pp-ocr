@@ -1,0 +1,120 @@
+import { beforeEach, describe, expect, it } from "vitest";
+import { screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { ANDROID_UA, getBackend, renderApp, resetBackend, setEnv } from "./helpers";
+
+const user = () => userEvent.setup();
+
+/** 走到结果态 */
+async function openResult(click: ReturnType<typeof userEvent.setup>) {
+  renderApp();
+  await click.click(screen.getByTestId("import-file"));
+  await waitFor(() => expect(screen.getByTestId("app")).toHaveAttribute("data-screen", "result"), { timeout: 6000 });
+}
+
+beforeEach(() => {
+  resetBackend();
+});
+
+describe("三种视口的布局算式（设计稿 §5.4 / §1.2）", () => {
+  it("360×800 竖屏、没有系统栏：内容区 800，选择器态取景区 752，结果态抽屉 533 / 取景区 219", async () => {
+    const click = user();
+    setEnv(360, 800, ANDROID_UA);
+    renderApp();
+    expect(screen.getByTestId("app")).toHaveAttribute("data-mode", "drawer");
+    // 浏览器 / 桌面拿不到系统栏高度，按 0/0 算：内容高就是视口高
+    expect(screen.getByTestId("stage-slot")).toHaveAttribute("data-stage-h", "752");
+    await click.click(screen.getByTestId("import-file"));
+    await waitFor(() => expect(screen.getByTestId("app")).toHaveAttribute("data-screen", "result"), { timeout: 6000 });
+    expect(screen.getByTestId("sheet")).toHaveAttribute("data-sheet-h", "533");
+    expect(screen.getByTestId("stage-slot")).toHaveAttribute("data-stage-h", "219");
+  });
+
+  it("四边让位：内容容器的 padding 用实测 insets（删任一条都会红）", async () => {
+    setEnv(360, 800, ANDROID_UA);
+    getBackend().tauri = true;
+    getBackend().systemInsets.mockResolvedValue({ top: 24, bottom: 48, left: 12, right: 16 });
+    renderApp();
+    const content = await screen.findByTestId("content");
+    const style = getComputedStyle(content);
+    expect(style.paddingBottom).toBe("48px");
+    expect(style.paddingLeft).toBe("12px");
+    expect(style.paddingRight).toBe("16px");
+  });
+
+  it("insets 越界（bottom 4000）时容器 padding 也不采信：16 而不是 4000", async () => {
+    setEnv(360, 800, ANDROID_UA);
+    getBackend().tauri = true;
+    // 正常 16，异常 4000 / 2000：采信门槛必须把整组丢掉，padding 与顶栏都回到没有系统栏的样子
+    getBackend().systemInsets.mockResolvedValue({ top: 2000, bottom: 4000, left: 0, right: 16 });
+    renderApp();
+    const content = await screen.findByTestId("content");
+    const style = getComputedStyle(content);
+    expect(style.paddingBottom).toBe("0px");
+    expect(style.paddingRight).toBe("0px");
+    // 顶栏也不能吃未采信的 top：盒子高 = 内容高 48 + 采信后的 0
+    expect(getComputedStyle(screen.getByTestId("topbar-toolbar")).minHeight).toBe("48px");
+  });
+
+  it("Android 报来 24 / 48 时：内容区 728，抽屉 485、取景区 195，顶栏被上边距撑到 72", async () => {
+    const click = user();
+    setEnv(360, 800, ANDROID_UA);
+    getBackend().tauri = true;
+    getBackend().systemInsets.mockResolvedValue({ top: 24, bottom: 48 });
+    getBackend().pickImageAsDataUrl.mockResolvedValue("data:image/png;base64,AA");
+    renderApp();
+    await waitFor(() => expect(screen.getByTestId("app")).toHaveAttribute("data-screen", "picker"));
+    await waitFor(() => expect(screen.getByTestId("stage-slot")).toHaveAttribute("data-stage-h", "680"));
+    await click.click(screen.getByTestId("import-file"));
+    await waitFor(() => expect(screen.getByTestId("app")).toHaveAttribute("data-screen", "result"), { timeout: 6000 });
+    expect(screen.getByTestId("sheet")).toHaveAttribute("data-sheet-h", "485");
+    expect(screen.getByTestId("stage-slot")).toHaveAttribute("data-stage-h", "195");
+  });
+
+  it("导入面板是内容撑开的：面板量到高度时取景区跟着缩", async () => {
+    const click = user();
+    setEnv(360, 800, ANDROID_UA);
+    const original = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "clientHeight");
+    Object.defineProperty(HTMLElement.prototype, "clientHeight", {
+      configurable: true,
+      get(this: HTMLElement) {
+        return this.dataset?.testid === "import-slot" ? 367 : 0;
+      },
+    });
+    renderApp();
+    await waitFor(() => expect(screen.getByTestId("stage-slot")).toHaveAttribute("data-stage-h", "385"));
+    if (original) Object.defineProperty(HTMLElement.prototype, "clientHeight", original);
+    await click.click(screen.getByTestId("import-file"));
+  });
+
+  it("800×360 横屏：分栏形态，右栏取 clamp 下限 320", () => {
+    setEnv(800, 360, ANDROID_UA);
+    renderApp();
+    expect(screen.getByTestId("app")).toHaveAttribute("data-mode", "panes");
+    expect(screen.getByTestId("side-column")).toHaveAttribute("data-side-w", "320");
+  });
+
+  it("1280×800 桌面：右栏取 40% = 512", () => {
+    setEnv(1280, 800);
+    renderApp();
+    expect(screen.getByTestId("side-column")).toHaveAttribute("data-side-w", "512");
+  });
+
+  it("超宽桌面：右栏封顶 70μ = 560", () => {
+    setEnv(1920, 1080);
+    renderApp();
+    expect(screen.getByTestId("side-column")).toHaveAttribute("data-side-w", "560");
+  });
+
+  it("窗口缩放只换骨架，不丢结果", async () => {
+    const click = user();
+    setEnv(1280, 800);
+    await openResult(click);
+    expect(screen.getAllByTestId("para-block")).toHaveLength(2);
+    setEnv(360, 800, ANDROID_UA);
+    window.dispatchEvent(new Event("resize"));
+    await waitFor(() => expect(screen.getByTestId("app")).toHaveAttribute("data-mode", "drawer"));
+    expect(screen.getByTestId("app")).toHaveAttribute("data-screen", "result");
+    expect(screen.getAllByTestId("para-block")).toHaveLength(2);
+  });
+});

@@ -13,7 +13,7 @@ fn main() {
     // SAFETY: 单线程启动阶段设置，之后不再修改
     unsafe { std::env::set_var("OCR_MODELS", &models_root) };
 
-    let files = ocr_tauri_lib::models::locate(None).expect("找不到模型");
+    let files = ocr_tauri_lib::models::locate(ocr_tauri_lib::models::ModelKind::Small, None).expect("找不到模型");
     let mut ocr = OcrLite::new();
     ocr.init_models_no_angle(
         files.det.to_string_lossy().as_ref(),
@@ -25,20 +25,19 @@ fn main() {
 
     let img = image::open(&image_path).expect("读图片失败").to_rgb8();
     let (w, h) = (img.width(), img.height());
-    let opts = OcrOptions::default();
 
     // 预热一次，避免把首次分配算进耗时
-    let _ = ocr.detect_with_options(img.as_raw(), w, h, &opts);
+    let _ = ocr.detect_with_options(&img, 50, 960, 0.5, 0.3, 1.6, false, false, OcrOptions::default());
 
     let mut times = Vec::new();
     let mut lines = 0;
     for _ in 0..3 {
         let t = Instant::now();
         let out = ocr
-            .detect_with_options(img.as_raw(), w, h, &opts)
+            .detect_with_options(&img, 50, 960, 0.5, 0.3, 1.6, false, false, OcrOptions::default())
             .expect("识别失败");
         times.push(t.elapsed().as_millis());
-        lines = out.lines.len();
+        lines = out.text_blocks.len();
     }
     println!(
         "图片 {}x{} 行数 {} 耗时 {:?} ms 中位 {} ms",

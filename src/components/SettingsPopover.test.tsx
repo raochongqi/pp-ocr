@@ -1,0 +1,51 @@
+import { describe, expect, it, vi } from "vitest";
+import { screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { SettingsPopover } from "./SettingsPopover";
+import { renderWithTheme } from "../test/render";
+
+/** 默认 props */
+const popover = (over: Partial<Parameters<typeof SettingsPopover>[0]> = {}) => ({
+  open: true,
+  model: "tiny" as const,
+  layoutOn: true,
+  onModel: vi.fn(),
+  onLayout: vi.fn(),
+  onClose: vi.fn(),
+  ...over,
+});
+
+describe("SettingsPopover", () => {
+  it("打开时显示两项设置", () => {
+    renderWithTheme(<SettingsPopover {...popover()} />);
+    expect(screen.getByRole("dialog", { name: "设置" })).toBeInTheDocument();
+    expect(screen.getByText("识别模型")).toBeInTheDocument();
+    expect(screen.getByText("版面识别")).toBeInTheDocument();
+  });
+
+  it("关闭时不渲染内容", () => {
+    renderWithTheme(<SettingsPopover {...popover({ open: false })} />);
+    expect(screen.queryByRole("dialog", { name: "设置" })).toBeNull();
+  });
+
+  it("「完成」关掉浮层", async () => {
+    const onClose = vi.fn();
+    renderWithTheme(<SettingsPopover {...popover({ onClose })} />);
+    await userEvent.click(screen.getByTestId("btn-settings-done"));
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("切到标准模型把 small 交给回调", async () => {
+    const onModel = vi.fn();
+    renderWithTheme(<SettingsPopover {...popover({ onModel })} />);
+    await userEvent.click(screen.getByTestId("settings-model-small"));
+    expect(onModel).toHaveBeenCalledWith("small");
+  });
+
+  it("版面开关按当前值取反", async () => {
+    const onLayout = vi.fn();
+    renderWithTheme(<SettingsPopover {...popover({ layoutOn: true, onLayout })} />);
+    await userEvent.click(screen.getByRole("switch", { name: "版面识别" }));
+    expect(onLayout).toHaveBeenCalledWith(false);
+  });
+});
