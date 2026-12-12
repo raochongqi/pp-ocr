@@ -1,0 +1,153 @@
+import { beforeEach, describe, expect, it } from "vitest";
+import { screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { ANDROID_UA, getBackend, renderApp, resetBackend, setEnv } from "./helpers";
+
+/** 演示识别要 1.6 秒，等它把结果推上来 */
+async function finishRecognition() {
+  await waitFor(() => expect(screen.getByTestId("app")).toHaveAttribute("data-screen", "result"), { timeout: 6000 });
+}
+
+/** 每个用例现开一个 userEvent（真实定时器，配合演示延时） */
+const user = () => userEvent.setup();
+
+beforeEach(() => {
+  resetBackend();
+  setEnv(1280, 800);
+});
+
+describe("取图链路（T1 / T3 / T4 / T6）", () => {
+  it("桌面空态列出三个导入入口，顶栏显示离线", () => {
+    renderApp();
+    expect(screen.getByTestId("import-camera")).toBeInTheDocument();
+    expect(screen.getByTestId("import-file")).toBeInTheDocument();
+    expect(screen.getByTestId("import-clipboard")).toBeInTheDocument();
+    expect(screen.getByTestId("topbar-status")).toHaveTextContent("离线");
+  });
+
+  it("选文件后进识别中，识别中入口全部不可点（T1 + §5.8）", async () => {
+    const click = user();
+    renderApp();
+    await click.click(screen.getByTestId("import-file"));
+    expect(await screen.findByTestId("running-block")).toBeInTheDocument();
+    await click.click(screen.getByTestId("tab-import"));
+    expect(screen.getByTestId("import-file")).toHaveAttribute("aria-disabled", "true");
+  });
+
+  it("识别成功进结果态：段数 / 行数 / 耗时来自回包", async () => {
+    const click = user();
+    renderApp();
+    await click.click(screen.getByTestId("import-file"));
+    await finishRecognition();
+    expect(screen.getByTestId("result-head")).toHaveTextContent("2 段 · 14 行");
+    expect(screen.getByTestId("result-seconds")).toHaveTextContent("2.85 s");
+  });
+
+  it("取消识别回选择器，图片保留（T4）", async () => {
+    const click = user();
+    renderApp();
+    await click.click(screen.getByTestId("import-file"));
+    await click.click(await screen.findByTestId("btn-cancel"));
+    expect(screen.queryByTestId("running-block")).toBeNull();
+    expect(screen.getByTestId("import-rerun")).toBeInTheDocument();
+  });
+
+  it("识别失败：错误条给原因并回选择器（T3）", async () => {
+    const click = user();
+    getBackend().tauri = true;
+    getBackend().pickImageAsDataUrl.mockResolvedValue("data:image/png;base64,AA");
+    getBackend().recognize.mockRejectedValue("识别失败：模型未就绪");
+    getBackend().appPhase.mockResolvedValue({ ocr: true, layout: "ready" });
+    renderApp();
+    await click.click(screen.getByTestId("import-file"));
+    await waitFor(() => expect(screen.getByTestId("errorbar-text")).toHaveTextContent("识别失败：模型未就绪"));
+    expect(screen.queryByTestId("running-block")).toBeNull();
+  });
+
+  it("剪贴板里没有图片：给错误条，界面不跳（T6 的兄弟路径）", async () => {
+    const click = user();
+    getBackend().tauri = true;
+    getBackend().readClipboardImage.mockResolvedValue(null);
+    renderApp();
+    await click.click(screen.getByTestId("import-clipboard"));
+    await waitFor(() => expect(screen.getByTestId("errorbar-text")).toHaveTextContent("剪贴板里没有图片"));
+    expect(screen.getByTestId("app")).toHaveAttribute("data-screen", "picker");
+  });
+
+  it("系统选择器取消（拿到 null）不报错，界面不动", async () => {
+    const click = user();
+    getBackend().tauri = true;
+    getBackend().pickImageAsDataUrl.mockResolvedValue(null);
+    renderApp();
+    await click.click(screen.getByTestId("import-file"));
+    expect(screen.queryByTestId("errorbar")).toBeNull();
+    expect(screen.getByTestId("app")).toHaveAttribute("data-screen", "picker");
+  });
+
+  it("相机入口打开相机层，关闭后回原状态", async () => {
+    const click = user();
+    Object.defineProperty(navigator, "mediaDevices", { configurable: true, value: { getUserMedia: () => Promise.reject(new Error("denied")) } });
+    renderApp();
+    await click.click(screen.getByTestId("import-camera"));
+    expect(screen.getByTestId("camera")).toBeInTheDocument();
+    await click.click(screen.getByTestId("camera-close"));
+    expect(screen.queryByTestId("camera")).toBeNull();
+  });
+});
+
+describe("设置与主题（§2.10 / §5.5）", () => {
+  it("设置里切换模型会记住", async () => {
+    const click = user();
+    renderApp();
+    await click.click(screen.getByTestId("btn-settings"));
+    await click.click(screen.getByTestId("settings-model-small"));
+    expect(window.localStorage.getItem("ppocr.model")).toBe("small");
+    await click.click(screen.getByTestId("btn-settings-done"));
+    expect(screen.queryByRole("dialog", { name: "设置" })).toBeNull();
+  });
+
+  it("关掉版面识别后结果不给视图段控", async () => {
+    const click = user();
+    renderApp();
+    await click.click(screen.getByTestId("import-file"));
+    await finishRecognition();
+    await click.click(screen.getByTestId("btn-settings"));
+    await click.click(screen.getByRole("switch", { name: "版面识别" }));
+    await click.click(screen.getByTestId("btn-settings-done"));
+    expect(screen.queryByTestId("view-switch")).toBeNull();
+  });
+
+  it("主题按钮立刻换配色并写本地存储", async () => {
+    const click = user();
+    renderApp();
+    expect(screen.getByTestId("btn-theme")).toHaveAttribute("aria-label", "切换到深色");
+    await click.click(screen.getByTestId("btn-theme"));
+    expect(window.localStorage.getItem("ppocr-theme")).toBe("dark");
+    await waitFor(() => expect(screen.getByTestId("btn-theme")).toHaveAttribute("aria-label", "切换到浅色"));
+  });
+
+  it("Esc 先关最上层浮层，再收结果（§3.2）", async () => {
+    const click = user();
+    renderApp();
+    await click.click(screen.getByTestId("import-file"));
+    await finishRecognition();
+    await click.click(screen.getByTestId("btn-settings"));
+    await click.keyboard("{Escape}");
+    expect(screen.queryByRole("dialog", { name: "设置" })).toBeNull();
+    expect(screen.getByTestId("app")).toHaveAttribute("data-screen", "result");
+    await click.keyboard("{Escape}");
+    await waitFor(() => expect(screen.getByTestId("app")).toHaveAttribute("data-screen", "picker"));
+  });
+});
+
+describe("手机形态", () => {
+  it("Android 竖屏是抽屉形态，结果态出现带把手的抽屉", async () => {
+    const click = user();
+    setEnv(360, 800, ANDROID_UA);
+    renderApp();
+    expect(screen.getByTestId("app")).toHaveAttribute("data-mode", "drawer");
+    await click.click(screen.getByTestId("import-file"));
+    await finishRecognition();
+    expect(await screen.findByTestId("sheet-handle")).toBeInTheDocument();
+  });
+});
