@@ -85,6 +85,11 @@ worktree：`F:/programing/ocr2_wt/mui-rewrite`
 
 （据此：① 顶栏统一为 64px——MUI Toolbar 原生高度，不再用行内样式压；规格 §5.9 的 54 改成 64，取景区算式随之用 64；② 接 Android 系统返回键：竖屏结果态按返回 → 回选择器（图保留），横屏/桌面按返回 → 切回「导入」页签；系统返回手势与下拉手势并存，两者都通。）
 
+用户原话（2026-12-12T14:4x，看过 insets 实测后）：
+「你试试1吧，我也不太清楚」
+
+（据此：安全区改走方案 1——关掉 edge-to-edge，让系统把 WebView 排在系统栏之内；CSS 视口自然变成 728（800 − 24 − 48），不再需要 env() 探针，也不再需要任何安全区常量。状态栏改由 set_system_bars 上色。）
+
 ## §1 任务书与规划
 
 ### 1.0 定级与目标
@@ -648,7 +653,7 @@ P0：0   P1：1   P2：3   P3：5（不打回）
 
 ### 3.6 第 2 轮 findings
 
-**F12(P1)** 任务文档 §2.8 第 7 行（验收 7 的判定证据）| repro: `Select-String -Path src/*.ts,src/*.tsx,src/**/*.ts,src/**/*.tsx -Pattern 'CssVarsProvider|colorSchemes|InitColorSchemeScript|nativeColor'` → `theme.test.ts:20`（断言）与 `theme.ts:8`（注释）两条命中
+**F12(P1)** 任务文档 §2.8 第 7 行（验收 7 的判定证据）| repro: `Select-String -Path src/*.ts,src/*.tsx,src/**/*.ts,src/**/*.tsx -Pattern 'CssVarsProvider|colorSchemes|InitColorSchemeScript|nativeColor'` → `src/theme.test.ts:20`（断言）与 `src/theme.ts:8`（注释）两条命中
 | 期望: 与表里写的「输出为空」一致 | 实际: 输出非空，这一行的「达成」没有证据 | 影响: 验收表是用户判断完成的依据，一行假绿会让整张表不可信。实质没问题（没有真正使用这四个 API），改判定写法即可：或把命令收到 import 行，或把结论改成「命中的 2 条都是注释与断言，没有使用」。
 | 备注: 上一轮 §3.1 的 C1 行已报过这条，本轮单独编号。
 
