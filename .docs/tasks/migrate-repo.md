@@ -631,22 +631,33 @@ P0：0   P1：0   P2：0   P3：3（不阻塞，记录给 lead）
 
 <!-- lead 写。 -->
 
-- 闸口记录：<G1 通过 … G3 第 n 轮可合并>
-- 裁定：<偏离申报 / 越界 / 无>
-- 合并：`<commit>`，`Review: <审核者标识，从 §3 标题抄：优先会话 id，否则 名字@时间>`
-- 合并后门禁：<绿 / 红 + 处置>
-- 验收：<n>/<n> 达成（未达成的照抄 §2.8；用户接受了的写「用户接受第 k 条未达成」）
-- 清理：worktree 的 `git status --porcelain` 为空 → `git worktree remove` → `git branch -d`，附 list 输出
-- 遗留：<进队列的编号 + 去向>
+- 闸口记录：G1 `check-alignment --verify-refs` exit 0（15 条要求可追溯）；G2 §2.8 七条达成；G3 四轮（第 1 轮需修 P0×1/P1×3 → 第 2 轮 P2 全修 → 第 3 轮仅剩 F1（拍板）→ 第 4 轮「可合并」，P0/P1/P2 全 0）。
+- 裁定：无越界。偏离申报一条：模型与图标按用户 2026-12-11 裁定不入库（原话见 §0），故本支只有 `gradle-wrapper.jar` 一个二进制；该项 2026-12-12T08:40 经 lead 报备为构建必需。
+- 合并：`a83e4ac`（`--no-ff`，父 `66b2ab6` + `12420da`），`Review: reviewer-1@2026-12-12T00:25+08:00`
+- 合并后门禁（主干 `F:\programing\ocr2` 实测）：
+  - `npx tsc --noEmit` → 无输出，exit 0
+  - `npm test` → `Tests  13 passed (13)`，exit 0
+  - `npx playwright test` → `6 passed (12.9s)`，exit 0
+  - `cargo test --manifest-path src-tauri/Cargo.toml --test merge` → `2 passed; 0 failed`，exit 0（首次编译 8m04s）
+  - 构建：Windows exe 由 owner 在仓库外空目录实测 6m03s；Android arm64 APK 由 lead 在合并前于 worktree 实测通过（`app-universal-release-unsigned.apk` 72.2 MB）
+- 验收：7/7 达成（§2.8）。用户 2026-12-12T08:28 拍板原话「批准7条验收」，逐条认可、无修改。
+- 清理：worktree `git status --porcelain` 为空 → `git worktree remove F:\programing\ocr2_wt\migrate-repo` → `git branch -d task/migrate-repo`（`-d` 通过，即已合并且无未合并提交）。
+  `git worktree list` → `F:/programing/ocr2  a83e4ac [main]`；`git branch -a` → 只剩 `main`。
+- 遗留（进队列，去向见 `.docs/STATUS.md`）：
+  1. `src-tauri/src/models.rs:147` 的仓库内 `models/` 回退是搬迁前就存在的、与实际目录布局不符的死分支（找 `pp_ocrv6_small/{det,rec,dict}`，仓库根放的是 `PP-OCRv6_small_*_onnx/inference.onnx`），无测试咬住 → Q-03。
+  2. `cargo test` 不带 `--test` 仍编译不过（`src-tauri/tests/ocr_models.rs` 用旧 API 单参 `ensure_bundled`），搬迁前就红 → Q-02。
+  3. `ocr1\ocr-tauri\src-tauri\target`（约 46 GB）于 2026-12-11T23:54:19 消失，来源不明；owner 与 lead 均否认删除，回收站无对应条目。后果：ocr1 不能直接重建，其产物仍在 `ocr1\dist-ppocr\`。
+  4. 审核者第 4 轮留的 3 条 P3：其中两条是文档笔误（§1.7 指标 1 的来源格未标「经 lead 转达」、§4 F1 行未记拍板）——不影响合并，拍板事实以本节与 §1.7 为准；第三条即上面第 3 项。
+  5. 合并时 `.docs/STATUS.md` 出现 add/add 冲突（主干上一份「队列 + 决定记录」，分支上一份「项目状态 + 门禁」），已手工合成一份：保留分支那份项目状态，把主干的队列与决定记录并入。
 
 ### 交接块（lead 换人/上下文耗尽时接这五行）
 
 ```
-停在：<G2 第 3 步 / G3 待复审>
-已批：<设计锁 hash 与批准时间>
-未做：<下一步动作，一条命令>
-勿动：<本任务禁区>
-文档：.docs/tasks/migrate-repo.md §0–§5
+停在：已合并（a83e4ac），本任务结束
+已批：无设计锁（§1.1「外观：无」）；§1.7 七条由用户 2026-12-12T08:28「批准7条验收」拍板
+未做：无（遗留见上，分别进 Q-02 / Q-03）
+勿动：F:\programing\ocr1（只读源）
+文档：.docs/tasks/migrate-repo.md §0–§5；仓库现状见 .docs/STATUS.md
 ```
 
 ### 阻塞记录（owner 追加，2026-12-12T01:35+08:00）

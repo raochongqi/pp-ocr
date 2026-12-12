@@ -3,7 +3,7 @@
 一句话：PP-OCRv6 的 Tauri 外壳。版面分析 + 文字识别全部在本机完成，不联网；产物是 Windows x64 桌面应用与 Android arm64 包。
 本仓 2026-12-11 从 `F:\programing\ocr1\ocr-tauri\` 搬来，现在自己就是完整的应用仓库。
 
-更新：2026-12-11
+更新：2026-12-12
 
 ## 仓库布局
 
@@ -60,7 +60,8 @@ npm run tauri android build -- --target aarch64
 
 ## 最近变更
 
-- 2026-12-11 `migrate-repo`：应用本体、`ppocr-rs-local`、两处模型从 ocr1 搬入本仓根；改 4 处相对路径（`src-tauri/Cargo.toml` 三个 path 依赖、`src-tauri/src/models.rs` 的仓库内 models 回退根）。详见 `.docs/tasks/migrate-repo.md`。
+- 2026-12-12 **`migrate-repo` 已合并**（`a83e4ac`，`--no-ff`，`Review: reviewer-1@2026-12-12T00:25+08:00`）。验收 7/7 达成，用户 2026-12-12T08:28「批准7条验收」拍板。合并后门禁：`tsc` 0 / `npm test` 13 passed / `playwright` 6 passed / `cargo test --test merge` 2 passed；Windows exe 与 Android arm64 APK 均实测可出。详见 `.docs/tasks/migrate-repo.md` §5。
+- 2026-12-11 `migrate-repo`：应用本体、`ppocr-rs-local`、两处模型从 ocr1 搬入本仓根；改 4 处相对路径（`src-tauri/Cargo.toml` 三个 path 依赖、`src-tauri/src/models.rs` 的仓库内 models 回退根）。
 - 2026-12-11 仓库初始化。
 
 ## 队列
