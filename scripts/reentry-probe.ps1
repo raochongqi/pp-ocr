@@ -9,7 +9,7 @@
   1) `RustWebView`：重入后 `dumpsys activity top` 的视图层级里必须有 com.ppocr.shell.RustWebView。
      有 = WebView 被建出来了；没有 = Activity 是空壳（就是用户看到的白屏）。
   2) 颜色档：截图的**内容区**（掐掉上下各 12%、左右各 5% 的系统栏与边缘）按 RGB 各 8 档量化，
-     数不重复的档位数。实测参考值：纯底色白屏 1–2 档（-MinColors 默认 6 就会判红）；
+     数不重复的档位数。实测参考值：纯底色白屏 0–2 档（-MinColors 默认 6 就会判红）；
      应用正常界面 6–9 档；系统启动器/应用抽屉 40 档以上。所以 41 档不是「更好」，
      它说明取到的是启动器画面而不是本应用 —— 这类轮次会先被第 3 条判掉。
   3) 顶层是不是本应用：`dumpsys activity top` 里必须有 `ACTIVITY com.ppocr.shell`。

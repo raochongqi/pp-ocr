@@ -167,7 +167,9 @@ lead 已抓到的证据（供核对，不要当结论）：
 | 5 | 返回键语义不变：根界面按返回回到桌面（不是后台保活、不是无反应） | [→ 用户原话 2026-12-12T15:18] | `adb shell input keyevent BACK` 后 `dumpsys window` 的 `mCurrentFocus` 为 Launcher | 同上 | 用户 2026-12-12T22:1x「任务1批准」 |
 | 6 | 既有门禁不回归：前端单测 / 类型 / Rust 单测 | [→ 项目 overlay 门禁表] | `npm test`、`npx tsc --noEmit`、`cargo test --manifest-path src-tauri/Cargo.toml -j 1` 各自 exit 0 | 已 `npm ci` | 用户 2026-12-12T22:1x「任务1批准」 |
 
-**拍板说明（照抄用户原话，不改写）**：「任务1批准，任务2砍掉7，切换时间5s内，默认就是轻量级档，标准档必须手动切换」。本任务即「任务1」，六条整批批准、无逐条修改；原话后半句属另一个任务（模型切换）的口径，与本表无关。
+**拍板说明（照抄用户原话，不改写）**：「任务1批准，任务2砍掉7，切换时间5s内，默认就是轻量级档，标准档必须手动切换」。
+
+「任务1」＝本任务这六条，来自 lead 2026-12-12T22:1x 的转达（§0 括注），**不是用户原话里的逐字表述**；lead 当时的任务清单原文待 §5 补，补上后这条对应才完全可核（审核者 G4）。原话后半句属另一个任务（模型切换）的口径。
 
 ### 1.8 参考与交付
 
@@ -367,6 +369,29 @@ G4(P3，不打回) §1.7 的「任务1＝本任务六条」仍靠 §0 那句括�
 
 回传：2026-12-13T00:0x 已用 send_message 发给 `crash-owner`，投递确认 `messageId=ab29154c-6521-485d-8300-0264cc3d54d0`。
 
+### 3.3 第 3 轮（2026-12-13T00:1x）
+
+判定：需修
+P0：0　P1：0　P2：1　P3：3（不打回）
+
+已测：
+  C2（重跑）  用第 3 轮的脚本（175 行）复跑同一组对照，参数都是 `-BackWaitSeconds 0`：修复版 release 包 4 轮 → `RESULT device=emulator-5554 runs=4 ok=4 blank=0 crash=0`；mutant debug 包（`app-universal-debug.apk`）2 轮 → `runs=2 ok=0 blank=2`，返回后 pid 均存活。红/绿仍成立。脚本这轮只改了 `.DESCRIPTION`（`git diff` 无一行代码变动），所以判据行为未变。
+  C5 话术核对  `(Get-Content scripts/reentry-probe.ps1).Count` = 175 ↔ §2.1「175 行」；`### 1.8 参考与交付` 全文只出现一次；§2.8 表 #1–#6 连成一张、样本量说明在表后；证据已改名（`f3-mutant-5556.txt`、`f3-5556-unstable-run-after-install.txt` 存在，旧名已无）。
+  C6/C7/D1/C8  本轮无用户可见改动（只动文档与脚本注释），沿用第 2 轮结论。
+
+G2/G3：已修，我按行核过（§1.7 拍板说明独立成段、标题不再重复；§2.8 表连成一张）。
+G1：命名与 §4 的引用对上了，但被引用的那份 mutant 文件本身还是半份 ok——
+
+H1(P2) `evidence/f3-mutant-5556.txt`（§4「F3 明细」用它充当「mutant 8 轮」里的 5556 那 4 轮）| repro: 读该文件：run 1–5 是 blank，run 6–10 是 ok（`冷启动pid=` 为空、颜色 26/31/7/7/7、`返回后pid` 仍存活）| 期望: 被当作 mutant 证据的文件里只有那些轮次；或在 §4 里写明「只用前 5 轮，后 5 轮是装包后的乱跑」| 实际: 5 行 ok 与 5 行 blank 混在同一份被引用的证据里，§4 说「mutant 8 轮 blank=8」却对同文件那 5 行 ok 没有任何说明 | 影响: 复核 F3 的人打开被引用的文件会看到一半 ok，据此无法确认「mutant 8/8 红」，F3 的证据链仍断；一句话说明哪几轮算数即可，不必重跑。
+
+H2(P3，不打回) `.docs/tasks/q07-startup-crash.md:170` | 你消息里说「不再自己加解释，只在表下照抄用户整句原话」，但该段仍写着「本任务即『任务1』，六条整批批准、无逐条修改；原话后半句属另一个任务（模型切换）」。要么删掉这层解释，要么说明为什么保留。
+H3(P3，不打回) 任务文档末尾没有换行（末字节 45 `-`）。第 2 轮在 `MainActivity.kt` 修好的同一个毛病，这轮落到 md 上了。
+H4(P3，不打回) 脚本 `.DESCRIPTION` 写「纯底色白屏 1–2 档」，但 mutant 的 blank 轮实测是 0 档（`evidence/f3-mutant.txt`）；写「0–2 档」更准。
+
+最重的一条：只剩一处证据文件与它的引用对不上（H1，一句话可修）；代码侧与判据侧本轮无问题（175 行脚本下红/绿都复跑过）。
+修完回看：H1（`f3-mutant-5556.txt` 的轮次说明）。
+
+回传：2026-12-13T00:1x 已用 send_message 发给 `crash-owner`，投递确认 `messageId=e8d22f5f-4edf-418a-86ac-e0d014b57156`。
 
 ---
 
@@ -389,7 +414,9 @@ G4(P3，不打回) §1.7 的「任务1＝本任务六条」仍靠 §0 那句括�
 
 - 等待值两个组都是 `-BackWaitSeconds 0`。
 - **修复版**（`ppocr-fixed-x86_64-release.apk`，含 `exitApp`）：5554 10 轮 **ok=10 / blank=0**（画面 0.9–4.4 s，每轮「返回后 pid 为空」）——`evidence/f3-fixed.txt`。
-- **mutant**（22:39 的 `app-universal-debug.apk`，`MainActivity.kt:24` 改回 `finish()`）：8 轮 **blank=8 / ok=0**（5554 4 轮 + 5556 4 轮）——`evidence/f3-mutant.txt`、`evidence/f3-mutant-5556.txt`（原名 `f3-fixed-5556.txt`，名不副实，已改名）。
+- **mutant**（22:39 的 `app-universal-debug.apk`，`MainActivity.kt:24` 改回 `finish()`）：8 轮 **blank=8 / ok=0**。
+  - 5554 的 4 轮：`evidence/f3-mutant.txt`。
+  - 5556 的 4 轮：`evidence/f3-mutant-5556.txt` —— **只取 run 1–4**（blank，返回后 pid 存活）。该文件 run 5 是第 5 轮（1 档颜色），run 6–10 是这次会话里换装 release 包之后的乱跑（`冷启动pid` 为空、26/31/7 档），**不计入 mutant 证据**，原样留着供核对。
 - **三个必须说清的限定**：
   1. mutant 只有 8 轮不是 10 轮：会话中途两个 AVD 被清掉、`adb devices` 为空（环境事实，不是选择）。
   2. **mutant 是 debug 包、修复版是 release 包**——不是同类对比，只说明「同一脚本、同一等待值能把这两种实现分开」。
