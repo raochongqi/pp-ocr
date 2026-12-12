@@ -205,6 +205,12 @@ export default function App() {
       try {
         const dims = await ipc.imageSize(effective);
         setImage(effective);
+        // 解码失败：保留原图占位并给一句话，不推进到识别（设计稿 §5.2）
+        if (ipc.isTauri() && dims.w === 0) {
+          setError("图片读不出来，换一张试试");
+          setScreen("picker");
+          return;
+        }
         setMeta((prev) => ({ ...prev, width: dims.w, height: dims.h }));
         setScreen("running");
         // 识别中自动切到结果页签，并在那里显示识别中块（设计稿 §2.4）

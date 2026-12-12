@@ -18,13 +18,13 @@ use ocr::{OcrResult, OcrState};
 
 /// 选中的图片：base64 预览 + 原始尺寸。
 #[derive(Serialize)]
-struct PickedImage {
+pub struct PickedImage {
     /// data:image/png;base64,... 用于 <img> 预览
-    data_url: String,
-    width: u32,
-    height: u32,
+    pub data_url: String,
+    pub width: u32,
+    pub height: u32,
     /// 源文件路径（Android 上是缓存副本）
-    path: String,
+    pub path: String,
 }
 
 /// 版面模型状态：后台预热，识别时只读。
@@ -333,11 +333,11 @@ mod android {
 
 /// 一次识别的完整回包：原图、文字行、版面分段。
 #[derive(Serialize)]
-struct RecognizeOut {
-    image: PickedImage,
-    result: OcrResult,
+pub struct RecognizeOut {
+    pub image: PickedImage,
+    pub result: OcrResult,
     /// 版面区域；空表表示没装版面模型
-    regions: Vec<Region>,
+    pub regions: Vec<Region>,
 }
 
 /// 相邻且同类的正文区域合并成段落：上下间距小于行高的一半、横向有明显重叠。
@@ -377,7 +377,7 @@ pub fn merge_paragraphs(regions: &[layout::Detection]) -> Vec<layout::Detection>
 }
 
 /// 把文字行挂到版面区域上：按行中心点落在哪个区域，取面积最小的那个。
-fn attach_regions(
+pub fn attach_regions(
     regions: &[layout::Detection],
     lines: &[ocr::Line],
     width: u32,

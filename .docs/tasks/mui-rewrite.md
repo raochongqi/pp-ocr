@@ -277,3 +277,159 @@ depends: 同目录 wire.css（线框样式，被 mock.html 引用但不单独锁
 
 - 参考文档：`.docs/design/ui-design-spec/spec.md`（布局 / 动效 / 边界唯一依据）、同目录 `mock.html` 九帧（布局基准，`?view=<id>` 单屏）、`motion.html`（A1–A12 + T1–T6）、`edges.html`（§5 边界样张）、`DESIGN.lock`、`.docs/investigations/mui-webview-compat.md`（Chrome 69 前提）、`.docs/STATUS.md`（门禁与项目事实）。
 - 交付物：`src/` 重写代码 + 五层测试（lib 单测 / 组件 jsdom / 页面级 jsdom 集成（模拟后端 API）/ Rust 单测 / Rust 接缝）+ `vitest.config.ts` 覆盖率门槛 + §2.8 验收对照 + 三形态截图（落 `.dsh-tmp/mui-rewrite/evidence/`，不进 git）。Playwright 只保留 2 条启动冒烟，不承担功能覆盖。
+
+## §2 编写结果
+
+### 2.1 改动清单
+
+分支 `task/mui-rewrite`，改动 65 个文件（不含本任务文档），+5796 / −1976 行。
+
+| 区域 | 文件 | 为什么 |
+|---|---|---|
+| 主题 | `src/theme.ts`、`src/lib/theme-mode.ts` | 经典 createTheme + ThemeProvider（两套原生调色板）；深浅色决策与持久化抽成纯函数 |
+| 布局 | `src/lib/layout.ts` | §1.1 / §1.2 / §5.4 的算式唯一住处：形态、H / μ、抽屉 / 取景区 / basePad / 右栏宽、安全区 |
+| 接缝 | `src/ipc.ts` | 前端到 Tauri 的唯一出口：三条命令 + 选择器 / 剪贴板 / 读图；命令名集中成 `COMMANDS` 表供契约测试比对 |
+| 组件 | `src/components/` 15 个 `.tsx` | 顶栏、取景区、导入面板、识别中、错误条、拖放提示、设置、相机、右栏、抽屉、结果头、结果列表、段落块、行、页脚 |
+| 外壳 | `src/App.tsx`、`src/main.tsx` | 三形态装配、T1–T6 状态机、Esc / Ctrl+V / 拖放、演示数据路径；`main.tsx` 去掉手写样式表 import |
+| 演示 | `src/lib/demo.ts` | 浏览器里没有真图与真引擎：给一份演示结果与一页 SVG 占位图 |
+| 样式删除 | `src/styles.css`（−583 行） | 手写令牌 / 布局 / 动画全部由 MUI 主题与 `sx` 接管 |
+| 测试设施 | `vitest.config.ts`、`src/test/setup.ts`、`src/test/render.tsx` | jsdom 环境 + ResizeObserver / matchMedia / 媒体播放桩；`renderWithTheme` |
+| 契约与守卫 | `src/ipc.contract.test.ts`、`src/lib/style-guard.test.ts`、`src/lib/component-test-coverage.test.ts` | 命令名 / 参数名对表；px 白名单；组件-用例同名守卫 |
+| 后端 | `src-tauri/src/lib.rs`（只加 `pub`：`PickedImage` / `RecognizeOut` 及其字段、`attach_regions`）、`src-tauri/tests/ocr_models.rs`（改到新 API）、`src-tauri/tests/seam.rs`（新增） | 让接缝层可被测；修好「编不过」的后端测试 |
+| e2e | `e2e/app.spec.ts` 删除、`e2e/boot.spec.ts` 新增（2 条） | 旧 6 条按 CSS 类名定位、随重写全部失效；按用户 2026-12-12 的范围收窄，只留启动冒烟 |
+
+**越界申报（需要 lead / 审核者知悉）**：`src-tauri/examples/bench.rs` 不在 §1.3 的文件所有权清单里。改它是因为 `cargo test` 会一并编译 example，而它仍在调旧 `ppocr-rs` API（`locate(None)`、4 参 `detect_with_options`、`out.lines`），不修则验收 3 永远红。改动只是把调用同步到当前 API（+3 / −3 行），不新增功能。**若不允许，撤回该文件即可，代价是 `cargo test` 在 example 处编不过**。
+
+### 2.2 新增/修改的测试及其守住的行为
+
+29 个测试文件、167 条用例（前端）+ 19 条 Rust 用例（含 1 条按需 ignore）。
+
+| 层 | 文件（条数） | 守住什么 |
+|---|---|---|
+| lib 单测 | `lib/layout.test.ts`(16)、`lib/theme-mode.test.ts`(8)、`theme.test.ts`(3)、`lib/result.test.ts`(9) | §5.4 / §1.2 的每条算式、深浅色决策、原生调色板、复制取数规则 |
+| 守卫 | `lib/style-guard.test.ts`(1)、`lib/component-test-coverage.test.ts`(1) | px 只用 §5.9 白名单值；每个组件都有同名用例 |
+| 组件 jsdom | `components/*.test.tsx` 15 个文件（共 62 条） | 每个会变化的组件：入口可用性、勾选/复制/展开、抽屉手势阈值、快门连点、相机关闭停采集、设置两项、页签淡入 |
+| 页面级集成 | `integration/shell.test.tsx`(14)、`results.test.tsx`(10)、`layout.test.tsx`(5)、`theme.test.tsx`(5)、`interactions.test.tsx`(5) | T1–T6 全链路、三视图、全选/复制/复制全部、换一张、0 行、失败与取消、Esc 优先级、连点、拖放、Ctrl+V、三种视口的实际尺寸、深浅色三条 |
+| 接缝 | `ipc.test.ts`(15)、`ipc.contract.test.ts`(6)、Rust `tests/seam.rs`(8) | 命令名与参数名两端口径一致；回包字段名 / 枚举小写；capabilities 覆盖插件能力；`attach_regions` / `merge_paragraphs` 的接口行为 |
+| 后端 | Rust `tests/ocr_models.rs`(8 + 1 ignore)、`merge.rs`(2)、`layout.rs`(1) | 两档模型落盘与幂等、字典无空行且条目数、档位回退、段落合并 |
+| 启动冒烟 | `e2e/boot.spec.ts`(2) | 真浏览器里能起、三个导入入口可见、主题按钮切换后记住 |
+
+**变异证据（抽查 14 处实现，逐条把实现改坏一次）**：
+
+| # | 改坏什么 | 期望红在哪 | 实际失败断言 |
+|---|---|---|---|
+| 1 | `statusText` 的「识别中」分支恒假 | `lib/result.test.ts` | `expected "离线" to be "识别中"`，`Tests 1 failed \| 8 passed` |
+| 2 | 抽屉高 2H/3 改 0.55H | `lib/layout.test.ts` | `expected 440.00000000000006 to be close to 533.33`，`Tests 2 failed` |
+| 3 | 右栏宽 40% 改 50% | `integration/layout.test.tsx` | `Expected the element to have attribute`（`data-side-w` 不符），`Tests 2 failed` |
+| 4 | 手动主题覆盖失效（`if (stored)` → `if (false)`） | `lib/theme-mode.test.ts` | `expected "dark" to be "light"` |
+| 5 | `copyPayload` 忽略勾选 | `lib/result.test.ts` | `expected "第一行\n第二行\n第三行" to be "第一行\n第三行"` |
+| 6 | 导入入口忽略 `disabled` | `components/ImportPanel.test.tsx` | `Expected the element to have attribute`（`aria-disabled`） |
+| 7 | 抽屉关闭阈值 60 改 600 | `components/Sheet.test.tsx` | `expected 600 to be 60` + `expected "vi.fn()" to be called 1 times, but got 0 times` |
+| 8 | 拆掉 Ctrl+V 通路 | `integration/interactions.test.tsx` | `expected "vi.fn()" to be called 1 times, but got 0 times` |
+| 9 | 命令名拼错成 `recognize_dataurl` | `ipc.test.ts` | `expected "vi.fn()" to be called with arguments: [ "recognize_data_url", … ]` |
+| 10 | 行去掉低置信度标记 | `components/Row.test.tsx` | `Expected the element to have attribute: data-low` |
+| 11 | 复制全部忽略禁用 | `components/Foot.test.tsx` | `Tests 1 failed \| 2 passed` |
+| 12 | 取景区在有区域时仍按视图判断 | `components/Stage.test.tsx` | `Unable to find an element by: [data-testid="box-line"]` |
+| 补 13 | 抽屉阈值常量（在断言里固定 60 之后） | `components/Sheet.test.tsx` | 同上第 7 条 |
+| 补 14 | 删掉 Ctrl+V 的 keydown 处理 | `integration/interactions.test.tsx` | 同上第 8 条 |
+
+**没红的那一条（如实记）**：把 `if (running) return;` 这道守卫单独删掉不会红——因为 `runOcr` 里还有 `busyRef` 第二道防线。这是行为级断言（「识别中按 Ctrl+V 不会二次识别」）而不是行级断言，两道防线的任一单点变异都改不了行为，删掉整条通路才会红（补 14）。
+
+### 2.3 门禁输出
+
+```
+$ npx tsc --noEmit
+（无输出）exit 0
+
+$ npm test
+ Test Files  29 passed (29)
+      Tests  167 passed (167)
+
+$ npm run test:cov
+All files          |   88.99 |   81.39 |   87.97 |   92.34 |
+（阈值 lines/statements ≥ 85、branches/functions ≥ 80，全部达标）
+
+$ cargo test --manifest-path src-tauri/Cargo.toml
+     Running tests\layout.rs       … test result: ok. 1 passed
+     Running tests\merge.rs        … test result: ok. 2 passed
+     Running tests\ocr_models.rs   … test result: ok. 8 passed; 0 failed; 1 ignored
+     Running tests\seam.rs         … test result: ok. 8 passed
+（lib / main 两个 target 各 0 条，均 ok）
+
+$ npm run build
+✓ 539 modules transformed.
+dist/assets/index-D8G2Q8YB.js  477.13 kB │ gzip: 149.22 kB
+✓ built in 293ms
+
+$ npx playwright test
+  2 passed (1.7s)
+```
+
+### 2.4 设计一致性（有设计稿时）
+
+设计件只是布局 / 动效 / 边界的参考，**没有视觉规格**（用户 2026-12-12T11:54），所以这里比的是布局数字与状态，不做像素比对。数字来自真浏览器（Playwright，系统 Chrome）对 `data-*` 与 `getBoundingClientRect` 的读取：
+
+| 项 | 设计件 | 实现（实测） | 状态 |
+|---|---|---|---|
+| 形态判定（§0.4） | Android 竖屏 drawer、其余 panes | 360×800 Android → `data-mode=drawer`；800×360 / 1280×800 → `panes` | 一致 |
+| 竖屏抽屉（§1.1 §5.4） | H × 2/3 = 533；顶边落在 H/3 | 抽屉 533（360×800，getBoundingClientRect 实测 533） | 一致 |
+| 竖屏取景区（结果态） | H/3 − 顶栏 = 800/3 − 54 − 24 = 189 | 189 | 一致（含 Android 状态栏兜底 24） |
+| 竖屏选择器态取景区 | H − 顶栏 − 300 = 422 | 422 | 一致 |
+| 右栏宽（§1.2） | clamp(40μ, 40%, 70μ) | 800→320、1280→512、1920→560 | 一致 |
+| 顶栏 / 导入面板 / 错误条 / 把手（§5.9） | 54 / 300 / 34 / 26 | 同值（px 白名单守卫也在盯） | 一致 |
+| 动效（§4.2） | A1 1200ms、A2 1400ms、A6 160ms、A7 160/120ms、A10 120ms、A11 160ms、A12 120ms | 与设计件同值 | 一致（A4 见 2.5 第 7 条） |
+| 视觉（颜色 / 字号 / 圆角 / 阴影） | 设计件不管，取 MUI 原生 | 全部来自 `createTheme({ palette: { mode } })` 与 MUI 默认组件样式 | 按约定 |
+
+截图（各自一张，供审核者与用户分别打开；不进 git）：
+- `.dsh-tmp/mui-rewrite/evidence/desktop-picker.png`（1280×800 桌面 · 选择器）
+- `.dsh-tmp/mui-rewrite/evidence/desktop-result.png`（1280×800 桌面 · 结果）
+- `.dsh-tmp/mui-rewrite/evidence/mobile-picker.png`（360×800 Android · 选择器）
+- `.dsh-tmp/mui-rewrite/evidence/mobile-result.png`（360×800 Android · 结果，抽屉 533）
+
+### 2.5 自审（T3：八条）
+
+> 级别：T3　跳过：无（三期都做了；真正的全路径 e2e 按用户 2026-12-12 的决定不在本任务，见 2.6）
+
+1. **变异**：抽查 14 处实现改坏，13 处按预期变红（证据见 2.2 表），1 处因双防线不变红并已记明。未对全部 167 条逐条变异——这是本任务的已知缺口，审核者可抽更多条。
+2. **接线**：主题接在 `App.tsx` 的 `resolveThemeMode(...)` → `createAppTheme(themeMode)` 这一行；删掉它，`integration/theme.test.tsx` 三条里「系统深色时跟随」「手动覆盖后记住」两条红。命令接在 `ipc.ts` 的 `COMMANDS` 一行；改错一个值，`ipc.test.ts` 与 `ipc.contract.test.ts` 同时红（变异 9 已证）。
+3. **用例名 vs 断言**：逐条核过；「下拉超过 60 收起」用字面量 71 而不是 `CLOSE_THRESHOLD + 20`（原来写常量，变异常量时用例跟着变、永远绿——变异 7 第一次没红就是这么来的，已改）。
+4. **测试的价值**：每条都能说出「X 坏了用户会看到 Y」；集成用例里有两条纯负向断言（取消选择器不报错、非图片拖入忽略），它们守的是「不出现错误提示」，与正向用例配对（正向见 `interactions` 的 Ctrl+V 用例）。
+5. **注释 vs 事实**：`grep` 核过 3 处数字来源——`1fd9dd36…` 与 DESIGN.lock 一致；`MU*40/70` 与 §1.2 的 320/560 一致；`SAFE_TOP_FALLBACK=24`、`SAFE_BOTTOM_FALLBACK=48` 与 §5.9 一致。函数注释里的「设计稿 §x.y」逐条对过小节号。
+6. **静默路径**：识别失败 → 错误条 + 回选择器 + 图保留；取消 → 无提示（规格要求）；解码失败 → 「图片读不出来，换一张试试」且图仍占位；复制失败 → 「复制失败」，结果不动；镜头打不开 → 相机层里一句话且可关。
+7. **最薄弱的一处**：动效 A4「两段升起」是近似的——抽屉高度 220ms 过渡 + 底层 `padding-bottom` 延迟过渡，不是严格的两段关键帧。原因：两端数值是运行时算的，CSS 关键帧要 `calc()` + 动态值，而 Chrome 69 没有 `min()/clamp()`。静止态数字与设计件一致（2.4 已实测），中间帧没有逐帧比对。
+8. **边界**：没有把别的模块内部当自己的用（组件只吃 props，尺寸只来自 `layout.ts`，命令只走 `ipc.ts`）；触发重构条件已处理（单文件 1334 行拆成 15 个组件 + 3 个 lib 模块）；落盘格式没改（localStorage 键 `ppocr-theme` / `ppocr.model` / `ppocr.layout` 与现状一致）；越界申报 1 处（`examples/bench.rs`，见 2.1）。
+
+### 2.6 顺带发现（不在本支修）
+
+- `src/App.css` 98 行没有任何 import（Vite 模板残留），是死文件；本支没动它。
+- `vite.config.ts` 的 `esbuild: { target: "chrome69" }` 在 Vite 8 上被忽略（构建时打印「Both esbuild and oxc options were set…」）；实测产物里没有真 `?.` / `??`，说明 `build.target: ["chrome69"]` 仍在生效。可以另开任务把它改成 oxc 等价写法，本支不动。
+- **给下一支「真正的全路径 e2e」任务的交接清单**：本支证明到的边界是「jsdom 里模拟后端」；下面这些只有真 WebView / 真 Tauri 才测得到，请下一任务接手：① 真机 Android WebView（Chrome 69）上的白屏 / 布局 / 手势；② `pick_image` / 相册 SAF 取图；③ 剪贴板插件读写（真系统剪贴板）；④ `app_phase` 轮询与模型加载时序；⑤ 抽屉下拉手势在真触摸下的跟手与阈值；⑥ 系统深浅色偏好变化时的跟随与手动覆盖；⑦ `set_system_bars` 对 Android 系统栏的实际影响；⑧ 识别真实图片的端到端（含版面分析）。现有 Playwright 2 条只证明「浏览器里能起」。
+- spec §8.4 的 14 条【补齐】用户从未过目；本次实现了其中与「形态切换保留状态」「页签自动切换」「连点防护」「极窄不横滚」「0 行空态」等冲突面较小的条目，但没有逐条申报。用户看到实物后可改，改了不算违约（§8.3 的口径）。
+- 演示模式（浏览器里跑）不覆盖真实识别路径：`isTauri()` 为假时走 `demoResult()`，这是既有行为（原实现同样如此），本支沿用。
+
+### 2.7 收尾证据
+
+```
+$ Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -match 'vite|vitest|playwright' }
+（空）
+
+$ git status --porcelain
+（提交后为空）
+```
+
+临时产物都在 `.dsh-tmp/mui-rewrite/`（截图 4 张、变异脚本、截图脚本），已被 `.gitignore` 排除，随 worktree 删除。
+
+### 2.8 验收对照
+
+| # | 指标（抄 §1.7） | 判定方式实测 | 结果 |
+|---|---|---|---|
+| 1 | 前端 jsdom 行为测试全绿 | `npm test` → `Test Files 29 passed (29)` / `Tests 167 passed (167)`，exit 0 | 达成 |
+| 2 | 所有会变化的组件都有 jsdom 用例且覆盖率达标 | `npm run test:cov` → `All files 88.99 / 81.39 / 87.97 / 92.34`，exit 0；`src/lib/component-test-coverage.test.ts` 绿（15 个组件文件 15 个同名用例） | 达成 |
+| 3 | 后端测试全绿（含修好当前编不过的那个测试） | `cargo test --manifest-path src-tauri/Cargo.toml` → layout 1 / merge 2 / ocr_models 8+1 ignored / seam 8，全部 `test result: ok`，exit 0 | 达成 |
+| 4 | 接缝集成测试断言接口行为 | `cargo test --manifest-path src-tauri/Cargo.toml --test seam` → `8 passed`；`npm test` 里 `src/ipc.contract.test.ts` 6 条绿（命令名 / 参数名 / capabilities 三方对表） | 达成 |
+| 5 | 前端集成测试覆盖所有可见操作（模拟后端 API） | `npm test` 里 `src/integration/*.test.tsx` 39 条全绿；对照表见 2.2（交互处置表 ② 项逐条有对应用例，① 项按现状） | 达成（真正的全路径 e2e 不在本任务，见 2.6 交接清单） |
+| 6 | 布局算式与设计件一致 | `src/lib/layout.test.ts` 16 条 + `src/integration/layout.test.tsx` 5 条；真浏览器实测：360×800 抽屉 533 / 取景区 189，1280 右栏 512，800×360 右栏 320 | 达成 |
+| 7 | 深 / 浅色跟随系统、可手动覆盖并记住 | `src/integration/theme.test.tsx` 5 条（系统深色跟随 / 手动覆盖 / 记住 / 旧内核降级）；`Select-String … CssVarsProvider|colorSchemes|InitColorSchemeScript|nativeColor` 输出为空 | 达成 |
+| 8 | 写死 px 只剩 §5.9 清单里的值 | `npx vitest run src/lib/style-guard.test.ts` → 1 passed，exit 0（额外放行的只有 `0`，是 `env(..., 0px)` 的兜底字面量） | 达成 |
+| 9 | 连点与重复触发按 §5.8 收口 | 三条用例：识别中入口不可再触发（`integration/shell.test.tsx`）、快门只认第一帧（`components/CameraView.test.tsx`）、同档位不重复重建（`integration/interactions.test.tsx`） | 达成 |
+| 10 | 与设计锁一致、未被批准的偏离为零 | `check-alignment.ps1 … --design-lock … --verify-refs` → ✓ 引用完整 21 条 / ✓ 设计锁一致 1fd9dd36a9ce… / ✓ 引用目标都存在，exit 0 | 达成（越界申报 1 处：`examples/bench.rs`，见 2.1；不是设计偏离） |

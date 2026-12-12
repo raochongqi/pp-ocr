@@ -84,6 +84,19 @@ describe("取图链路（T1 / T3 / T4 / T6）", () => {
     expect(screen.getByTestId("app")).toHaveAttribute("data-screen", "picker");
   });
 
+  it("图片解码失败：错误条给一句话，图仍占位，不进识别（§5.2）", async () => {
+    const click = user();
+    getBackend().tauri = true;
+    getBackend().pickImageAsDataUrl.mockResolvedValue("data:image/png;base64,BROKEN");
+    getBackend().imageSize.mockResolvedValue({ w: 0, h: 0 });
+    renderApp();
+    await click.click(screen.getByTestId("import-file"));
+    await waitFor(() => expect(screen.getByTestId("errorbar-text")).toHaveTextContent("图片读不出来"));
+    expect(screen.getByTestId("app")).toHaveAttribute("data-screen", "picker");
+    expect(screen.queryByTestId("running-block")).toBeNull();
+    expect(screen.getByTestId("stage-image")).toBeInTheDocument();
+  });
+
   it("相机入口打开相机层，关闭后回原状态", async () => {
     const click = user();
     Object.defineProperty(navigator, "mediaDevices", { configurable: true, value: { getUserMedia: () => Promise.reject(new Error("denied")) } });

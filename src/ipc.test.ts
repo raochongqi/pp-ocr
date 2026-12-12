@@ -122,7 +122,7 @@ describe("工具函数", () => {
     expect(url.startsWith("data:")).toBe(true);
   });
 
-  it("读不到尺寸时按 1×1 返回，交给调用方决定是否报错", async () => {
+  it("读不到尺寸时给 0，交给调用方提示（不能静默按 1×1）", async () => {
     const Original = globalThis.Image;
     class Broken {
       onload: (() => void) | null = null;
@@ -134,7 +134,7 @@ describe("工具函数", () => {
       }
     }
     (globalThis as unknown as { Image: unknown }).Image = Broken;
-    await expect(imageSize("data:image/png;base64,broken")).resolves.toEqual({ w: 1, h: 1 });
+    await expect(imageSize("data:image/png;base64,broken")).resolves.toEqual({ w: 0, h: 0 });
     (globalThis as unknown as { Image: unknown }).Image = Original;
   });
 });

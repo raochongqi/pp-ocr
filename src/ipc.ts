@@ -152,17 +152,36 @@ export function blobToDataUrl(blob: Blob): Promise<string> {
   });
 }
 
+/** 解码等太久也算读不出来：不要让界面卡在「等图片尺寸」上（设计稿 §5.2） */
+const SIZE_TIMEOUT_MS = 3000;
+
 /**
- * 读 data URL 的原始尺寸；解码失败按 1×1 处理，由调用方决定是否报错。
+ * 读 data URL 的原始尺寸。
+ *
+ * 解码失败或超时返回 { w: 0, h: 0 }，由调用方决定怎么提示——静默按 1×1 处理会让
+ * 图从界面上消失，规格不允许（设计稿 §5.2）。
  *
  * @param dataUrl 图片
- * @returns 宽高
+ * @returns 宽高；读不出来时是 0
  */
 export function imageSize(dataUrl: string): Promise<{ w: number; h: number }> {
   return new Promise((resolve) => {
+    let settled = false;
+    const done = (w: number, h: number) => {
+      if (settled) return;
+      settled = true;
+      resolve({ w, h });
+    };
+    const timer = setTimeout(() => done(0, 0), SIZE_TIMEOUT_MS);
     const img = new Image();
-    img.onload = () => resolve({ w: img.naturalWidth, h: img.naturalHeight });
-    img.onerror = () => resolve({ w: 1, h: 1 });
+    img.onload = () => {
+      clearTimeout(timer);
+      done(img.naturalWidth, img.naturalHeight);
+    };
+    img.onerror = () => {
+      clearTimeout(timer);
+      done(0, 0);
+    };
     img.src = dataUrl;
   });
 }

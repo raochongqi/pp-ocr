@@ -25,12 +25,16 @@ describe("Sheet", () => {
     expect(screen.queryByTestId("sheet-handle")).toBeNull();
   });
 
-  it("下拉超过阈值收起", () => {
+  it("阈值是 60px（设计稿 §2.9，不许改成比例）", () => {
+    expect(CLOSE_THRESHOLD).toBe(60);
+  });
+
+  it("下拉超过 60 收起", () => {
     const onDragClose = vi.fn();
     renderWithTheme(<Sheet {...sheet({ onDragClose })} />);
     fireEvent.touchStart(document, { touches: [{ clientY: 10 }] });
-    fireEvent.touchMove(document, { touches: [{ clientY: 10 + CLOSE_THRESHOLD + 20 }] });
-    fireEvent.touchEnd(document, { changedTouches: [{ clientY: 10 + CLOSE_THRESHOLD + 20 }] });
+    fireEvent.touchMove(document, { touches: [{ clientY: 71 }] });
+    fireEvent.touchEnd(document, { changedTouches: [{ clientY: 71 }] });
     expect(onDragClose).toHaveBeenCalledTimes(1);
   });
 
@@ -38,8 +42,8 @@ describe("Sheet", () => {
     const onDragClose = vi.fn();
     renderWithTheme(<Sheet {...sheet({ onDragClose })} />);
     fireEvent.touchStart(document, { touches: [{ clientY: 10 }] });
-    fireEvent.touchMove(document, { touches: [{ clientY: 30 }] });
-    fireEvent.touchEnd(document, { changedTouches: [{ clientY: 30 }] });
+    fireEvent.touchMove(document, { touches: [{ clientY: 60 }] });
+    fireEvent.touchEnd(document, { changedTouches: [{ clientY: 60 }] });
     expect(onDragClose).not.toHaveBeenCalled();
   });
 

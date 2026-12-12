@@ -1,6 +1,8 @@
-//! 模型与字典的集成测试。
+//! 模型落盘与字典自测：不需要模型文件之外的东西，也不跑推理。
 
 use std::path::PathBuf;
+
+use ocr_tauri_lib::models::{ModelKind, ensure_bundled, locate};
 
 /// 测试用的模型落盘目录，放在构建目录里，不污染工作区。
 fn scratch() -> PathBuf {
@@ -12,7 +14,7 @@ fn scratch() -> PathBuf {
 #[test]
 fn ensure_bundled_writes_three_files() {
     let dir = scratch();
-    let files = ocr_tauri_lib::models::ensure_bundled(&dir).expect("落盘模型");
+    let files = ensure_bundled(&dir, ModelKind::Tiny).expect("落盘模型");
     assert!(files.det.exists(), "缺 det.onnx");
     assert!(files.rec.exists(), "缺 rec.onnx");
     assert!(files.dict.exists(), "缺 dict.bin");
@@ -21,17 +23,17 @@ fn ensure_bundled_writes_three_files() {
 #[test]
 fn ensure_bundled_is_idempotent() {
     let dir = scratch();
-    let first = ocr_tauri_lib::models::ensure_bundled(&dir).expect("首次落盘");
+    let first = ensure_bundled(&dir, ModelKind::Tiny).expect("首次落盘");
     let size = std::fs::metadata(&first.rec).expect("读大小").len();
-    let second = ocr_tauri_lib::models::ensure_bundled(&dir).expect("再次落盘");
+    let second = ensure_bundled(&dir, ModelKind::Tiny).expect("再次落盘");
     assert_eq!(size, std::fs::metadata(&second.rec).expect("读大小").len());
 }
 
 #[test]
 fn locate_finds_models_after_bundling() {
     let dir = scratch();
-    ocr_tauri_lib::models::ensure_bundled(&dir).expect("落盘模型");
-    let files = ocr_tauri_lib::models::locate(Some(&dir)).expect("定位模型");
+    ensure_bundled(&dir, ModelKind::Tiny).expect("落盘模型");
+    let files = locate(ModelKind::Tiny, Some(&dir)).expect("定位模型");
     assert!(files.det.exists() && files.rec.exists() && files.dict.exists());
 }
 
@@ -39,7 +41,7 @@ fn locate_finds_models_after_bundling() {
 #[test]
 fn dict_has_no_leading_blank_line() {
     let dir = scratch();
-    let files = ocr_tauri_lib::models::ensure_bundled(&dir).expect("落盘模型");
+    let files = ensure_bundled(&dir, ModelKind::Tiny).expect("落盘模型");
     let bytes = std::fs::read(&files.dict).expect("读字典");
     assert!(bytes.first() != Some(&b'\r') && bytes.first() != Some(&b'\n'), "字典行首多了空行");
 }
@@ -47,10 +49,35 @@ fn dict_has_no_leading_blank_line() {
 #[test]
 fn dict_has_enough_entries() {
     let dir = scratch();
-    let files = ocr_tauri_lib::models::ensure_bundled(&dir).expect("落盘模型");
+    let files = ensure_bundled(&dir, ModelKind::Tiny).expect("落盘模型");
     let text = std::fs::read_to_string(&files.dict).expect("读字典");
     let count = text.lines().count();
     assert!(count > 6000, "字典条目过少：{count}");
+}
+
+/// 标准档也要能落盘：两档的压缩字节是两套，写错一个就是「切档后识别全乱」。
+#[test]
+fn small_model_bundles_too() {
+    let dir = scratch();
+    let files = ensure_bundled(&dir, ModelKind::Small).expect("落盘标准档");
+    assert!(files.det.exists() && files.rec.exists() && files.dict.exists());
+    assert!(files.rec.to_string_lossy().contains("pp_ocrv6_small"));
+}
+
+/// 未知档位回退到轻量，不能报错也不能给空。
+#[test]
+fn unknown_kind_falls_back_to_tiny() {
+    assert!(matches!(ModelKind::from_str("small"), ModelKind::Small));
+    assert!(matches!(ModelKind::from_str("tiny"), ModelKind::Tiny));
+    assert!(matches!(ModelKind::from_str("whatever"), ModelKind::Tiny));
+}
+
+#[test]
+fn kind_labels_and_dirs_are_stable() {
+    assert_eq!(ModelKind::Tiny.dir_name(), "pp_ocrv6_tiny");
+    assert_eq!(ModelKind::Small.dir_name(), "pp_ocrv6_small");
+    assert_eq!(ModelKind::Tiny.label(), "轻量");
+    assert_eq!(ModelKind::Small.label(), "标准");
 }
 
 /// 真跑一次识别，需要 `PPOCR_SAMPLE` 指定图片；`PPOCR_EXPECT` 缺省为「通知」。
@@ -62,7 +89,7 @@ fn ocr_sample_contains_expected_text() {
     let dir = scratch();
     let rgb = image::open(&sample).expect("读图片").to_rgb8();
     let state = ocr_tauri_lib::ocr::OcrState::default();
-    let out = state.recognize(Some(&dir), &rgb).expect("识别");
+    let out = state.recognize(ModelKind::Tiny, Some(&dir), &rgb).expect("识别");
     let text: String = out.lines.iter().map(|l| l.text.as_str()).collect();
     if std::env::var("PPOCR_DUMP").is_ok() {
         for l in &out.lines {

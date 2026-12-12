@@ -37,6 +37,18 @@ describe("连点与重复触发（§5.8）", () => {
   });
 });
 
+describe("粘贴快捷键（§2.3）", () => {
+  it("空闲时 Ctrl+V 会去读剪贴板并发起识别", async () => {
+    const click = user();
+    getBackend().tauri = true;
+    getBackend().readClipboardImage.mockResolvedValue("data:image/png;base64,AA");
+    renderApp();
+    await click.keyboard("{Control>}v{/Control}");
+    await waitFor(() => expect(getBackend().readClipboardImage).toHaveBeenCalledTimes(1));
+    expect(getBackend().recognize).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe("拖放（§2.13）", () => {
   it("拖入非图片文件被忽略，不报错也不进识别", async () => {
     renderApp();

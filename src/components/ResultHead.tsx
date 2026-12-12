@@ -44,7 +44,7 @@ export function ResultHead(props: ResultHeadProps) {
       <Typography variant="h6" component="span" data-testid="result-count">
         {props.showViews ? `${props.regionCount} 段 · ${props.lineCount} 行` : `${props.lineCount} 行`}
       </Typography>
-      <Box sx={{ width: 1, height: 12, bgcolor: "divider" }} />
+      <Box sx={{ height: 12, borderLeft: 1, borderColor: "divider" }} />
       <Typography variant="caption" color="text.secondary" data-testid="result-seconds" sx={{ fontVariantNumeric: "tabular-nums" }}>
         {props.seconds} s
       </Typography>
