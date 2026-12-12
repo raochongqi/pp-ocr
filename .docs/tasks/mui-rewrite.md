@@ -754,7 +754,7 @@ $ check-alignment.ps1 … --design-lock … --verify-refs → 25 条要求全部
 
 证据：第三轮用 `.dsh-tmp/mui-rewrite/audit4/`（九帧实现，含本轮的 `impl-v-camera.png`）与 `.dsh-tmp/mui-rewrite/audit/`（九帧设计件 1:1）；前两轮在 `audit2/`、`audit3/`，看图的放大裁剪在 `.dsh-tmp/mui-rewrite/crops/`（第二轮）。
 
-**还没做的**：v-error 的浏览器截图没拍成（demo 模式不会报错，复制失败也没触发），错误条目前只有 jsdom 用例 + 真机「剪贴板里没有图片」的证据；下次用真机拍这一帧。
+**v-error 这一帧原来的截图状态不对（已重拍）**：`audit4/impl-v-error.png` 早先拍成了「结果态 + 已复制」，图上**没有错误条**，等于这一帧的视觉从没被真正比对过。重拍方式：Playwright 在 360×800 + Android UA 下注入一个最小 Tauri 宿主桩（`isTauri()` 为真、`read_image` 拒绝），点「从剪贴板粘贴」→ 错误条「剪贴板里没有图片」出现后截帧。实测：错误条 48–81（高 **34** CSS），设计件 54–86（高 **33**），全宽、左文案 + 右关闭位置一致；顶栏 54→48 是已批偏离。看图助手复核结论：位置 / 全宽 / 高度 / 左侧文案起点对得上；关闭控件原先是 ✕ 图标（设计件是文字「关闭」），已改成文字按钮（`ErrorBar.tsx`），配色仍取 MUI 原生 `error.main`（设计件的浅粉是线框示意，不作视觉规格）。
 
 ## 2.11 第 6 轮（系统栏四边让位 + 平板两种形态）
 
@@ -1531,6 +1531,13 @@ landscape: topbar{h:78} side{w:320} resultHead{w:319,h:68}（320 栏宽下折成
 | spec 同步改写 | `spec.md` 17 处（见 §4.2 第 5 条） | `check-alignment --design-lock` 仍 exit 0 | — |
 
 5. **设计件已按用户 2026-12-12 裁决改写**：`spec.md` 改了 17 处——换一张移除（§2.5 §3.2）、导入面板自适应（§1.1 §0.3 §2.3 §5.3）、安全区运行时读 env 且三等分基数改成内容高（§0.2 §5.4 §5.9 §7.4）。这些不是我自己发挥，是用户当天的裁决；改完 `check-alignment --design-lock` 仍 exit 0（锁只锁 mock.html）。
+### 4.11 第 9 轮（lead 复核 v-error 帧）
+
+| 项 | 改了什么 | 证据 |
+|---|---|---|
+| v-error 证据状态错（不是缺） | 重拍：Playwright 360×800 + Android UA，注入最小 Tauri 宿主桩（`isTauri()` 真、`read_image` 拒绝）→ 点「从剪贴板粘贴」→ 错误条「剪贴板里没有图片」出现后截帧 | `audit4/impl-v-error.png`：错误条 48–81（高 34），设计件 54–86（高 33），全宽一致 |
+| 关闭控件与设计件不一致 | `ErrorBar.tsx` 的 ✕ 图标改成文字「关闭」（右内边距 2μ） | `components/ErrorBar.test.tsx` 3 条绿 |
+| 措辞校正 | §2.10.3 从「还没做的：截图没拍成」改成「原截图状态不对，已重拍」 | — |
 ### 4.10 第 8 轮（回应第 7 轮审查 F48–F50）
 
 | F | 改了什么 | 变异 / 证据 |

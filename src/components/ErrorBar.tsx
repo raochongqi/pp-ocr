@@ -1,8 +1,7 @@
 import Box from "@mui/material/Box";
 import Typography from "@mui/material/Typography";
-import IconButton from "@mui/material/IconButton";
+import Button from "@mui/material/Button";
 import Collapse from "@mui/material/Collapse";
-import CloseIcon from "@mui/icons-material/Close";
 
 /** 错误条（设计稿 §2.12 / 动效 A7） */
 export type ErrorBarProps = {
@@ -39,9 +38,10 @@ export function ErrorBar(props: ErrorBarProps) {
         <Typography variant="caption" noWrap sx={{ flex: 1, px: 2 }} data-testid="errorbar-text">
           {props.message}
         </Typography>
-        <IconButton size="small" color="inherit" aria-label="关闭" data-testid="btn-error-close" onClick={props.onClose}>
-          <CloseIcon fontSize="small" />
-        </IconButton>
+        {/* 设计件 v-error 里关闭是文字「关闭」、右内边距 2μ；配色仍取 MUI 原生 error.main */}
+        <Button size="small" color="inherit" data-testid="btn-error-close" onClick={props.onClose} sx={{ mr: 1, minWidth: 0 }}>
+          关闭
+        </Button>
       </Box>
     </Collapse>
   );
