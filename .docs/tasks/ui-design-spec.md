@@ -464,6 +464,7 @@ P0：0   P1：0   P2：4   P3：2
 
 - 第 2 轮审核者自己更正了第 1 轮 F4 的 (b)(c) 两条算错（`.base` 是 flex column + padding-bottom，面板顶边确实等于抽屉顶边）；本任务新写的 §5.4 式子与实现一致，无需再改。
 - 本轮没有动 `mock.html`，设计锁仍为 `1fd9dd36…`。
+- 另：§3 里的裸路径引用（`spec.md:311` 等）已补成 `.docs/design/ui-design-spec/…` 全路径——只改路径写法、不改意见内容，因为闸门 `--verify-refs` 只认能解析的相对路径。
 
 
 **R1(P2)** `.docs/design/ui-design-spec/spec.md:415-427`（§6 样张索引） | repro: `Select-String -Path .docs/design/ui-design-spec/spec.md -Pattern 'motion\.html|edges\.html'` → 0 命中 | 期望: §6 是样张索引，四份样张都在表里，下一任务按编号取件 | 实际: 索引只有 mock.html 的九帧；motion.html 与 edges.html 在 spec.md 里一个字都没有，只出现在任务文档 §2.4 和脚本里 | 影响: spec.md 是下一任务的交接件，读它的人不会知道有一份 12 条动效演示和一份 8 节边界样张——F2 补的落点绕过了交接文档
