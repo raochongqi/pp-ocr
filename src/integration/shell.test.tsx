@@ -138,6 +138,27 @@ describe("取图链路（T1 / T3 / T4 / T6）", () => {
     expect(getBackend().recognize).toHaveBeenCalledTimes(1);
   });
 
+  it("「重新识别此图片」连点只起一次（§5.8）", async () => {
+    const click = user();
+    getBackend().tauri = true;
+    getBackend().pickImageAsDataUrl.mockResolvedValue("data:image/png;base64,AA");
+    renderApp();
+    await click.click(screen.getByTestId("import-file"));
+    await finishRecognition();
+    getBackend().recognize.mockClear();
+    getBackend().recognize.mockReturnValue(new Promise(() => {}));
+    // 让 imageSize 卡住：这正是「第一次还在 await、界面还没进 running」的那段窗口
+    let release: (size: { w: number; h: number }) => void = () => {};
+    getBackend().imageSize.mockImplementation(() => new Promise((resolve) => { release = resolve; }));
+    // 桌面是分栏形态：先切回「导入」页签才看得到重新识别入口
+    await click.click(screen.getByTestId("tab-import"));
+    const rerun = screen.getByTestId("import-rerun");
+    fireEvent.click(rerun);
+    fireEvent.click(rerun);
+    release({ w: 800, h: 1000 });
+    await waitFor(() => expect(getBackend().recognize).toHaveBeenCalledTimes(1));
+  });
+
   it("相机入口打开相机层，关闭后回原状态", async () => {
     const click = user();
     Object.defineProperty(navigator, "mediaDevices", { configurable: true, value: { getUserMedia: () => Promise.reject(new Error("denied")) } });

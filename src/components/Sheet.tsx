@@ -84,7 +84,7 @@ export function Sheet(props: SheetProps) {
       ref={sheetRef}
       data-testid="sheet"
       data-sheet-h={Math.round(props.height)}
-      sx={{
+      sx={(theme) => ({
         position: "absolute",
         left: 0,
         right: 0,
@@ -95,13 +95,14 @@ export function Sheet(props: SheetProps) {
         overflow: "hidden",
         bgcolor: "background.paper",
         boxShadow: props.height > 0 ? 8 : 0,
-        borderTopLeftRadius: 12,
-        borderTopRightRadius: 12,
+        // 圆角由主题决定（设计稿 §2.9：圆角 / 阴影交给 MUI），不写死
+        borderTopLeftRadius: Number(theme.shape.borderRadius) * 3,
+        borderTopRightRadius: Number(theme.shape.borderRadius) * 3,
         willChange: "transform",
         transition: dragging ? "none" : "height 220ms ease-out, transform 220ms ease-out",
         // 收起时不留安全区，否则 0 高的盒子里那 48px 底边距会露出内容
         pb: open ? `${props.safeBottom}px` : 0,
-      }}
+      })}
     >
       {open && props.handle && (
         <Box

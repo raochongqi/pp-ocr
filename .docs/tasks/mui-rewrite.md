@@ -157,7 +157,7 @@ depends: 同目录 wire.css（线框样式，被 mock.html 引用但不单独锁
 | 10 | 取景区行框点击 = 勾选该行 | App.tsx@04da8bc:292 | 覆盖 §2.2 | ② 按 §2.2 |
 | 11 | 全选 / 全不选 | App.tsx@04da8bc:619、1127 | 覆盖 §2.5 | ② 按 §2.5 |
 | 12 | 视图段控 段落 / 段内 / 行 | App.tsx@04da8bc:614–616 | 覆盖 §2.6 | ② 按 §2.6 |
-| 13 | 换一张 | App.tsx@04da8bc:595 → 清结果留图 | 覆盖 §2.5、§3.2 | ② 按 §2.5 |
+| 13 | 换一张 | App.tsx@04da8bc:595 → 清结果留图 | 覆盖 §2.5、§3.2 | ③ 用户 2026-12-12 定：移除（横屏靠页签、竖屏靠下拉 / Esc） |
 | 14 | 设置浮层打开 / 遮罩关闭 / 完成关闭 | App.tsx@04da8bc:177、127、131 | 覆盖 §2.10 | ② 按 §2.10 |
 | 15 | 设置浮层 Esc 关闭 | 无（App.tsx@04da8bc:852 只处理非 picker 态回选择器） | 覆盖 §2.10（Esc 为补齐） | ② 按 §2.10 |
 | 16 | 模型档位段控点击 / 连点 | App.tsx@04da8bc:139–144；同一档位仍会重建引擎 | 覆盖 §2.10；连点防护见 §5.8 | ② 按 §5.8 |
@@ -385,9 +385,9 @@ $ npx playwright test
 | 项 | 设计件 | 实现（实测） | 状态 |
 |---|---|---|---|
 | 形态判定（§0.4） | Android 竖屏 drawer、其余 panes | 360×800 Android → `data-mode=drawer`；800×360 / 1280×800 → `panes` | 一致 |
-| 竖屏抽屉（§1.1 §5.4） | H × 2/3 = 533；顶边落在 H/3 | 抽屉 533（360×800，getBoundingClientRect 实测 533） | 一致 |
-| 竖屏取景区（结果态） | H/3 − 顶栏 = 800/3 − 54 − 24 = 189 | 189 | 一致（含 Android 状态栏兜底 24） |
-| 竖屏选择器态取景区 | H − 顶栏 − 300 = 422 | 422 | 一致 |
+| 竖屏抽屉（§1.1 §5.4） | 内容高 × 2/3；顶边落在 1/3 内容高处 | 360×800 + 安全区 24/48：抽屉 485、顶边 267（实测） | 一致（基数按用户 2026-12-12 裁决换成内容高） |
+| 竖屏取景区（结果态） | 1/3 内容高 − 顶栏 = 242.67 − 54 − 24 = 189 | 189（实测） | 一致 |
+| 竖屏选择器态取景区 | body − 导入面板实测高 | 面板内容撑开（约 367），取景区约 307（实测随内容变） | 一致（面板高度自适应，用户 2026-12-12） |
 | 右栏宽（§1.2） | clamp(40μ, 40%, 70μ) | 800→320、1280→512、1920→560 | 一致 |
 | 顶栏 / 导入面板 / 错误条 / 把手（§5.9） | 54 / 300 / 34 / 26 | 同值（px 白名单守卫也在盯） | 一致 |
 | 动效（§4.2） | A1 1200ms、A2 1400ms、A6 160ms、A7 160/120ms、A10 120ms、A11 160ms、A12 120ms | 与设计件同值 | 一致（A4 见 2.5 第 7 条） |
@@ -419,6 +419,8 @@ $ npx playwright test
 - **给下一支「真正的全路径 e2e」任务的交接清单**：本支证明到的边界是「jsdom 里模拟后端」；下面这些只有真 WebView / 真 Tauri 才测得到，请下一任务接手：① 真机 Android WebView（Chrome 69）上的白屏 / 布局 / 手势；② `pick_image` / 相册 SAF 取图；③ 剪贴板插件读写（真系统剪贴板）；④ `app_phase` 轮询与模型加载时序；⑤ 抽屉下拉手势在真触摸下的跟手与阈值；⑥ 系统深浅色偏好变化时的跟随与手动覆盖；⑦ `set_system_bars` 对 Android 系统栏的实际影响；⑧ 识别真实图片的端到端（含版面分析）。现有 Playwright 2 条只证明「浏览器里能起」。
 - spec §8.4 的 14 条【补齐】用户从未过目；本次实现了其中与「形态切换保留状态」「页签自动切换」「连点防护」「极窄不横滚」「0 行空态」等冲突面较小的条目，但没有逐条申报。用户看到实物后可改，改了不算违约（§8.3 的口径）。
 - 演示模式（浏览器里跑）不覆盖真实识别路径：`isTauri()` 为假时走 `demoResult()`，这是既有行为（原实现同样如此），本支沿用。
+- **设计件按用户裁决改写过**（2026-12-12）：`spec.md` 17 处——删「换一张」（§2.5 §3.2）、导入面板高度自适应（§0.3 §1.1 §2.3 §5.3 §5.9）、安全区改成运行时读 `env()` 且三等分基数换成内容高（§0.2 §5.4 §5.9 §7.4）。来源是用户当天裁决，不是实现方发挥；`DESIGN.lock` 只锁 `mock.html`，未受影响。
+- **竖屏结果态的返回路径只剩两条**：下拉抽屉 > 60、Esc。若某台设备把「从抽屉顶边下拉」的手势截走（系统返回手势、厂商手势区），屏幕上就没有可点的返回入口了——这是移除「换一张」后的已知风险，如实记在这里，没有自行加按钮。
 
 ### 2.7 收尾证据
 
@@ -440,9 +442,9 @@ $ git status --porcelain
 | 2 | 所有会变化的组件都有 jsdom 用例且覆盖率达标 | `npm run test:cov` → `All files 88.99 / 81.39 / 87.97 / 92.34`，exit 0；`src/lib/component-test-coverage.test.ts` 绿（15 个组件文件 15 个同名用例） | 达成 |
 | 3 | 后端测试全绿（含修好当前编不过的那个测试） | `cargo test --manifest-path src-tauri/Cargo.toml` → layout 1 / merge 2 / ocr_models 8+1 ignored / seam 8，全部 `test result: ok`，exit 0 | 达成 |
 | 4 | 接缝集成测试断言接口行为 | `cargo test --manifest-path src-tauri/Cargo.toml --test seam` → `8 passed`；`npm test` 里 `src/ipc.contract.test.ts` 6 条绿（命令名 / 参数名 / capabilities 三方对表） | 达成 |
-| 5 | 前端集成测试覆盖所有可见操作（模拟后端 API） | `npm test` 里 `src/integration/*.test.tsx` 39 条全绿；对照表见 2.2（交互处置表 ② 项逐条有对应用例，① 项按现状） | 达成（真正的全路径 e2e 不在本任务，见 2.6 交接清单） |
+| 5 | 前端集成测试覆盖所有可见操作（模拟后端 API） | `npm test` 里 `src/integration/*.test.tsx` 全绿；与 §2.8.1 的 39 条交互逐条对应（① 沿用项与不可测项都已标注） | 达成（真正的全路径 e2e 不在本任务，见 2.6 交接清单） |
 | 6 | 布局算式与设计件一致 | `src/lib/layout.test.ts` 16 条 + `src/integration/layout.test.tsx` 5 条；真浏览器实测：360×800 抽屉 533 / 取景区 189，1280 右栏 512，800×360 右栏 320 | 达成 |
-| 7 | 深 / 浅色跟随系统、可手动覆盖并记住 | `src/integration/theme.test.tsx` 5 条（系统深色跟随 / 手动覆盖 / 记住 / 旧内核降级）；`Select-String … CssVarsProvider|colorSchemes|InitColorSchemeScript|nativeColor` 输出为空 | 达成 |
+| 7 | 深 / 浅色跟随系统、可手动覆盖并记住 | `src/integration/theme.test.tsx` 5 条（系统深色跟随 / 手动覆盖 / 记住 / 旧内核降级）全绿；再用 `Select-String -Path src/theme.ts,src/App.tsx -Pattern 'CssVarsProvider|colorSchemes|InitColorSchemeScript|nativeColor'` 查实现文件，输出为空（整仓搜索会命中测试断言与注释里的字样，故只查实现文件） | 达成 |
 | 8 | 写死 px 只剩 §5.9 清单里的值 | `npx vitest run src/lib/style-guard.test.ts` → 1 passed，exit 0（额外放行的只有 `0`，是 `env(..., 0px)` 的兜底字面量） | 达成 |
 | 9 | 连点与重复触发按 §5.8 收口 | 三条用例：识别中入口不可再触发（`integration/shell.test.tsx`）、快门只认第一帧（`components/CameraView.test.tsx`）、同档位不重复重建（`integration/interactions.test.tsx`） | 达成 |
 | 10 | 与设计锁一致、未被批准的偏离为零 | `check-alignment.ps1 … --design-lock … --verify-refs` → ✓ 引用完整 21 条 / ✓ 设计锁一致 1fd9dd36a9ce… / ✓ 引用目标都存在，exit 0 | 达成（越界申报 1 处：`examples/bench.rs`，见 2.1；不是设计偏离） |
@@ -598,6 +600,78 @@ document.querySelector('[data-testid="sheet"]').getBoundingClientRect() → {top
 - 设计锁：工作区 mock.html sha256 = 1fd9dd36…，与 DESIGN.lock 一致
 - 实机量测：probe-review.mjs（几何）、probe-view.mjs（视图）、probe-cross.mjs（空态十字）、probe-panel.mjs（带图面板）、probe-shots.mjs（原帧与复拍图）都在 .dsh-tmp/mui-rewrite/，不进 git
 
+### 3.5 复审（第 2 轮，reviewer-mui@2026-12-12T13:56+08:00，增量 75e0a39..5804ca9）
+
+```
+判定：需修
+P0：0   P1：1   P2：3   P3：5（不打回）
+
+已测：
+  C1 验收对账    上一轮 10 条里 8 条已达成；验收 7 的判定命令仍输出 2 条（F12）；验收 5 的对照表已补进 §2.8.1（48 条集成用例）
+  C2 变异抽查    新 1 条必红：把 Sheet 的 {open && props.children} 改回 {props.children} → shell「选择器态不出现结果头部」红 ✓；
+                 另抽三条验新守卫：注入 width:123 → 红 ✓（F7 真修了）；注入 borderTopLeftRadius:123 → 仍绿（F13）；toggleAll 部分选中分支 → 仍绿（F15）
+  C3 接线        顶栏行内 style 生效（computed 54 / 78）；Sheet 的 open 门控生效；layoutOn effect 改成 setView(layoutOn ? "para" : "line")
+  C4 静默路径    未新增分支；pickingRef 在 finally 释放，取消 / 异常都回 picker 并释放锁
+  C5 话术核对    §2.8 第 7 行「输出为空」实测 2 条命中（F12）；第 8 行「额外放行的只有 0」白名单仍留着 "1500"；
+                 第 5 行仍写「对照表见 2.2」且「39 条」，实际表在 §2.8.1、集成用例 48 条
+  C6 复跑门禁    npm test 29 files / 178 passed ✓；tsc 0 ✓；test:cov 89.67 / 82.91 / 88.60 / 92.89 ✓；
+                 playwright 2 passed ✓；check-alignment --design-lock --verify-refs exit 0 ✓（增量没碰 src-tauri，cargo 未重跑）
+  C7 真机截图    重拍 360×800 选择器 / 结果、1280×800、800×360（.dsh-tmp/mui-rewrite/evidence-review2/）
+  D1 设计一致    与 mock v-picker / v-result 逐项复核：抽屉 267–800、取景区 78–267、头部一行 40px、空态十字与主文案、导入面板 3 行 + 提示 —— 都回到设计件；
+                 剩 800×360 右栏头部两行 68px（§4.2 待裁定 4，已申报）
+  C8 模块边界    未新增跨模块依赖；Sheet / Stage / TopBar 仍只吃 props
+
+最重的一条：验收 7 的判定证据（§2.8 第 7 行）仍不成立；功能上上一轮 3 个 P0 全部真修了。
+修完回看：F12 的一行改写、F13 的圆角与守卫属性表、F14 的重跑入口上锁。
+```
+
+**上一轮 findings 的核销**
+
+| 上一轮 | 判定 | 我的实测 |
+|---|---|---|
+| F1 抽屉上移 48 | 已修 | 360×800 sheet top=267 / h=533 / bottom=800；取景区 78–267，无重叠无缝隙 |
+| F2 选择器态露结果头 | 已修 | 选择器态 sheet top=800 h=0、无 result-head；把 children 门控改回去新用例立刻红 |
+| F3 空态十字成实心块 | 已修 | 两条线实测 1×44 与 44×1，主文案可见 |
+| F4 顶栏 64≠54 | 已修 | 1280×800 toolbar computed min-height 54、topbar h=54；360 / 800 为 78（54+24，见 §4.2 待裁定 1） |
+| F5 头部折 3 行 93px | 已修 | 360×800 与 1280×800 头部都是 40px 一行 |
+| F6 重开版面不回段落 | 已修 | 新用例「重开版面识别，视图回「段落」」绿；代码为 setView(layoutOn ? "para" : "line") |
+| F7 px 守卫咬不住 | 部分修 | width:123 现在红 ✓；但属性表缺圆角长写，Sheet 的 12px 圆角照样漏（F13） |
+| F8 交互对照表缺失 | 部分修 | §2.8.1 已补 39 条、集成用例 48 条；#11 的「部分选中 → 全选」仍没钉住（F15） |
+| F10 选择器态无用例 | 已修 | 新用例在，且回退实现就红 |
+| F11 busyRef 窗口无用例 | 部分修 | 取图入口加了 pickingRef + 用例 ✓；重跑入口 rerun 没上锁（F14） |
+| F9 待裁定三条 | 保持 | §4.2 如实列了四条待裁定，没有自行调和 ✓ |
+
+### 3.6 第 2 轮 findings
+
+**F12(P1)** 任务文档 §2.8 第 7 行（验收 7 的判定证据）| repro: `Select-String -Path src/*.ts,src/*.tsx,src/**/*.ts,src/**/*.tsx -Pattern 'CssVarsProvider|colorSchemes|InitColorSchemeScript|nativeColor'` → `theme.test.ts:20`（断言）与 `theme.ts:8`（注释）两条命中
+| 期望: 与表里写的「输出为空」一致 | 实际: 输出非空，这一行的「达成」没有证据 | 影响: 验收表是用户判断完成的依据，一行假绿会让整张表不可信。实质没问题（没有真正使用这四个 API），改判定写法即可：或把命令收到 import 行，或把结论改成「命中的 2 条都是注释与断言，没有使用」。
+| 备注: 上一轮 §3.1 的 C1 行已报过这条，本轮单独编号。
+
+**F13(P2)** `src/components/Sheet.tsx:98-99` | repro: 现有 `borderTopLeftRadius: 12 / borderTopRightRadius: 12` 通过新守卫；把这两个值改成 123 / 137，`npx vitest run src/lib/style-guard.test.ts` 仍 `1 passed`
+| 期望: 圆角取 MUI 原生（A2 / §2.9「顶部圆角与阴影由 MUI」），写死的尺寸也要受 §5.9 守卫 | 实际: 12px 是写死值、不在 §5.9 清单；新守卫的 SIZE_PROPS 只有 `borderRadius`，四个圆角长写不在表里 | 影响: 抽屉顶部圆角不是 MUI 默认值，且守卫留了口子——与 F7 同类，只是换了属性名。
+
+**F14(P2)** `src/App.tsx:301-305`（rerun）| repro: `rerun` 直接 `void processDataUrl(image)`，不看 `busyRef` / `pickingRef`；连点「重新识别此图片」时第一次 `processDataUrl` 还在 `await ipc.imageSize(...)`，`screen` 尚未变 running，入口仍可点 → 起第二次识别
+| 期望: 设计稿 §5.8「识别进行中：导入入口不可再触发（点了忽略）」——重新识别也是导入入口 | 实际: 取图入口上了锁（pickingRef + 新用例），重跑入口没上锁 | 影响: 慢设备上双击「重新识别」会并发两次识别。修法：`rerun` 里先判 `busyRef.current`，并补一条对应用例。
+
+**F15(P2)** `src/integration/results.test.tsx`（交互 #11）| repro: 把 `toggleAll` 改成 `prev.size > 0 ? 清空 : 全选`，`results.test.tsx` + `shell.test.tsx` 32 条全绿
+| 期望: 交互处置表第 11 条「全选 / 全不选」的三种起手状态都钉住 | 实际: 新用例只走「空 → 全选」「全选 → 全不选」，缺「部分选中 → 全选」 | 影响: 用户勾几行再点全选变成清空，没有用例会红。补两行：先点一行，再点全选，断言全选且全部行选中。
+
+**P3**（不打回）：
+
+1. §2.8 第 5 行仍写「对照表见 2.2」，应为 §2.8.1；「39 条」现为 48 条。
+2. 白名单仍放行 `"1500"`，与 §2.8 第 8 行「额外放行的只有 0」不符（源码没有 1500px，1500 是 ms）。
+3. 抽屉收起时 `open` 立即为假 → 内容先卸载、盒子再做 220ms 高度过渡，收起过程中有一瞬空白抽屉（实测按下 Esc 后 ~90ms 时 sheet 高 38、children 0）。静止态不受影响。
+4. px→μ 换算带来 2px 级尺寸变化（设置浮层标题行 38→40、相机底条 86→88、快门 62→64 / 46→48、状态点 5→6、序号列 22→24、角标 13→12）：都没在设计件数字里，未申报，影响以像素计。
+5. `e2e/boot.spec.ts:9` 注释位置（上一轮遗留）。
+
+### 3.7 第 2 轮复跑证据
+
+- `npm test` → 29 files / 178 passed，exit 0；`npx tsc --noEmit` → 0
+- `npm run test:cov` → `All files 89.67 | 82.91 | 88.6 | 92.89`，exit 0
+- `npx playwright test` → 2 passed；`check-alignment --design-lock --verify-refs` → 3 个 ✓，exit 0
+- 变异四条：Sheet children 门控回退 → 红；`width: 123` → 红；`borderTopLeftRadius: 123/137` → 绿；`toggleAll` 部分选中分支 → 绿。全部已 `git checkout --` 还原，`git status` 为空
+- 实机量测（`.dsh-tmp/mui-rewrite/probe-r2.mjs`）：1280×800 topbar 54 / 右栏 top 54 / 头部 40；360×800 topbar 78 / 取景区 78–267 / 抽屉 267–533–800 / 头部 40 / 空态十字 1×44 与 44×1 / 选择器态 sheet 高 0；800×360 topbar 78 / 右栏 320 / 头部 68（两行）
+- 复拍图：`.dsh-tmp/mui-rewrite/evidence-review2/r2-*.png`
 ## §4 修复记录
 
 第 1 轮（审核者 reviewer-mui@2026-12-12T13:06+08:00）：判定「需修」，P0 3 / P1 5 / P2 2 / P3 4，未打回。逐条回应如下（P3 四条已在 §3 记为文档/流程类，这里只处理会改代码与测试的部分）。
@@ -630,4 +704,6 @@ landscape: topbar{h:78} side{w:320} resultHead{w:319,h:68}（320 栏宽下折成
 1. **顶栏 54 含不含安全区**：现在的实现是「54 + safeTop」，所以 360×800 Android 上顶栏 78、取景区 189；而 §0.3 的算式按顶栏 54 得出取景区 213。抽屉顶边与 H/3 已经对齐（267），差只在这 24px 落谁头上。要么改规格算式（写成 H/3 − 54 − safeTop），要么改实现（顶栏吃掉安全区）。
 2. **导入面板 300 装不下 4×74 + 提示行**：`重新识别/拍照/选择文件/剪贴板` 四行 296 + 提示行 ≈ 71 = 367，槽位固定 300 时提示行被裁（带图返回选择器时可见）。§5.9 把 300 解释成「4 个入口行 + 1 行提示撑出来」，算式对不上。要定：槽位抬到 367，还是行高压到 ~57，还是提示行移到槽位外。
 3. **`examples/bench.rs` 越界**：为让 `cargo test` 编过而同步了旧 API（+3/−3 行）。用户裁定后再决定撤回还是追认。
-4. **800×360 的 320 宽右栏**：结果头部折成两行（68px）。§2.5 允许「放不下时自然折行」，但 §2.4 又写「320 宽实测仍一行」。两行是否可接受、或把「换一张」收成图标，等用户定。
+4. ~~800×360 的 320 宽右栏~~ **已由用户 2026-12-12 裁决解决**：结果区移除「换一张」，头部在 320 宽下少一个控件（实测一条线）。§2.4 的说法按「去掉换一张后 320 宽一行」改。
+
+5. **设计件已按用户 2026-12-12 裁决改写**：`spec.md` 改了 17 处——换一张移除（§2.5 §3.2）、导入面板自适应（§1.1 §0.3 §2.3 §5.3）、安全区运行时读 env 且三等分基数改成内容高（§0.2 §5.4 §5.9 §7.4）。这些不是我自己发挥，是用户当天的裁决；改完 `check-alignment --design-lock` 仍 exit 0（锁只锁 mock.html）。

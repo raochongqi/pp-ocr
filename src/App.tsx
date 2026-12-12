@@ -3,12 +3,7 @@ import Box from "@mui/material/Box";
 import CssBaseline from "@mui/material/CssBaseline";
 import { ThemeProvider } from "@mui/material/styles";
 import { createAppTheme } from "./theme";
-import {
-  SAFE_BOTTOM_FALLBACK,
-  SAFE_TOP_FALLBACK,
-  computeLayout,
-  readLayoutEnv,
-} from "./lib/layout";
+import { computeLayout, readLayoutEnv } from "./lib/layout";
 import { readStoredMode, resolveThemeMode, supportsSystemTheme, toggleMode, writeStoredMode } from "./lib/theme-mode";
 import * as ipc from "./ipc";
 import { DEMO_IMAGE, demoResult } from "./lib/demo";
@@ -40,7 +35,7 @@ type Meta = { rows: number; seconds: number; width: number; height: number };
 /** 演示用的初始元信息 */
 const EMPTY_META: Meta = { rows: 0, seconds: 0, width: 1200, height: 1700 };
 
-/** 读一次安全区（env() 取不到时 Android 用 24 / 48 兜底） */
+/** 运行时读一次安全区；读不到按 0 降级——不同设备手势 / 三键导航高度不同，不写死 */
 function readSafeArea(): { top: number; bottom: number } {
   const probe = (side: "top" | "bottom") => {
     const el = document.createElement("div");
@@ -50,16 +45,7 @@ function readSafeArea(): { top: number; bottom: number } {
     el.remove();
     return size;
   };
-  const ua = navigator.userAgent;
-  const android = /Android/i.test(ua);
-  const api = Number((ua.match(/Android (\d+)/) || [])[1] || 0);
-  const top = probe("top");
-  const bottom = probe("bottom");
-  return {
-    top: top > 0 ? top : android ? SAFE_TOP_FALLBACK : 0,
-    // Android 8/9 多是三键导航要 48px，10 之后是手势条 24px
-    bottom: bottom > 0 ? bottom : android ? (api >= 10 ? 24 : SAFE_BOTTOM_FALLBACK) : 0,
-  };
+  return { top: probe("top"), bottom: probe("bottom") };
 }
 
 /** 把 MUI 调色板里的颜色转成系统栏要的 0xRRGGBB */
@@ -102,6 +88,10 @@ export default function App() {
   /** 取图器已经打开：挡住入口连点（从点击那一刻上锁，不等取图回来） */
   const pickingRef = useRef(false);
 
+  /** 导入面板实测高（内容撑开，量多少算多少） */
+  const [importPanelH, setImportPanelH] = useState(0);
+  const importRef = useRef<HTMLDivElement | null>(null);
+
   const themeMode = resolveThemeMode(storedMode, mqSupported, systemDark);
   const theme = useMemo(() => createAppTheme(themeMode), [themeMode]);
   const layout = useMemo(
@@ -114,9 +104,21 @@ export default function App() {
           safeTop: safe.top,
           safeBottom: safe.bottom,
         }),
+        { importPanelH },
       ),
-    [viewport, safe],
+    [viewport, safe, importPanelH],
   );
+
+  // 量导入面板：面板是内容撑开的，布局拿它的实测高算取景区与底层垫高
+  useEffect(() => {
+    const el = importRef.current;
+    if (!el) return;
+    const measure = () => setImportPanelH(el.clientHeight);
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [screen]);
 
   // 视口变化：旋转 / 窗口缩放只换骨架，不丢状态（设计稿 §1.4）
   useEffect(() => {
@@ -298,10 +300,13 @@ export default function App() {
     [processDataUrl],
   );
 
-  /** 沿用当前图片重跑一次 */
+  /** 沿用当前图片重跑一次（也是识别入口：识别中 / 取图器打开时不可再触发，§5.8） */
   const rerun = useCallback(() => {
-    if (!image) return;
-    void processDataUrl(image);
+    if (!image || busyRef.current || pickingRef.current) return;
+    pickingRef.current = true;
+    void processDataUrl(image).finally(() => {
+      pickingRef.current = false;
+    });
   }, [image, processDataUrl]);
 
   const toggle = useCallback((id: number) => {
@@ -438,10 +443,8 @@ export default function App() {
         view={view}
         showViews={showViews}
         allSelected={allSelected}
-        showSwap={layout.mode === "panes"}
         onView={setView}
         onToggleAll={toggleAll}
-        onSwap={reset}
       />
       <ResultList
         view={view}
@@ -522,7 +525,7 @@ export default function App() {
                 width={layout.sideW}
                 tab={tab}
                 onTab={setTab}
-                importContent={importPanel}
+                importContent={<Box ref={importRef} data-testid="import-slot">{importPanel}</Box>}
                 resultContent={sideResult}
               />
             </>
@@ -552,7 +555,12 @@ export default function App() {
                       onPickBox={toggle}
                     />
                   </Box>
-                  <Box sx={{ height: layout.importH, flex: "0 0 auto", overflow: "hidden", bgcolor: "background.paper" }}>
+                  <Box
+                    ref={importRef}
+                    data-testid="import-slot"
+                    data-import-h={importPanelH}
+                    sx={{ flex: "0 0 auto", maxHeight: "66%", overflowY: "auto", bgcolor: "background.paper" }}
+                  >
                     {running ? runningBlock : importPanel}
                   </Box>
                 </Box>

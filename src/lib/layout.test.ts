@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { IMPORT_H, MIN_BODY, TOP_BAR, computeLayout, readLayoutEnv } from "./layout";
+import { MIN_BODY, TOP_BAR, computeLayout, readLayoutEnv } from "./layout";
 
-/** 造一份竖屏 Android 环境 */
+/** 造一份竖屏 Android 环境；安全区默认 0（旧内核读不到 env 时就是这个样子） */
 const portrait = (over: Partial<Parameters<typeof computeLayout>[0]> = {}) => ({
   width: 360,
   height: 800,
@@ -28,33 +28,59 @@ describe("computeLayout 形态判定", () => {
 });
 
 describe("computeLayout 竖屏算式（设计稿 §5.4）", () => {
-  const l = computeLayout(portrait());
-
-  it("顶栏 54，内容区 = H − 顶栏", () => {
+  it("没有安全区时回到设计件的数字：抽屉 2H/3、取景区 H/3 − 顶栏", () => {
+    const l = computeLayout(portrait());
     expect(l.topBarH).toBe(TOP_BAR);
+    expect(l.contentH).toBe(800);
     expect(l.bodyH).toBe(746);
-  });
-
-  it("抽屉 = H × 2/3，取景区 = body − 抽屉", () => {
     expect(l.drawerH).toBeCloseTo(533.33, 1);
-    expect(l.stageH).toBeCloseTo(212.67, 1);
-    expect(l.drawerH + l.stageH).toBeCloseTo(746, 1);
+    expect(l.stageH).toBeCloseTo(746 - 533.33, 1);
+    expect(l.stageH + l.drawerH).toBeCloseTo(746, 1);
   });
 
-  it("导入面板 300、底层垫高 = 抽屉 − 面板、选择器态取景区 = body − 面板", () => {
-    expect(l.importH).toBe(IMPORT_H);
-    expect(l.basePad).toBeCloseTo(233.33, 1);
-    expect(l.pickerStageH).toBe(446);
+  it("三等分的基数是扣掉上下安全区之后的内容高（用户 2026-12-12 裁决）", () => {
+    const l = computeLayout(portrait({ safeTop: 24, safeBottom: 48 }));
+    expect(l.contentH).toBe(728);
+    expect(l.topBarH).toBe(TOP_BAR + 24);
+    expect(l.bodyH).toBe(674);
+    expect(l.drawerH).toBeCloseTo(485.33, 1);
+    expect(l.stageH).toBeCloseTo(188.67, 1);
   });
 
-  it("矮窗（H < 450）抽屉取 max(2H/3, 面板高)", () => {
+  it("安全区高度是运行时读出来的，不是常量：换一组安全区，尺寸跟着变", () => {
+    const gesture = computeLayout(portrait({ safeTop: 28, safeBottom: 20 }));
+    const threeKeys = computeLayout(portrait({ safeTop: 24, safeBottom: 48 }));
+    expect(gesture.contentH).toBe(752);
+    expect(threeKeys.contentH).toBe(728);
+    expect(gesture.drawerH).not.toBeCloseTo(threeKeys.drawerH, 1);
+  });
+
+  it("导入面板是内容撑开的：面板高进算式，取景区与底层垫高跟着变", () => {
+    const l = computeLayout(portrait({ safeTop: 24, safeBottom: 48 }), { importPanelH: 367 });
+    expect(l.pickerStageH).toBe(674 - 367);
+    expect(l.basePad).toBeCloseTo(485.33 - 367, 1);
+  });
+
+  it("量不到面板高（如还没渲染）时按 0 算，不会算成负数", () => {
+    const l = computeLayout(portrait());
+    expect(l.pickerStageH).toBe(746);
+    expect(l.basePad).toBeCloseTo(533.33, 1);
+  });
+
+  it("面板高超过内容区时被夹住，取景区不小于 0", () => {
+    const l = computeLayout(portrait(), { importPanelH: 5000 });
+    expect(l.pickerStageH).toBe(0);
+    expect(l.basePad).toBe(0);
+  });
+
+  it("矮窗：内容区有下限，不会算成负数", () => {
+    expect(computeLayout(portrait({ height: 200 })).contentH).toBe(MIN_BODY);
+  });
+
+  it("矮屏抽屉跟着内容高缩，不再有固定面板高的兜底", () => {
     const short = computeLayout(portrait({ height: 400 }));
-    expect(short.drawerH).toBe(IMPORT_H);
-    expect(short.basePad).toBe(0);
-  });
-
-  it("极矮窗内容区有下限，不会算成负数", () => {
-    expect(computeLayout(portrait({ height: 200 })).bodyH).toBe(MIN_BODY);
+    expect(short.contentH).toBe(400);
+    expect(short.drawerH).toBeCloseTo(266.67, 1);
   });
 });
 
@@ -72,25 +98,15 @@ describe("computeLayout 分栏算式（设计稿 §1.2）", () => {
   });
 
   it("分栏形态没有抽屉与垫高", () => {
-    const l = computeLayout(portrait({ width: 1280, height: 800, android: false }));
+    const l = computeLayout(portrait({ width: 1280, height: 800, android: false, safeTop: 24, safeBottom: 48 }), { importPanelH: 300 });
     expect(l.drawerH).toBe(0);
     expect(l.basePad).toBe(0);
     expect(l.stageH).toBe(l.bodyH);
   });
 });
 
-describe("computeLayout 安全区", () => {
-  it("上安全区加进顶栏高", () => {
-    expect(computeLayout(portrait({ safeTop: 24 })).topBarH).toBe(TOP_BAR + 24);
-  });
-
-  it("下安全区原样传出，交给页脚与抽屉让位", () => {
-    expect(computeLayout(portrait({ safeBottom: 48 })).safeBottom).toBe(48);
-  });
-});
-
 describe("readLayoutEnv", () => {
-  it("按 UA 认 Android、按宽高认横屏", () => {
+  it("按 UA 认 Android、按宽高认横屏，安全区原样传", () => {
     const env = readLayoutEnv({
       width: 800,
       height: 360,

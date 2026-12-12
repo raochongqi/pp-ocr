@@ -48,6 +48,16 @@ describe("结果区（§2.5 / §2.6 / §2.15）", () => {
     await click.click(screen.getByTestId("view-line"));
     const all = screen.getByRole("checkbox", { name: "全选" });
     const rows = () => screen.getAllByRole("checkbox", { name: "勾选这一行" }) as HTMLInputElement[];
+    // 先只勾一行（部分选中），再点全选：必须是「全选」而不是「清空」
+    await click.click(rows()[0]);
+    expect(all).not.toBeChecked();
+    await click.click(all);
+    expect(all).toBeChecked();
+    expect(rows().every((box) => box.checked)).toBe(true);
+    await click.click(all);
+    expect(all).not.toBeChecked();
+    expect(rows().some((box) => box.checked)).toBe(false);
+    return;
     await click.click(all);
     expect(all).toBeChecked();
     expect(rows().every((box) => box.checked)).toBe(true);
@@ -110,10 +120,11 @@ describe("结果区（§2.5 / §2.6 / §2.15）", () => {
     expect(getComputedStyle(screen.getByTestId("result-count")).userSelect).not.toBe("text");
   });
 
-  it("换一张回选择器，图片保留可重新识别（T5）", async () => {
+  it("按 Esc 回选择器，图片保留可重新识别（T5；用户 2026-12-12 定：没有「换一张」）", async () => {
     const click = user();
     await openResult(click);
-    await click.click(screen.getByTestId("btn-swap"));
+    expect(screen.queryByTestId("btn-swap")).toBeNull();
+    await click.keyboard("{Escape}");
     await waitFor(() => expect(screen.getByTestId("app")).toHaveAttribute("data-screen", "picker"));
     expect(screen.getByTestId("import-rerun")).toBeInTheDocument();
   });

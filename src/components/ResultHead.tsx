@@ -1,5 +1,4 @@
 import Box from "@mui/material/Box";
-import Button from "@mui/material/Button";
 import Typography from "@mui/material/Typography";
 import Checkbox from "@mui/material/Checkbox";
 import ToggleButton from "@mui/material/ToggleButton";
@@ -16,11 +15,8 @@ export type ResultHeadProps = {
   /** 有版面区域才显示三视图段控 */
   showViews: boolean;
   allSelected: boolean;
-  /** 横屏 / 桌面显示「换一张」 */
-  showSwap: boolean;
   onView: (view: ViewMode) => void;
   onToggleAll: () => void;
-  onSwap: () => void;
 };
 
 /**
@@ -37,11 +33,6 @@ export function ResultHead(props: ResultHeadProps) {
       data-testid="result-head"
       sx={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: 0.75, px: 1.5, py: 0.75, rowGap: 0.5 }}
     >
-      {props.showSwap && (
-        <Button size="small" variant="outlined" data-testid="btn-swap" onClick={props.onSwap} sx={{ minWidth: 0, px: 0.75, py: 0.25 }}>
-          <Typography variant="caption">换一张</Typography>
-        </Button>
-      )}
       <Typography variant="subtitle1" component="span" data-testid="result-count" sx={{ fontWeight: 600, whiteSpace: "nowrap" }}>
         {props.showViews ? `${props.regionCount} 段 · ${props.lineCount} 行` : `${props.lineCount} 行`}
       </Typography>

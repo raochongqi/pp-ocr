@@ -44,11 +44,8 @@ describe("ResultHead", () => {
     expect(screen.getByRole("checkbox", { name: "全选" })).toBeChecked();
   });
 
-  it("桌面 / 横屏才给「换一张」", () => {
-    const { unmount } = renderWithTheme(<ResultHead {...head({ showSwap: true })} />);
-    expect(screen.getByTestId("btn-swap")).toBeInTheDocument();
-    unmount();
-    renderWithTheme(<ResultHead {...head({ showSwap: false })} />);
+  it("结果头部没有「换一张」（用户 2026-12-12 定：横屏靠页签，竖屏靠下拉 / Esc）", () => {
+    renderWithTheme(<ResultHead {...head()} />);
     expect(screen.queryByTestId("btn-swap")).toBeNull();
   });
 });
