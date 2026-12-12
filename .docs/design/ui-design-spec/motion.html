@@ -27,9 +27,21 @@
   .a3 .bar { width: 160px; height: 3px; background: #ddd; position: relative; overflow: hidden; }
   .a3 .bar::after { content: ""; position: absolute; left: 0; top: 0; width: 42%; height: 3px; background: #333; animation: a3run 1400ms ease-in-out infinite; }
   @keyframes a3run { 0% { transform: translateX(-100%) } 100% { transform: translateX(240%) } }
-  /* A4 抽屉高度 */
-  .a4 .sheet2 { position: absolute; left: 0; right: 0; bottom: 0; height: 18px; background: #e6e6e6; border-top: 1px solid #999; animation: a4h 2200ms ease-out infinite; }
-  @keyframes a4h { 0%,20% { height: 18px } 45%,75% { height: 44px } 95%,100% { height: 18px } }
+  /* A4 抽屉升起：抽屉从 0 长到 2H/3，取景区被同一个布局量压缩 */
+  .a4 { width: 540px; }
+  .a4demo { display: flex; gap: 14px; align-items: flex-start; }
+  .mini2 { flex: 0 0 120px; height: 240px; border: 1px solid #999; display: flex; flex-direction: column; position: relative; overflow: hidden; background: #fff; }
+  .mini2 .bar2 { flex: 0 0 20px; background: #e6e6e6; border-bottom: 1px solid #999; font-size: 9px; display: flex; align-items: center; justify-content: center; }
+  .mini2 .stage2 { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; background: #fafafa; }
+  .mini2 .stage2 .cap2 { font-size: 10px; color: #777; }
+  .mini2 .drawer2 { flex: 0 0 auto; height: 0; background: #e6e6e6; border-top: 1px solid #999; animation: a4grow 2600ms ease-out infinite; }
+  @keyframes a4grow { 0%, 10% { height: 0 } 35%, 75% { height: 160px } 92%, 100% { height: 0 } }
+  .a4meta { flex: 1; min-width: 0; }
+  .track { height: 6px; background: #ddd; position: relative; margin: 2px 0 8px; }
+  .track i { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: #333; animation: a4track 2600ms ease-out infinite; }
+  @keyframes a4track { 0%, 10% { width: 0 } 35%, 75% { width: 100% } 92%, 100% { width: 0 } }
+  table.kf { border-collapse: collapse; font-size: 11px; width: 100%; }
+  table.kf th, table.kf td { border: 1px solid #ccc; padding: 3px 6px; text-align: left; }
   /* A5 下拉回弹 */
   .a5 .sheet2 { position: absolute; left: 0; right: 0; bottom: 0; height: 20px; background: #e6e6e6; border-top: 1px solid #999; animation: a5y 1800ms ease-out infinite; }
   @keyframes a5y { 0%,15% { transform: translateY(0) } 45% { transform: translateY(16px) } 60%,100% { transform: translateY(0) } }
@@ -93,10 +105,25 @@
   </div>
 
   <div class="card a4" data-anim="A4">
-    <h2>A4 抽屉高度</h2>
-    <div class="k">结果出现 / 窗口缩放</div>
-    <div class="demo"><div class="sheet2"></div></div>
-    <div class="cap">高度 · 220ms ease-out<br>拖动期间无补间</div>
+    <h2>A4 结果抽屉升起（抽屉 0 → 2H/3，同时取景区被压缩）</h2>
+    <div class="k">结果出现 · 竖屏 · 220ms ease-out</div>
+    <div class="a4demo">
+      <div class="mini2">
+        <div class="bar2">顶栏</div>
+        <div class="stage2"><span class="cap2">图片（被压缩）</span></div>
+        <div class="drawer2"></div>
+      </div>
+      <div class="a4meta">
+        <div class="track"><i></i></div>
+        <table class="kf">
+          <tr><th>关键时刻</th><th>抽屉</th><th>取景区</th></tr>
+          <tr><td>起帧 0ms</td><td>0</td><td>body（图占满）</td></tr>
+          <tr><td>中间 110ms</td><td>H/3</td><td>body − H/3（图正在被压）</td></tr>
+          <tr><td>末帧 220ms</td><td>2H/3</td><td>H/3 − 顶栏</td></tr>
+        </table>
+        <div class="cap">抽屉与取景区是**同一个布局量的两端**：取景区高 = body − 抽屉高。抽屉长多少，图就缩多少，不是抽屉盖在图上。<br>@360×800：抽屉 0 → 533、图 446 → 213；拖动期间无补间（跟手）。</div>
+      </div>
+    </div>
   </div>
 
   <div class="card a5" data-anim="A5">

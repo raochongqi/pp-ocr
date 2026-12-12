@@ -20,8 +20,6 @@
   .landscape { width: 800px; height: 360px; }
   .frame .stage { overflow: hidden; }
   .frame .stage .phimg { max-height: calc(100% - 32px); }
-  .safe-l, .safe-r { position: absolute; top: 0; bottom: 0; width: 24px; background: repeating-linear-gradient(45deg,#eee,#eee 4px,#f8f8f8 4px,#f8f8f8 8px); }
-  .safe-l { left: 0; } .safe-r { right: 0; }
   .card { width: 360px; border: 1px solid #999; background: #fff; padding: 10px 12px; font-size: 12px; }
   .card b { display: block; margin-bottom: 6px; }
   .card ul { margin: 0 0 0 16px; padding: 0; }
@@ -158,7 +156,7 @@
   </div>
 </div>
 
-<h2 class="sec">§5.4 小窗、矮窗、安全区、DPR</h2>
+<h2 class="sec">§5.4 小窗、矮窗、上下安全区、DPR</h2>
 <div class="row" data-sec="5.4">
   <div class="item">
     <div class="frame mini short">
@@ -180,17 +178,17 @@
       <div class="screen">
         <div class="wbar"><span class="name">PP-OCRv6</span><i class="dot"></i><span class="status">离线</span><span class="spacer"></span><span class="iconbtn">⋯</span><span class="iconbtn">☾</span></div>
         <div class="cols">
-          <div class="colL" style="position:relative"><div class="stage"><span class="safe-l"></span><div class="phimg" style="width:220px;height:200px"><span>图片占位</span></div></div></div>
-          <div class="colR" style="flex:0 0 320px;position:relative"><span class="safe-r"></span>
+          <div class="colL" style="position:relative"><div class="stage"><div class="phimg" style="width:220px;height:200px"><span>图片占位</span></div></div></div>
+          <div class="colR" style="flex:0 0 320px;position:relative">
             <div class="tabs2"><span>导入</span><span class="on">结果</span></div>
             <div class="shead"><span class="n">14</span><span>行</span><span class="sep"></span><span>1.82 s</span><span class="spacer"></span><span class="seg"><span class="on">段落</span><span>段内</span><span>行</span></span></div>
-            <div class="list"><div class="pblock"><div class="phead"><span class="tag">正文</span><span>9 行</span><span style="flex:1"></span><span class="chkbox"></span></div><div class="ptext">横屏时刘海在左右：两条安全区不让内容钻进去。</div></div></div>
+            <div class="list"><div class="pblock"><div class="phead"><span class="tag">正文</span><span>9 行</span><span style="flex:1"></span><span class="chkbox"></span></div><div class="ptext">横屏：内容按整宽排，左右不留白。</div></div></div>
             <div class="foot"><div class="btn">复制全部</div></div>
           </div>
         </div>
       </div>
     </div>
-    <div class="lbl">横屏安全区：左右各留一条安全区（斜纹处），内容不贴边；DPR 不影响布局（全部按 CSS px）。</div>
+    <div class="lbl">横屏：<b>左右安全区本轮不做</b>，内容按整宽排；只有上下让位（顶栏上边距、抽屉 / 页脚下边距）。DPR 不影响布局（全部按 CSS px）。</div>
   </div>
   <div class="item">
     <div class="frame narrow">
