@@ -15,8 +15,8 @@ trunk: main
 worktree_list:   git worktree list --porcelain
 worktree_remove: git worktree remove <dir>
 
-# 建 worktree 并挂依赖（不要每个 worktree 各装一份）
-worktree_create_ps1: cmd /c mklink /J "$env:WT\node_modules" "<主仓>\node_modules" & cmd /c mklink /J "$env:WT\src-tauri\target" "<主仓>\src-tauri\target"
+# 建 worktree 并挂 node_modules（Rust 的 target 不要共享，见下）
+worktree_create_ps1: git worktree add -b task/<slug> <dir> <base>; cmd /c mklink /J "<dir>\node_modules" "<主仓>\node_modules"
 ```
 
 worktree 根固定 `F:\programing\ocr2_wt\<slug>`。删除分支另做 `git branch -d task/<slug>`。
@@ -97,17 +97,15 @@ ref_exts: ts tsx rs css json md ps1 html
 
 `.docs/design/ui-design-spec/`（spec.md / mock.html / motion.html / edges.html / DESIGN.lock）在 `ui-design-spec` 任务合并后生效；
 此前本节写“本轮无外观改动”。
-### worktree 的依赖目录（重要）
+### worktree 的依赖目录（重要，2026-12-12 修订）
 
-每个 worktree **不单独安装依赖**，一律用 junction 指向主仓：
+**node_modules 用 junction 共享；`src-tauri/target` 一律各自独立。**
 
 ```powershell
-New-Item -ItemType Directory -Force "$wt\src-tauri" | Out-Null
-cmd /c mklink /J "$wt\node_modules"          "F:\programing\ocr2\node_modules"
-cmd /c mklink /J "$wt\src-tauri\target"     "F:\programing\ocr2\src-tauri\target"
+cmd /c mklink /J "$wt\node_modules" "F:\programing\ocr2\node_modules"
 ```
 
-- `node_modules` 一份约 200 MB、`npm ci` 要 8 分钟；每个 worktree 各装一份纯属浪费。
-- `src-tauri\target` 一份十几个 GB、冷编 8–10 分钟，更不该复制。
-- 代价：两个 worktree 同时跑 cargo 会在共享 target 的锁上排队（正确但变慢）；依赖版本改了的任务要么用独立 target，要么串行跑。
-- **删除 worktree 前先确认这些是 junction**：对 junction 做 `Remove-Item -Recurse` 会删到主仓里去。用 `git worktree remove`，它会自己处理。
+- `node_modules` 一份约 200 MB、`npm ci` 要 8 分钟；各装一份纯属浪费。前提是 `package.json`/`package-lock.json` 没改——**改了依赖的任务必须自己装一份**（先 `cmd /c rmdir "$wt\node_modules"` 再 `npm ci`）。
+- **`src-tauri/target` 绝不能共享**：cargo 的指纹按源码内容算，两条分支的 Rust 代码不同，共享一个 target 会让彼此的产物反复失效——A 编译完 B 要全量重编，反过来再一遍，每次 8–10 分钟。外加共享时两个 cargo 会在锁上排队。独立 target 各占十几 GB，但磁盘够用。
+- 想省重复编译就用 `sccache`（跨 target 复用编译结果），而不是共享 target 目录。
+- **删除 worktree 前先确认 junction**：对 junction 做 `Remove-Item -Recurse` 会删到主仓里去。用 `git worktree remove`；要单独删 junction 用 `cmd /c rmdir <路径>`（只删链接，不删内容）。
