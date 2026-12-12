@@ -393,6 +393,26 @@ H4(P3，不打回) 脚本 `.DESCRIPTION` 写「纯底色白屏 1–2 档」，�
 
 回传：2026-12-13T00:1x 已用 send_message 发给 `crash-owner`，投递确认 `messageId=e8d22f5f-4edf-418a-86ac-e0d014b57156`。
 
+### 3.4 第 4 轮（2026-12-13T00:2x）
+
+判定：可合并
+P0：0　P1：0　P2：0　P3：1（不打回）
+
+已测：
+  C2（重跑口径）  本轮只改注释与文档：`git diff 927223c..HEAD -- scripts/reentry-probe.ps1` 只有第 12 行一行注释（「1–2 档」→「0–2 档」），没有代码变动；`[System.Management.Automation.Language.Parser]::ParseFile` 语法错误 0。第 3 轮已用同一份判据代码跑过红/绿（修复版 4/4 ok、mutant 2/2 blank），不重复占设备。
+  C5 话术核对  `(Get-Content scripts/reentry-probe.ps1).Count` = 175 ↔ §2.1「175 行」✓；任务文档末字节 10 ✓；`### 1.8 参考与交付` 全文唯一 ✓；§2.8 表 #1–#6 连成一张、样本量说明在表后 ✓；§4 的「F3 明细」写明 `f3-mutant-5556.txt` 只取 run 1–4，与该文件实际内容（run 5 = 1 档、run 6–10 为换装后的乱跑）一致 ✓。
+  C1 验收对账  §1.7 六行拍板列 + 表下两段（原话照抄 / 「任务1＝本任务」标明来自 lead 22:1x 的转达、待 §5 补清单）——G4 的对应关系现在如实标注，不再是隐含解释 ✓。
+  C6/C7/D1/C8  本轮无代码与外观改动，沿用第 1–3 轮结论（`npm test` 33 files/220 passed、`npx tsc --noEmit` exit 0；外观：无）。
+
+H1/H2/H3/H4：四条都改了，按行核过（轮次说明 / 拍板来源标注 / 末字节 10 / 「0–2 档」）。
+
+残留（P3，不打回）：`.docs/tasks/q07-startup-crash.md:424` 行末多了一个反引号（「…补不了。」），渲染成一个孤立字符，顺手删掉即可。
+
+最重的一条：无 P0/P1/P2 项。代码侧（`MainActivity.kt` 一行 + 新增 `reentry-probe.ps1`）与验收侧（§1.7 六条、拍板与偏离记录、F3 红/绿对照）都已实测过，可合并。
+修完回看：无（合并后由 lead 在主干复跑门禁）。
+
+回传：2026-12-13T00:2x 已用 send_message 发给 `crash-owner`，投递确认 `messageId=7b86a9a1-056f-4095-8347-91daa18cbe15`。
+
 ---
 
 ## §4 修复记录
@@ -408,19 +428,3 @@ H4(P3，不打回) 脚本 `.DESCRIPTION` 写「纯底色白屏 1–2 档」，�
 | F5(P1) 热区措辞矛盾 | §2.5 第 8 条改成「先改后申报」+ lead 追认可改 + 偏离另走 §1.1.1 裁定；删掉「已在 §1.3 申报」 | 文档 | 不适用（文档项） |
 | F6(P2) 行数 | §2.1 改成脚本真实行数（第 1 轮 167；第 3 轮补注释后 175，已同步） | 文档与实物一致 | 不适用 |
 | F7(P2) 末尾换行 | `MainActivity.kt` 末尾补回 `\n`（实测末两字节 125,10） | `git diff` 不再出现 `\ No newline at end of file` | 不适用 |
-| F8(P2) 样本量 | §2.8 指标 2/3 的判定列补一句：10 轮序列 + 20 次冷启动**不足以**把「1/4 概率」这类随机故障排除干净；这条只证明「按该序列跑 10 次没崩」，不是概率结论 | 文档 | 不适用 |
-
-**F3 明细（第 2 轮 G1 更正后）**
-
-- 等待值两个组都是 `-BackWaitSeconds 0`。
-- **修复版**（`ppocr-fixed-x86_64-release.apk`，含 `exitApp`）：5554 10 轮 **ok=10 / blank=0**（画面 0.9–4.4 s，每轮「返回后 pid 为空」）——`evidence/f3-fixed.txt`。
-- **mutant**（22:39 的 `app-universal-debug.apk`，`MainActivity.kt:24` 改回 `finish()`）：8 轮 **blank=8 / ok=0**。
-  - 5554 的 4 轮：`evidence/f3-mutant.txt`。
-  - 5556 的 4 轮：`evidence/f3-mutant-5556.txt` —— **只取 run 1–4**（blank，返回后 pid 存活）。该文件 run 5 是第 5 轮（1 档颜色），run 6–10 是这次会话里换装 release 包之后的乱跑（`冷启动pid` 为空、26/31/7 档），**不计入 mutant 证据**，原样留着供核对。
-- **三个必须说清的限定**：
-  1. mutant 只有 8 轮不是 10 轮：会话中途两个 AVD 被清掉、`adb devices` 为空（环境事实，不是选择）。
-  2. **mutant 是 debug 包、修复版是 release 包**——不是同类对比，只说明「同一脚本、同一等待值能把这两种实现分开」。
-  3. 判据含义以脚本注释为准（`RustWebView` 是否存在 / 内容区颜色档数 / 顶层是不是本应用）。
-- **5556 侧没有干净的修复版 @0s 对照**：那次跑发生在 `adb install` 之前，5 条被记成 blank 的轮次其实是 mutant 特征（返回后 pid 存活 + 41 档启动器）；随后 `Medium_Phone_2` 一直 offline，补不了。`evidence/f3-5556-unstable-run-after-install.txt` 原样留着，别当对照用。
-
----
