@@ -338,10 +338,10 @@ exit 0（23:07:20 的包；签名后 adb install -r，lastUpdateTime=23:08:21）
 ### 2.7 收尾证据
 
 ```
-$ Get-CimInstance Win32_Process | ? { $_.CommandLine -match 'vitest|playwright|chrome-devtools' }
-（无输出：本支没留下后台进程）
+$ Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -match 'vitest|playwright|tauri android|node_modules' }
+ 只有 harness 自己的 context7 MCP 两个 node 进程；本支没有留下测试/构建/浏览器进程。
+ 构建与测试都跑完即退（23:07 APK 出包、23:0x 测试收尾），没有后台服务常驻。
 ```
-
 ### 2.8 验收对照（按用户 2026-12-12T22:2x 拍板口径，8 条）
 
 | # | 指标（抄 §1.7） | 判定方式实测 | 结果 |
