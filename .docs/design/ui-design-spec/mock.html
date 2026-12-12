@@ -1,0 +1,293 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>UI 布局与功能规格 · 样张（PP-OCRv6）</title>
+<link rel="stylesheet" href="wire.css">
+<style>
+  /* 线框样张：只表达布局。颜色/字号/圆角/阴影一律由 MUI 默认主题决定。 */
+  .frame.phone, .frame.desk, .frame.landscape { border: 0; outline: 1px solid #777; }
+  /* 取景区裁边与图片等比适配的占位：与真实 .stage 的 overflow:hidden 一致 */
+  .frame .stage { overflow: hidden; }
+  .frame .stage .phimg { max-height: calc(100% - 32px); }
+  .frame.landscape { width: 800px; height: 360px; }
+  .rowwrap { display: flex; flex-wrap: wrap; gap: 30px; align-items: flex-start; margin-bottom: 34px; }
+  .rowtitle { flex: 1 0 100%; font-size: 13px; font-weight: 600; color: #333; border-bottom: 1px solid #ccc; padding-bottom: 6px; }
+  .shead.narrow { flex: 0 0 auto; flex-wrap: wrap; height: auto; padding: 6px 14px; row-gap: 6px; }
+  .scrim { position: absolute; inset: 0; background: rgba(0,0,0,.25); }
+  .popover { position: absolute; right: 12px; top: 56px; width: 272px; background: #fff; border: 1px solid #777; box-shadow: 0 8px 24px rgba(0,0,0,.2); }
+  .pop-head { height: 38px; display: flex; align-items: center; justify-content: space-between; padding: 0 14px; border-bottom: 1px solid #ddd; font-weight: 600; }
+  .pop-row { display: flex; align-items: center; justify-content: space-between; padding: 11px 14px; border-top: 1px solid #eee; }
+  .pop-row .k { font-size: 13px; }
+  .pop-row .h { font-size: 11px; color: #777; margin-top: 3px; }
+  .switch { width: 40px; height: 22px; border-radius: 11px; background: #666; position: relative; }
+  .switch i { position: absolute; top: 2px; right: 2px; width: 18px; height: 18px; border-radius: 50%; background: #fff; }
+  .errbar { position: absolute; left: 0; right: 0; top: 54px; height: 34px; background: #f0e2e0; border-bottom: 1px solid #d8b9b5; display: flex; align-items: center; }
+  .errbar .m { flex: 1; padding-left: 16px; font-size: 12px; color: #7a3b33; }
+  .errbar .c { padding: 0 16px; font-size: 12px; color: #7a3b33; }
+  .cam { position: absolute; inset: 0; background: #111; display: flex; align-items: center; justify-content: center; color: #eee; }
+  .cam .tick2 { position: absolute; width: 18px; height: 18px; border: 1px solid rgba(255,255,255,.7); }
+  .cam .tick2.tl { left: 18px; top: 18px; border-right: 0; border-bottom: 0; }
+  .cam .tick2.tr { right: 18px; top: 18px; border-left: 0; border-bottom: 0; }
+  .cam .tick2.bl { left: 18px; bottom: 100px; border-right: 0; border-top: 0; }
+  .cam .tick2.br { right: 18px; bottom: 100px; border-left: 0; border-top: 0; }
+  .cam .camb { position: absolute; left: 0; right: 0; bottom: 0; height: 86px; display: flex; align-items: center; justify-content: space-between; padding: 0 22px; background: linear-gradient(rgba(0,0,0,0), rgba(0,0,0,.6)); }
+  .cam .shutter { width: 62px; height: 62px; border-radius: 50%; border: 2px solid #eee; display: flex; align-items: center; justify-content: center; }
+  .cam .shutter i { width: 46px; height: 46px; border-radius: 50%; background: #eee; }
+  .cam .cap { font-size: 13px; }
+  .cam .ph { width: 40px; }
+  .cam .hint2 { position: absolute; top: 20px; left: 0; right: 0; text-align: center; font-size: 12px; color: rgba(255,255,255,.8); }
+  .tabs2 { display: flex; border-bottom: 1px solid #777; flex: 0 0 auto; }
+  .tabs2 span { flex: 1; text-align: center; padding: 9px 0; font-size: 12px; color: #666; border-right: 1px solid #ddd; }
+  .tabs2 span:last-child { border-right: 0; }
+  .tabs2 span.on { background: #e6e6e6; color: #222; font-weight: 600; }
+  .runblock { height: 300px; display: flex; flex-direction: column; border-top: 1px solid #777; background: #fff; flex: 0 0 300px; }
+  .runblock .rh { height: 40px; display: flex; align-items: center; gap: 8px; padding: 0 16px; border-bottom: 1px solid #ddd; font-size: 12px; }
+  .runblock .sep2 { width: 1px; height: 12px; background: #ccc; }
+  .runbar { margin: 18px 16px; height: 3px; background: #ddd; position: relative; overflow: hidden; }
+  .runbar::after { content: ""; position: absolute; top: 0; left: 0; width: 42%; height: 3px; background: #888; }
+  .runfoot { margin-top: auto; border-top: 1px solid #ddd; padding: 10px 14px; }
+  .ghostbtn { border: 1px solid #999; background: #fff; height: 40px; display: flex; align-items: center; justify-content: center; font-size: 13px; color: #555; }
+  body.solo { background: #fff; padding: 0; }
+  body.solo .banner, body.solo .legend, body.solo .rowtitle { display: none; }
+  body.solo .rowwrap { display: block; margin: 0; }
+  body.solo .frameWrap { margin: 0; }
+  body.solo .frameLabel { display: none; }
+</style>
+</head>
+<body>
+<div class="banner">
+  <h1>UI 布局与功能规格 · 样张（PP-OCRv6）</h1>
+  <p>竖屏用底部抽屉（A），横屏与桌面用左右两栏 + 右栏「导入 / 结果」页签（B）。这是线框：只表示布局、层级和状态；颜色 / 字号 / 圆角 / 阴影由 MUI 默认主题决定，本文一个都不定。</p>
+</div>
+
+<div class="rowwrap" id="r-portrait">
+  <div class="rowtitle">竖屏 · 360 × 800（A：底部抽屉）</div>
+  <div class="frameWrap" id="v-picker">
+    <div class="frameLabel">选择器</div>
+    <div class="frame phone"><div class="screen">
+      <div class="wbar"><span class="name">PP-OCRv6</span><i class="dot"></i><span class="status">离线</span><span class="spacer"></span><span class="iconbtn">⋯</span><span class="iconbtn">☾</span></div>
+      <div class="stage" style="height:446px;flex:0 0 446px">
+  <span class="corner tl"></span><span class="corner tr"></span><span class="corner bl"></span><span class="corner br"></span>
+  <div class="phimg" style="width:300px;height:200px;flex-direction:column;gap:10px"><div style="font-size:20px">＋</div><div><b>此处放置图片</b></div><div style="font-size:12px;color:#888">从相册选择，或拖进来</div></div>
+</div>
+      <div class="panel" style="height:300px;display:flex;flex-direction:column">
+  <div class="improw" style="min-height:74px"><span class="ic">◎</span><span class="mid"><div class="t">拍照</div><div class="s">对准纸张，自动框选</div></span><span class="chev">›</span></div>
+  <div class="improw" style="min-height:74px"><span class="ic">▤</span><span class="mid"><div class="t">从相册选择</div><div class="s">PNG · JPG · WEBP</div></span><span class="chev">›</span></div>
+  <div class="improw" style="min-height:74px"><span class="ic">▣</span><span class="mid"><div class="t">从剪贴板粘贴</div><div class="s">截图后直接粘进来</div></span><span class="chev">›</span></div>
+  <div class="hint" style="flex:1">默认轻量模型，识别每张约 1 秒；可在设置里切到标准模型。</div>
+</div>
+    </div></div>
+  </div>
+  <div class="frameWrap" id="v-running">
+    <div class="frameLabel">识别中</div>
+    <div class="frame phone"><div class="screen">
+      <div class="wbar"><span class="name">PP-OCRv6</span><i class="dot"></i><span class="status">离线</span><span class="spacer"></span><span class="iconbtn">⋯</span><span class="iconbtn">☾</span></div>
+      <div class="stage" style="height:446px;flex:0 0 446px">
+  <span class="corner tl"></span><span class="corner tr"></span><span class="corner bl"></span><span class="corner br"></span>
+  <div class="phimg" style="width:240px;height:400px;position:relative">
+    <span>图片占位</span>
+    <span style="position:absolute;left:14%;top:10%;width:52%;height:7%;border:1px solid #888"></span>
+    <span style="position:absolute;left:14%;top:24%;width:68%;height:50%;border:1px solid #888"></span>
+  </div>
+</div>
+      <div class="runblock">
+        <div class="rh"><b>识别中</b><span class="sep2"></span><span>预计 1—2 秒</span></div>
+        <div class="runbar"></div>
+        <div class="runfoot"><div class="ghostbtn">取消识别</div></div>
+      </div>
+    </div></div>
+  </div>
+  <div class="frameWrap" id="v-result">
+    <div class="frameLabel">结果（抽屉占 2/3）</div>
+    <div class="frame phone"><div class="screen">
+      <div class="wbar"><span class="name">PP-OCRv6</span><i class="dot"></i><span class="status">离线</span><span class="spacer"></span><span class="iconbtn">⋯</span><span class="iconbtn">☾</span></div>
+      <div class="stage" style="height:213px;flex:0 0 213px">
+  <span class="corner tl"></span><span class="corner tr"></span><span class="corner bl"></span><span class="corner br"></span>
+  <div class="phimg" style="width:132px;height:167px;position:relative">
+    <span>图片占位</span>
+    <span style="position:absolute;left:14%;top:10%;width:52%;height:7%;border:1px solid #888"></span>
+    <span style="position:absolute;left:14%;top:24%;width:68%;height:50%;border:1px solid #888"></span>
+  </div>
+</div>
+      <div class="sheet" style="height:533px">
+        <div class="handle"><i></i></div>
+        <div class="shead"><span class="n">14</span><span>行</span><span class="sep"></span><span>1.82 s</span><span class="spacer"></span><span class="seg"><span class="on">段落</span><span>段内</span><span>行</span></span><span class="chkbox"></span><span>全选</span></div>
+        <div class="list"><div class="pblock"><div class="phead"><span class="tag">标题</span><span>2 行</span><span style="flex:1"></span><span>展开</span><span class="chkbox"></span></div><div class="ptext">关于调整园区门禁时段的通知各入驻单位：</div></div>
+  <div class="pblock"><div class="phead"><span class="tag">正文</span><span>9 行</span><span style="flex:1"></span><span>展开</span><span class="chkbox"></span></div><div class="ptext">经研究决定，自 2026 年 6 月 1 日起，东门与北门的开放时间统一调整为 06:30—22:00，其余时间请由南门刷卡通行。</div></div>
+  <div class="pblock"><div class="phead"><span class="tag">正文</span><span>3 行</span><span style="flex:1"></span><span>展开</span><span class="chkbox"></span></div><div class="ptext">特此通知 后勤保障部 2026 年 5 月 20 日</div></div>
+  <div class="pblock"><div class="phead"><span class="tag">正文</span><span>2 行</span><span style="flex:1"></span><span>展开</span><span class="chkbox"></span></div><div class="ptext">抄送：园区物业、安保部 张贴于各楼栋大厅</div></div></div>
+        <div class="foot"><div class="btn">复制全部</div></div>
+      </div>
+    </div>
+    <div style="position:absolute;left:0;right:0;top:267px;border-top:1px dashed #888"></div>
+    <div style="position:absolute;right:6px;top:248px;font-size:10px;color:#555;background:#fff;padding:0 3px">抽屉顶边 = 内容高 × 1/3</div>
+    </div>
+  </div>
+</div>
+
+<div class="rowwrap" id="r-panes">
+  <div class="rowtitle">横屏 · 800 × 360（B：左右两栏，右栏页签）</div>
+  <div class="frameWrap" id="v-landscape">
+    <div class="frameLabel">结果</div>
+    <div class="frame landscape"><div class="screen">
+      <div class="wbar"><span class="name">PP-OCRv6</span><i class="dot"></i><span class="status">离线</span><span class="spacer"></span><span class="iconbtn">⋯</span><span class="iconbtn">☾</span></div>
+      <div class="cols">
+        <div class="colL"><div class="stage" >
+  <span class="corner tl"></span><span class="corner tr"></span><span class="corner bl"></span><span class="corner br"></span>
+  <div class="phimg" style="width:280px;height:380px;position:relative">
+    <span>图片占位</span>
+    <span style="position:absolute;left:14%;top:10%;width:52%;height:7%;border:1px solid #888"></span>
+    <span style="position:absolute;left:14%;top:24%;width:68%;height:50%;border:1px solid #888"></span>
+  </div>
+</div></div>
+        <div class="colR" style="flex:0 0 320px">
+          <div class="tabs2"><span>导入</span><span class="on">结果</span></div>
+          <div class="shead narrow"><span class="n">14</span><span>行</span><span class="sep"></span><span>1.82 s</span><span class="spacer"></span><span class="seg"><span class="on">段落</span><span>段内</span><span>行</span></span><span class="chkbox"></span><span>全选</span></div>
+          <div class="list"><div class="pblock"><div class="phead"><span class="tag">标题</span><span>2 行</span><span style="flex:1"></span><span>展开</span><span class="chkbox"></span></div><div class="ptext">关于调整园区门禁时段的通知各入驻单位：</div></div>
+  <div class="pblock"><div class="phead"><span class="tag">正文</span><span>9 行</span><span style="flex:1"></span><span>展开</span><span class="chkbox"></span></div><div class="ptext">经研究决定，自 2026 年 6 月 1 日起，东门与北门的开放时间统一调整为 06:30—22:00，其余时间请由南门刷卡通行。</div></div></div>
+          <div class="foot"><div class="btn">复制全部</div></div>
+        </div>
+      </div>
+    </div></div>
+  </div>
+</div>
+
+<div class="rowwrap" id="r-desktop">
+  <div class="rowtitle">桌面 · 1280 × 800（B：同上，右栏 40%）</div>
+  <div class="frameWrap" id="v-desk-import">
+    <div class="frameLabel">选择器（导入页签）</div>
+    <div class="frame desk"><div class="screen">
+      <div class="wbar"><span class="name">PP-OCRv6</span><i class="dot"></i><span class="status">离线</span><span class="spacer"></span><span class="iconbtn">⋯</span><span class="iconbtn">☾</span></div>
+      <div class="cols">
+        <div class="colL"><div class="stage" >
+  <span class="corner tl"></span><span class="corner tr"></span><span class="corner bl"></span><span class="corner br"></span>
+  <div class="phimg" style="width:300px;height:200px;flex-direction:column;gap:10px"><div style="font-size:20px">＋</div><div><b>此处放置图片</b></div><div style="font-size:12px;color:#888">选择文件、粘贴，或拖进来</div></div>
+</div></div>
+        <div class="colR" style="flex:0 0 512px">
+          <div class="tabs2"><span class="on">导入</span><span>结果</span></div>
+          <div style="flex:1;min-height:0;display:flex;flex-direction:column"><div class="panel" style="height:100%;display:flex;flex-direction:column">
+  <div class="improw" style="min-height:74px"><span class="ic">◎</span><span class="mid"><div class="t">拍照</div><div class="s">对准纸张，自动框选</div></span><span class="chev">›</span></div>
+  <div class="improw" style="min-height:74px"><span class="ic">▤</span><span class="mid"><div class="t">选择文件</div><div class="s">PNG · JPG · WEBP</div></span><span class="chev">›</span></div>
+  <div class="improw" style="min-height:74px"><span class="ic">▣</span><span class="mid"><div class="t">从剪贴板粘贴</div><div class="s">截图后直接粘进来</div></span><span class="chev">›</span></div>
+  <div class="hint" style="flex:1">默认轻量模型，识别每张约 1 秒；可在设置里切到标准模型。</div>
+</div></div>
+        </div>
+      </div>
+    </div></div>
+  </div>
+  <div class="frameWrap" id="v-desk-result">
+    <div class="frameLabel">结果（结果页签）</div>
+    <div class="frame desk"><div class="screen">
+      <div class="wbar"><span class="name">PP-OCRv6</span><i class="dot"></i><span class="status">离线</span><span class="spacer"></span><span class="iconbtn">⋯</span><span class="iconbtn">☾</span></div>
+      <div class="cols">
+        <div class="colL"><div class="stage" >
+  <span class="corner tl"></span><span class="corner tr"></span><span class="corner bl"></span><span class="corner br"></span>
+  <div class="phimg" style="width:280px;height:380px;position:relative">
+    <span>图片占位</span>
+    <span style="position:absolute;left:14%;top:10%;width:52%;height:7%;border:1px solid #888"></span>
+    <span style="position:absolute;left:14%;top:24%;width:68%;height:50%;border:1px solid #888"></span>
+  </div>
+</div></div>
+        <div class="colR" style="flex:0 0 512px">
+          <div class="tabs2"><span>导入</span><span class="on">结果</span></div>
+          <div class="shead"><span class="iconbtn" style="height:24px;font-size:12px">换一张</span><span class="n">14</span><span>行</span><span class="sep"></span><span>1.82 s</span><span class="spacer"></span><span class="seg"><span class="on">段落</span><span>段内</span><span>行</span></span><span class="chkbox"></span><span>全选</span></div>
+          <div class="list"><div class="pblock"><div class="phead"><span class="tag">标题</span><span>2 行</span><span style="flex:1"></span><span>展开</span><span class="chkbox"></span></div><div class="ptext">关于调整园区门禁时段的通知各入驻单位：</div></div>
+  <div class="pblock"><div class="phead"><span class="tag">正文</span><span>9 行</span><span style="flex:1"></span><span>展开</span><span class="chkbox"></span></div><div class="ptext">经研究决定，自 2026 年 6 月 1 日起，东门与北门的开放时间统一调整为 06:30—22:00，其余时间请由南门刷卡通行。</div></div>
+  <div class="pblock"><div class="phead"><span class="tag">正文</span><span>3 行</span><span style="flex:1"></span><span>展开</span><span class="chkbox"></span></div><div class="ptext">特此通知 后勤保障部 2026 年 5 月 20 日</div></div>
+  <div class="pblock"><div class="phead"><span class="tag">正文</span><span>2 行</span><span style="flex:1"></span><span>展开</span><span class="chkbox"></span></div><div class="ptext">抄送：园区物业、安保部 张贴于各楼栋大厅</div></div></div>
+          <div class="foot"><div class="btn">复制全部</div></div>
+        </div>
+      </div>
+    </div></div>
+  </div>
+</div>
+
+<div class="rowwrap" id="r-overlay">
+  <div class="rowtitle">覆盖层 · 竖屏 360 × 800</div>
+  <div class="frameWrap" id="v-settings">
+    <div class="frameLabel">设置浮层</div>
+    <div class="frame phone">
+      <div class="screen">
+        <div class="wbar"><span class="name">PP-OCRv6</span><i class="dot"></i><span class="status">离线</span><span class="spacer"></span><span class="iconbtn">⋯</span><span class="iconbtn">☾</span></div>
+        <div class="stage" style="height:446px;flex:0 0 446px">
+  <span class="corner tl"></span><span class="corner tr"></span><span class="corner bl"></span><span class="corner br"></span>
+  <div class="phimg" style="width:300px;height:200px;flex-direction:column;gap:10px"><div style="font-size:20px">＋</div><div><b>此处放置图片</b></div><div style="font-size:12px;color:#888">从相册选择，或拖进来</div></div>
+</div>
+        <div class="panel" style="height:300px;display:flex;flex-direction:column">
+  <div class="improw" style="min-height:74px"><span class="ic">◎</span><span class="mid"><div class="t">拍照</div><div class="s">对准纸张，自动框选</div></span><span class="chev">›</span></div>
+  <div class="improw" style="min-height:74px"><span class="ic">▤</span><span class="mid"><div class="t">从相册选择</div><div class="s">PNG · JPG · WEBP</div></span><span class="chev">›</span></div>
+  <div class="improw" style="min-height:74px"><span class="ic">▣</span><span class="mid"><div class="t">从剪贴板粘贴</div><div class="s">截图后直接粘进来</div></span><span class="chev">›</span></div>
+  <div class="hint" style="flex:1">默认轻量模型，识别每张约 1 秒；可在设置里切到标准模型。</div>
+</div>
+      </div>
+      <div class="scrim"></div>
+      <div class="popover">
+        <div class="pop-head"><span>设置</span><span style="font-weight:400;color:#777;font-size:12px">完成</span></div>
+        <div class="pop-row" style="border-top:0"><div><div class="k">识别模型</div><div class="h">轻量快 2—3 倍，标准更准</div></div><div class="seg"><span class="on">轻量</span><span>标准</span></div></div>
+        <div class="pop-row"><div><div class="k">版面识别</div><div class="h">关闭后只显示行视图</div></div><div class="switch"><i></i></div></div>
+      </div>
+    </div>
+  </div>
+  <div class="frameWrap" id="v-camera">
+    <div class="frameLabel">相机取景</div>
+    <div class="frame phone">
+      <div class="cam">
+        <div class="hint2">对准纸张，框内自动取景</div>
+        <span class="tick2 tl"></span><span class="tick2 tr"></span><span class="tick2 bl"></span><span class="tick2 br"></span>
+        <div class="camb"><span class="cap">关闭</span><span class="shutter"><i></i></span><span class="ph"></span></div>
+      </div>
+    </div>
+  </div>
+  <div class="frameWrap" id="v-error">
+    <div class="frameLabel">错误条（结果态）</div>
+    <div class="frame phone">
+      <div class="screen">
+        <div class="wbar"><span class="name">PP-OCRv6</span><i class="dot"></i><span class="status">离线</span><span class="spacer"></span><span class="iconbtn">⋯</span><span class="iconbtn">☾</span></div>
+        <div class="stage" style="height:213px;flex:0 0 213px">
+  <span class="corner tl"></span><span class="corner tr"></span><span class="corner bl"></span><span class="corner br"></span>
+  <div class="phimg" style="width:132px;height:167px;position:relative">
+    <span>图片占位</span>
+    <span style="position:absolute;left:14%;top:10%;width:52%;height:7%;border:1px solid #888"></span>
+    <span style="position:absolute;left:14%;top:24%;width:68%;height:50%;border:1px solid #888"></span>
+  </div>
+</div>
+        <div class="sheet" style="height:533px">
+          <div class="handle"><i></i></div>
+          <div class="shead"><span class="n">14</span><span>行</span><span class="sep"></span><span>1.82 s</span><span class="spacer"></span><span class="seg"><span class="on">段落</span><span>段内</span><span>行</span></span><span class="chkbox"></span><span>全选</span></div>
+          <div class="list"><div class="pblock"><div class="phead"><span class="tag">标题</span><span>2 行</span><span style="flex:1"></span><span>展开</span><span class="chkbox"></span></div><div class="ptext">关于调整园区门禁时段的通知各入驻单位：</div></div>
+  <div class="pblock"><div class="phead"><span class="tag">正文</span><span>9 行</span><span style="flex:1"></span><span>展开</span><span class="chkbox"></span></div><div class="ptext">经研究决定，自 2026 年 6 月 1 日起，东门与北门的开放时间统一调整为 06:30—22:00，其余时间请由南门刷卡通行。</div></div></div>
+          <div class="foot"><div class="btn">复制全部</div></div>
+        </div>
+      </div>
+      <div class="errbar"><span class="m">剪贴板里没有图片</span><span class="c">关闭</span></div>
+    </div>
+  </div>
+</div>
+
+<div class="legend">
+  <h2>怎么读这几帧</h2>
+  <ol>
+    <li>竖屏：取景区在最上面；选择器态下面是固定高的导入面板（重新识别此图片 / 拍照 / 从相册选择 / 从剪贴板粘贴 + 提示）；结果态换成占 2/3 的抽屉，抽屉顶边正好落在内容高的 1/3。</li>
+    <li>抽屉头部：段数与行数、本次耗时、三段视图切换（段落 / 段内 / 行）、全选；底部是复制全部。</li>
+    <li>横屏与桌面：左图右栏；右栏顶部两个页签（导入 / 结果），结果到达后自动切到结果页签；切回导入可以在结果还在的情况下换图。</li>
+    <li>右栏宽按比例：clamp(320px, 40%, 560px) —— 横屏 800 宽时 320，桌面 1280 时 512；栏窄时头部折成两行。</li>
+    <li>覆盖层：设置浮层（点遮罩或「完成」关闭）、相机取景（关闭 / 快门）、错误条（贴在顶栏下方，可关闭）。</li>
+  </ol>
+  <p style="margin-top:10px;color:#555">单屏直出：地址后加 <code>?view=v-result</code> 只显示那一帧（1:1，便于截图比对）。可用 id：v-picker、v-running、v-result、v-landscape、v-desk-import、v-desk-result、v-settings、v-camera、v-error。</p>
+</div>
+
+<script>
+  (function () {
+    var m = /[?&]view=([\w-]+)/.exec(location.search);
+    if (!m) return;
+    document.body.classList.add("solo");
+    var keep = document.getElementById(m[1]);
+    var all = document.querySelectorAll(".frameWrap");
+    for (var i = 0; i < all.length; i++) { if (all[i] !== keep) all[i].style.display = "none"; }
+    var rows = document.querySelectorAll(".rowwrap");
+    for (var j = 0; j < rows.length; j++) { if (!rows[j].contains(keep)) rows[j].style.display = "none"; }
+  })();
+</script>
+</body>
+</html>

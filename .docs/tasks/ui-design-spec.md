@@ -92,6 +92,9 @@ worktree：`F:/programing/ocr2_wt/ui-design-spec`
 - R8 结果态的抽屉高 = 视口高 × 2/3，抽屉顶边落在视口 1/3 处；顶栏以下凡是没被抽屉占掉的高度都给取景区 [→ 用户原话 2026-12-12T09:2x]
 - R9 现有实现的 55% 抽屉比例与 503 的上限都属于「要改的现状」，不得写进规格当基线 [→ 用户原话 2026-12-12T09:2x「现有实现本来就需要改进」]
 - R10 抽屉收起时（选择器 / 识别中）抽屉高为 0，取景区 = 视口高 − 顶栏 − 选图区 [→ 用户原话 2026-12-12T09:11]
+- R11 形态按「平台 + 方向」分流：手机竖屏用底部抽屉（A），手机横屏与桌面用左右两栏 + 右栏「导入 / 结果」页签（B）；右栏宽按比例，不写死固定值 [→ 用户原话 2026-12-12T09:52]
+- R12 三等分的基数是应用自身内容区高（CSS 布局视口高），不是含系统栏的物理屏；抽屉 = 2/3、顶区 = 1/3，顶区含顶栏 [→ 用户原话 2026-12-12T10:00 左右]
+- R13 导入入口的可用项与文案只看平台，不看形态：横屏手机上仍然是相机 / 相册 / 剪贴板 [→ 用户原话 2026-12-12T10:05 左右]
 
 外观：待批
 
@@ -139,7 +142,7 @@ worktree：`F:/programing/ocr2_wt/ui-design-spec`
 - **改成按方向分流要动的 5 处**：
   - ① `useIsWide`（`src/App.tsx:106`）换成返回形态（底部抽屉 / 左右分栏）的判定，输入改成方向 + 平台，监听 `resize` 与 `orientationchange`；
   - ② `wide` 的 9 个使用点：`src/App.tsx:805`（下拉手势只在抽屉形态绑定）、`:849`（effect 依赖）、`:1066`–`:1069`（抽屉高与底层 padding）、`:1072`（sheet 样式）、`:1116`（把手渲染）、`:1136`（`desktop` prop）、`:1211`（两套 render 分支）；
-  - ③ 「形态」与「平台」拆开：`desktop` 这个 prop 现在还兼管文案「选择文件 / 从相册选择」（`src/App.tsx:549`）与「换一张」按钮（`src/App.tsx:595`），横屏手机上该显示哪个文案要单独定；
+  - ③ 「形态」与「平台」拆开：`desktop` 这个 prop 现在同时喂三件事——文案「选择文件 / 从相册选择」（`src/App.tsx:549`）、「换一张」按钮（`src/App.tsx:595`）、以及头部布局。拆法：`form`（drawer / panes）管布局与「换一张」，`platform`（android / desktop）管文案与导入入口项，`desktop` 这个 prop 删掉；`SheetBody` 按内容拆成 `ImportPanel` 与 `ResultPanel` 两个组件（对应规格 §2.3 与 §2.4–§2.6）。横屏手机的文案由 `platform=android` 决定，仍是「从相册选择」。【已于 2026-12-12T10:05 由用户拍板】
   - ④ 写死的尺寸：右栏 452（`src/styles.css:272`）、选图区 300（`src/App.tsx:102`、`:1168`）——横屏手机上右栏占 56%，得按形态给比例或上限；
   - ⑤ 安全区只算了上下（`src/App.tsx:782`、`:787`、`:798`），横屏时刘海在左右，`env(safe-area-inset-left/right)` 没处理；且这段只在挂载时跑一次（`src/App.tsx:800`），旋转后不重算。
 ### 1.3 范围
@@ -151,6 +154,7 @@ worktree：`F:/programing/ocr2_wt/ui-design-spec`
 - 禁止触碰：`src/**`、`src-tauri/**`、`e2e/**`、`index.html`、`package.json`、`package-lock.json`、`vite.config.ts`、`vitest.config.ts`、`playwright.config.ts`、`tsconfig.json`、`tsconfig.node.json`、`.docs/STATUS.md`（lead 收尾改）、`.docs/tasks/migrate-repo.md`。
 - 预计时长：6 小时；止损：12 小时（超 2 倍报 lead）。
 - 影响面：无接口与数据格式变化；新增文本文件 8 个（全在 `.docs/design/` 与 `scripts/`），不触发重构条件；`.docs/design/ui-design-spec/` 首次有内容。
+- 规格写法：比例为主（2/3、1/3、40%），像素只在换算示例里出现一次并标注是 360×800 的推导值；视觉规格（颜色 / 字体 / 字号 / 圆角 / 阴影）一律不写。
 
 ### 1.4 结构动作（宏观）
 
@@ -194,7 +198,7 @@ worktree：`F:/programing/ocr2_wt/ui-design-spec`
 
 | # | 指标 | 来源 | 判定方式 | 前提 | 拍板 |
 |---|---|---|---|---|---|
-| 1 | 覆盖无遗漏：源码里数得出来的界面事实（7 个组件 + 4 个 keyframes + 25 个状态 + 具名常量与阈值）在规格里都有对应条目 | [→ 用户原话 2026-12-11T23:41] | `pwsh -NoProfile -File scripts/check-design-coverage.ps1` → 末行 `覆盖 100%`，exit 0 | 工作区 `src/App.tsx`、`src/styles.css` 未改动；pwsh 7 | 未拍板 |
+| 1 | 覆盖无遗漏：源码里数得出来的界面事实（7 个组件 + 4 个 keyframes + 24 个状态 + 3 个具名常量）在规格里都有对应条目 | [→ 用户原话 2026-12-11T23:41] | `pwsh -NoProfile -File scripts/check-design-coverage.ps1` → 末行 `覆盖 100%`，exit 0 | 工作区 `src/App.tsx`、`src/styles.css` 未改动；pwsh 7 | 未拍板 |
 | 2 | 规格不含视觉规格：没有颜色值、字号、字重、字体、圆角、阴影 | [→ 用户原话 2026-12-11T23:50] | `Select-String -Path .docs/design/ui-design-spec/spec.md -Pattern 'font-size|font-weight|font-family|border-radius|box-shadow|#[0-9a-fA-F]{3,6}'` → 0 命中 | 同上 | 未拍板 |
 | 3 | 样张真视口：`mock.html` 每个屏/态都能按 360×800 与 1280×800 单屏直出，页面不出现横向滚动 | [→ 用户原话 2026-12-11T23:41] | 逐帧量 `document.documentElement.scrollWidth` 与 `frame.getBoundingClientRect()` → 表 n/n | 本机 Chrome；`?view=` 可用 | 未拍板 |
 | 4 | 用户通读通过：四类内容（静态组件 / 动画 / 界面变换 / 边界处理）都在，且没有他不想要的视觉规格 | [→ 用户原话 2026-12-11T23:41] | 用户打开 `spec.md` 与 `mock.html` 后给原话（「可以」或指出缺什么） | 用户本人在场 | 未拍板 |
