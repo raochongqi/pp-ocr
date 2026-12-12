@@ -43,8 +43,7 @@ worktree：`F:/programing/ocr2_wt/ui-design-spec`
 - `.docs/investigations/mui-webview-compat.md` —— MUI v5/v6/v7 与 9.6.0 在 Chrome 69 上的兼容结论与两个必须避开的前提。
 - `src/App.tsx`、`src/styles.css`、`src/lib/result.ts` —— 现有界面与纯逻辑（搬迁后逐字节来自 ocr1）。
 
-完成判据（逐字，用户原话）：
-「包含所有静态组件、动画、界面变换、ui的边界处理」
+完成判据：「包含所有静态组件、动画、界面变换、ui的边界处理」（逐字，用户原话）
 ```
 
 ## §1 任务书与规划
