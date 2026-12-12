@@ -62,7 +62,7 @@ export function TopBar(props: TopBarProps) {
           minHeight: `${props.contentH + props.topInset}px !important`,
           pt: `${props.topInset}px`,
           px: 2.5,
-          gap: 1.25,
+          "& > *:not(:last-of-type)": { mr: 1.25 },
           position: "relative",
           overflow: "hidden",
         }}

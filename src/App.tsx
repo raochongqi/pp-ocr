@@ -508,7 +508,7 @@ export default function App() {
   const neverResult = (
     <Box
       data-testid="result-never"
-      sx={{ flex: 1, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 1.5, p: 2 }}
+      sx={{ flex: 1, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", p: 2, "& > *:not(:last-of-type)": { mb: 1.5 } }}
     >
       <Typography variant="body2" color="text.secondary" data-testid="result-never-text">
         还没有识别结果

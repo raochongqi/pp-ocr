@@ -60,8 +60,10 @@ export function topBarColor(theme: Theme): string {
  */
 export function systemBars(input: { topBar: string; page: string }): SystemBars {
   return {
-    // 状态栏留透明：app bar 的底色一直画到屏幕边，图标压在它上面
-    status: 0,
+    // 状态栏刷顶栏同色：Android 8（API 26）上窗口不让 edge-to-edge，透明的状态栏区域会露出
+    // 系统的不透明底（实测是一条黑带）；刷成顶栏同色后视觉上一整块蓝。Android 15 起该设置被
+    // 系统忽略，app bar 自己的底色照旧画到屏幕边，两者不冲突。
+    status: colorToInt(input.topBar),
     // 导航栏给页面底色：三键导航下系统会画一层不透明底，透明会露出一条深色带（真机见过）
     nav: colorToInt(input.page),
     statusLight: isLightColor(input.topBar),

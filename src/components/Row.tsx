@@ -36,7 +36,7 @@ export function Row(props: RowProps) {
       sx={{
         display: "flex",
         alignItems: "center",
-        gap: 1,
+        "& > *:not(:last-of-type)": { mr: 1 },
         px: 1.25,
         py: 0.5,
         borderBottom: 1,

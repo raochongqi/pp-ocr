@@ -41,7 +41,7 @@ export function SettingsPopover(props: SettingsPopoverProps) {
             完成
           </Button>
         </Box>
-        <Box sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", px: 1.75, py: 1.375, borderTop: 1, borderColor: "divider", gap: 2 }}>
+        <Box sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", px: 1.75, py: 1.375, borderTop: 1, borderColor: "divider", "& > *:not(:last-of-type)": { mr: 2 } }}>
           <Box>
             <Typography variant="body2">识别模型</Typography>
             <Typography variant="caption" color="text.secondary" sx={{ whiteSpace: "nowrap" }}>
@@ -67,7 +67,7 @@ export function SettingsPopover(props: SettingsPopoverProps) {
             </ToggleButton>
           </ToggleButtonGroup>
         </Box>
-        <Box sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", px: 1.75, py: 1.375, borderTop: 1, borderColor: "divider", gap: 2 }}>
+        <Box sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", px: 1.75, py: 1.375, borderTop: 1, borderColor: "divider", "& > *:not(:last-of-type)": { mr: 2 } }}>
           <Box>
             <Typography variant="body2">版面识别</Typography>
             <Typography variant="caption" color="text.secondary">

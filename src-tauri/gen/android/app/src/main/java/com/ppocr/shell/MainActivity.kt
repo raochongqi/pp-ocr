@@ -3,6 +3,7 @@ package com.ppocr.shell
 import android.os.Bundle
 import android.view.View
 import androidx.activity.OnBackPressedCallback
+import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
@@ -11,7 +12,11 @@ import androidx.core.view.WindowInsetsCompat
 class MainActivity : TauriActivity() {
   override fun onCreate(savedInstanceState: Bundle?) {
     // 全平台 edge-to-edge（用户 2026-12-12 S1 裁决）：内容画到系统栏底下，让位高度由 systemInsetsCss 报给前端
-    enableEdgeToEdge()
+    // 状态栏两个 scrim 都给全透明：API 26–28 上 enableEdgeToEdge 默认会画一层不透明 scrim，
+    // 把 app bar 画到状态栏底下的效果盖掉（平板实测：顶部永远是一条 24 CSS 黑条）
+    enableEdgeToEdge(
+      statusBarStyle = SystemBarStyle.auto(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT)
+    )
     // enableEdgeToEdge 在 API 26–28 只改 systemUiVisibility，窗口仍被系统排在状态栏之下；
     // 再显式要一次 decorFitsSystemWindows=false，让窗口自己画到系统栏底下
     WindowCompat.setDecorFitsSystemWindows(window, false)

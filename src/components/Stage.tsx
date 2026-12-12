@@ -55,7 +55,7 @@ function EmptyState(props: { android: boolean; availableW: number }) {
           flexDirection: "column",
           alignItems: "center",
           justifyContent: "center",
-          gap: 1.25,
+          "& > *:not(:last-of-type)": { mb: 1.25 },
           px: 2,
         }}
       >

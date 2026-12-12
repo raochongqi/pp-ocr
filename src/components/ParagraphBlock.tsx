@@ -56,7 +56,7 @@ export function ParagraphBlock(props: ParagraphBlockProps) {
       <Box
         data-testid="para-head"
         onClick={canExpand ? props.onToggleExpand : undefined}
-        sx={{ display: "flex", alignItems: "center", gap: 1, cursor: canExpand ? "pointer" : "default" }}
+        sx={{ display: "flex", alignItems: "center", cursor: canExpand ? "pointer" : "default", "& > *:not(:last-of-type)": { mr: 1 } }}
       >
         <Box sx={{ border: 1, borderColor: props.region.class === "doc_title" ? "error.light" : "primary.light", borderRadius: 1, px: 0.625 }}>
           <Typography variant="caption" color={props.region.class === "doc_title" ? "error" : "primary"}>
