@@ -115,6 +115,11 @@ worktree：`F:/programing/ocr2_wt/mui-rewrite`
 
 （据此：页签条维持设计件的 36，不采用 MUI 默认 48。实现走主题级 `MuiTabs`/`MuiTab` `styleOverrides` 的 `minHeight`，不用内联 sx。）
 
+用户原话（2026-12-12T17:0x，答虚线放置区以设计件还是规格为准）：
+「这个按文字稿」
+
+（据此：虚线放置区尺寸以 `spec.md` 文字为准——宽 `min(70%, 300)`、高 `宽 × 3/4`（4:3）；不采用 `mock.html` 帧里的 300×200（3:2）。这是「设计件优先」通则的一个例外，由用户明确指定。）
+
 ## §1 任务书与规划
 
 ### 1.0 定级与目标
@@ -666,6 +671,62 @@ $ check-alignment.ps1 … --design-lock … --verify-refs → 25 条要求全部
 - **未修（旧）**：`src/App.css` 死文件、`vite.config.ts` 的 esbuild target 在 Vite 8 被忽略——沿用上轮记录。
 - **已解决（上一轮的 TODO）**：相机层 / 设置浮层开着时按返回，按 D4 先关浮层，不再挂待裁定。
 
+## 2.10 第 5 轮（S1 + 空态三态 + 逐帧视觉审计）
+
+触发：用户 2026-12-12T16:3x 选 S1（全平台 edge-to-edge + 原生 insets）、T16:36 定结果页签空态、T16:2x 追问「难道没有过视觉审计吗」、T17:0x 定页签条 36。原话在 §0。
+
+### 2.10.1 S1：全平台 edge-to-edge + 原生 insets
+
+| 位置 | 改动 | 钉住它的测试 | 真机/浏览器实测 |
+|---|---|---|---|
+| `MainActivity.kt` | 恢复 `enableEdgeToEdge()`；新增 `systemInsetsCss()`：按「窗口 inset − 内容视图在窗口里的偏移」算要再让出的高度，除 density 换成 CSS px | — | 5556 返回 `{top:24,bottom:48}`；5554 返回 `{top:0,bottom:0}`（系统已让位） |
+| `src-tauri/src/lib.rs` | 新增只读命令 `system_insets`（`SystemInsets { top, bottom }`，CSS px）与 android JNI 取 `int[2]` | `ipc.test.ts`「system_insets 不带参数」 | 同上 |
+| `src/ipc.ts` | `COMMANDS.systemInsets` + `SystemInsets` 类型（注明 CSS px）+ `systemInsets()` | 同上 | — |
+| `src/lib/layout.ts` | `topBarH = 上边距 + 内容高`（竖屏 48 / 横屏 40）；`contentH = 视口 − 上 − 下`；`bodyH = contentH − 内容高`；insets 采信门槛（`上+下 ≥ 视口高/2` 时整组不采信） | `layout.test.ts` 19 条（含 800 无栏 / 728 有栏 / 横屏 40 / 越界降级两条） | 5556：顶栏 72、contentH 843；浏览器 800×360：顶栏 40、body 320 |
+| `src/components/TopBar.tsx` | props 从 `height` 改成 `contentH` + `topInset`；`min-height = contentH + topInset`、`padding-top = topInset` | `TopBar.test.tsx`（72 / 40 两条） | 5556 实测 72 = 24 + 48 |
+| `src/lib/system-bars.ts` | 状态栏透明（app bar 画到屏幕边）、导航栏给页面底色（三键导航下系统会画不透明底，透明会露深色带） | `system-bars.test.ts` 6 条 | 5556 截图：底部 48 CSS 与页面同色 |
+
+### 2.10.2 结果页签三态（用户 2026-12-12T16:36「a可以」）
+
+判定抽成 `src/lib/result-pane.ts` 的 `resolveResultPane({ screen, lineCount })`，四种呈现在两处（抽屉 / 右栏）共用：
+
+| 状态 | 条件 | 呈现 |
+|---|---|---|
+| 没识别过 | `screen !== 'result'` | 一句「还没有识别结果」+ 一个「去导入」按钮（点了切导入页签），不给数字、不给复制按钮 |
+| 识别完 0 行 | `screen === 'result'` 且 0 行 | `ResultList` 的「没有识别到文字」，复制全部禁用；**不渲染结果头**（不显示「0 行 0 s」） |
+| 有行 | `screen === 'result'` 且行数 > 0 | 正常列表 |
+| 抽屉收起 | 竖屏选择器态 | 抽屉不渲染（`Sheet` 的 open 门控，上一轮已修） |
+
+测试：`lib/result-pane.test.ts` 4 条 + `integration/shell.test.tsx`「没识别过时…」1 条（真正点到「去导入」并断言页签切换）。
+
+### 2.10.3 逐帧视觉审计（九帧）
+
+截图：`.dsh-tmp/mui-rewrite/audit/design-*.png`（设计件 1:1）与 `impl-*.png`（实现），视口严格照设计件（360×800 / 800×360 / 1280×800，DPR 1）。看图助手是一次性只读子代理，输入自包含（路径 + 视口 + 「只比布局、不比颜色字号」，不读任务文档）。
+
+**审计表（助手回的原始表，节选判定列）**：
+
+| 帧 | 必须修的布局差 | 处置 |
+|---|---|---|
+| 全部九帧 | 顶栏 54 vs 实现 48（竖屏）/ 40（横屏桌面） | **已批偏离**：S1 裁决，等用户看截图确认 |
+| v-landscape / v-desk-* | 右栏页签条 36 vs 48 | **已修**：主题级 `MuiTabs`/`MuiTab` `styleOverrides.minHeight = 36` + 收上下 padding，实测 tab 高 36 |
+| v-settings | 模型段控 84×25 vs 81×73（竖排了）、浮层高 163 vs 199 | **已修段控**：`flexShrink: 0` + 标签不折行，实测 97×29（浮层高度随之回落，未再逐像素比） |
+| v-camera | 顶部提示「对准纸张，框内自动取景」与四角取景框整块缺失；快门不居中 | **已修**：补提示、补四角（2.125μ 角标、2.25μ 内距）、快门改居中（flex 居中 + 右侧占位） |
+| v-running | 状态行/进度条整体下移 ~180px（实现把 running 块放到底部，设计件给 300 高） | **待修**：要改 running 块的高度来源，牵动「导入面板自适应」那条裁决，等用户/lead 定 |
+| v-result / v-desk-result | 分组 4 组 vs 2 组、「展开」4/4 vs 1/2 | **不修**：组数是演示夹具（2 段 14 行）、「展开」只在溢出时出现（§2.7 的既定行为），都属等价 |
+| v-picker / v-desk-import | 虚线放置区 300×200（设计件）vs 252×189（实现，按 §2.2 的 min(70%, 300px) × 3/4） | **待裁定**：设计件自己与规格算式不一致（mock 画 300×200 = 3:2，规范写 min(70%,300) 且高 = 宽×3/4），我不自行选 |
+| 多帧 | 行分隔线：设计件首行有上边线、末行有下边线；实现用 MUI 的「项间分隔」 | **待修（小）**：属边框样式，一处 `sx` 可解，排在这轮之后 |
+| v-picker | 行内左右留白 16 设计件 vs 20/28 实现；底部说明折成两行 | **待修（小）**：px 1.75 → 2 与文案宽度，两处一起改 |
+
+**还没做的**：v-error 的浏览器截图没拍成（demo 模式不会报错，复制失败也没触发），错误条目前只有 jsdom 用例 + 真机「剪贴板里没有图片」的证据；下次用真机拍这一帧。
+
+### 2.10.4 设备状态变更记录（必须复原）
+
+| 设备 | 改了什么 | 为什么 | 复原 |
+|---|---|---|---|
+| emulator-5556 | `wm size 2400x1080` + `wm density 480` | 想拍 800×360 CSS 的横屏 | **已复原**（`wm size reset` / `wm density reset`，回到 1080×2400 / 420）。中途用户看到「应用塌成一条」就是这个 override 造成的，不是应用 bug；已复测竖屏正常（顶栏 72 = 24+48、contentH 843） |
+| emulator-5554 | `pm clear`（清应用数据）、`pm grant CAMERA` | 清态拍初始截图 / 测相机层 | 保留（属应用数据，不影响设备） |
+
+以后横屏一律 `settings put system user_rotation 1` 真转屏，不用 `wm size`。
 ### 2.9.7 本轮涉及到的验收（其余条目不变）
 
 | # | 指标 | 本轮实测 | 结果 |
@@ -1075,6 +1136,18 @@ landscape: topbar{h:78} side{w:320} resultHead{w:319,h:68}（320 栏宽下折成
 | spec 同步改写 | `spec.md` 17 处（见 §4.2 第 5 条） | `check-alignment --design-lock` 仍 exit 0 | — |
 
 5. **设计件已按用户 2026-12-12 裁决改写**：`spec.md` 改了 17 处——换一张移除（§2.5 §3.2）、导入面板自适应（§1.1 §0.3 §2.3 §5.3）、安全区运行时读 env 且三等分基数改成内容高（§0.2 §5.4 §5.9 §7.4）。这些不是我自己发挥，是用户当天的裁决；改完 `check-alignment --design-lock` 仍 exit 0（锁只锁 mock.html）。
+### 4.7 第 5 轮（回应第 4 轮审查 F21–F28）
+
+| F | 改了什么 | 钉住它的测试 | 证据 |
+|---|---|---|---|
+| F21(P1) 验收 7 证据第三次不成立 | §2.8 第 7 行与 §2.9.7 第 7 行改成与 §1.7 第 7 条同一句：「唯一命中是实现文件里说明『为什么不用它』的注释，没有一处使用」 | — | 复跑 `Select-String -Path src/theme.ts,src/App.tsx -Pattern 'CssVarsProvider|colorSchemes|InitColorSchemeScript|nativeColor'` → 1 条命中 `src/theme.ts:8`（注释），与改写后的话一致 |
+| F22(P1) 删掉 `installMicrotaskCompat(window)` 全绿 | `lib/compat.test.ts` 新增「main.tsx 在挂载 React 之前真的调用了补齐函数」：读源码断言调用存在且 `createRoot` 在它之后 | 新增用例 | 变异：删掉 main.tsx 那一行 → 该用例红（`expected -1 to be greater than -1`） |
+| F23(P2) §2.8 数字过期 | §2.8 第 1/2/5/6 行回填为 33 files / 214 tests、90.58·85.38·87.05·93.58、44 条交互、`layout.test.ts` 19 条 | — | 与 §2.10.5 的门禁输出一致 |
+| F24(P2) `0` 的来历写错 | §2.8 第 8 行与 `style-guard.test.ts` 的注释改成「`0` 只出现在 `insets` 的兜底上，D3/S1 之后源码里没有 `env()`」 | `lib/style-guard.test.ts` 绿 | `Select-String -Pattern 'safe-area\|env\(' src/**` 只剩注释 |
+| F25(P2) spec 只改一半 | `spec.md` §5.9 / §7.4 的「运行时读 env()」改成「全平台 edge-to-edge、原生上报、前端不读 env」；本轮 S1 又把顶栏改成 48/40 + 上边距 | — | `check-alignment --design-lock --verify-refs` exit 0 |
+| F26(P3) 变异表归属写错 | §2.9.2 第 3 条改成「`integration/theme.test.tsx` 红（lib 那 5 条绿）」 | — | 与审核者的复现一致 |
+| F27(P3) 用例里留死 prop | 删掉 `Foot.test.tsx` / `Sheet.test.tsx` 工厂里的 `safeBottom: 0` | 两个文件仍绿 | `tsc --noEmit` 0 |
+| F28(P3) 取消后被在飞识别拽回结果 | **不改（范围外）**：`reset()` 不取消在飞请求是既有行为，独立立项；本轮只在 §2.10.6 记一笔 | — | — |
 ### 4.6 第 4 轮（三条新裁决 + 中断接管）
 
 起点是抢救提交 `0988eb2`（当时编译不过：`src/ipc.test.ts` 还在传旧字段 `color`，而 `ipc.ts` 已改成 `status` / `nav`）。逐项处置：
