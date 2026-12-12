@@ -1,13 +1,16 @@
 <#
 .SYNOPSIS
-  UI 设计规格覆盖核对：把源码里数得出来的界面事实与设计规格、样张对账。
+  UI 设计规格覆盖核对：源码事实 → 规格正文 → 样张，三段对账。
 
 .DESCRIPTION
-  做四件事：
-  1. 从 src/App.tsx 与 src/styles.css 抽出可机械枚举的界面事实——组件函数名、状态字段名、动画关键帧名、具名常量——逐条检查是否出现在设计规格 spec.md 里；
-  2. 从 spec.md 的 §4.2 抽出动效编号（A1…），检查动效样张 motion.html 里每条都有演示；
-  3. 从 spec.md 的 §3.2 抽出界面变换编号（T1…），检查 motion.html 里每条都有说明；
-  4. 从 spec.md 的 §5 抽出边界小节号（5.1…），检查边界样张 edges.html 里每节都有对应样张。
+  做三段检查：
+  1. 源码 → 规格：从 src/App.tsx 与 src/styles.css 抽出组件函数名、状态字段名、动画关键帧名、具名常量，逐条检查是否出现在 spec.md；
+  2. 规格 → 样张：按脚本里写死的期望集合（A1–A12、T1–T6、5.1–5.8）检查 spec.md 里都有对应条目，且
+     motion.html / edges.html 里都有落点；
+  3. 汇总：任何一条没落点都算遗漏。
+
+  期望集合写死在脚本里，不从 spec.md 抽。这样「删掉规格里的条目」不会自动变绿——删了会红。
+  加新动效 / 变换 / 边界小节时，先改下面的 $EXPECTED_* 列表，再补样张。
 
   这个脚本只核对「有没有写到、有没有对应样张」，不判断「写得对不对」。行为是否正确仍由人读规格判断。
 
@@ -22,8 +25,8 @@
   → 覆盖 100%，退出码 0
 
 .EXAMPLE
-  pwsh -NoProfile -File scripts/check-design-coverage.ps1 -Spec .docs/design/ui-design-spec/spec.md
-  → 指定另一份规格做比对
+  pwsh -NoProfile -File scripts/check-design-coverage.ps1 -Spec .dsh-tmp/spec-mutated.md
+  → 用一份改动过的规格做比对，用来验证脚本本身会不会红
 
 .OUTPUTS
   末行是汇总：全中时为「覆盖 100%」，有漏项时为「覆盖 n/m：…」。退出码 0 全覆盖、1 有漏项、3 缺文件。
@@ -85,7 +88,11 @@ $specText = Read-Required $Spec "设计规格"
 $motionText = Read-Required $motionPath "动效样张"
 $edgesText = Read-Required $edgesPath "边界样张"
 
-# ── 一、源码事实 → 规格正文 ─────────────────────────────
+# 期望集合：规格里必须有的编号，以及样张里必须有的落点。改动规格时同步改这里。
+$EXPECTED_ANIMS = @("A1", "A2", "A3", "A4", "A5", "A6", "A7", "A8", "A9", "A10", "A11", "A12")
+$EXPECTED_TRANS = @("T1", "T2", "T3", "T4", "T5", "T6")
+$EXPECTED_SECS = @("5.1", "5.2", "5.3", "5.4", "5.5", "5.6", "5.7", "5.8")
+
 $sourceGroups = @(
   @{ Name = "组件"; Tokens = (Get-Tokens $appText '(?m)^function ([A-Z]\w*)') },
   @{ Name = "状态"; Tokens = (Get-Tokens $appText 'const \[(\w+), set') },
@@ -93,11 +100,16 @@ $sourceGroups = @(
   @{ Name = "常量"; Tokens = (Get-Tokens $appText 'const (WIDE|IMPORT_H|DRAWER_RATIO)\b') }
 )
 
-# ── 二、规格编号 → 样张 ─────────────────────────────────
+$specGroups = @(
+  @{ Name = "动效规格"; Tokens = $EXPECTED_ANIMS; Pattern = '\| {0} \|' },
+  @{ Name = "变换规格"; Tokens = $EXPECTED_TRANS; Pattern = '\| {0} \|' },
+  @{ Name = "边界规格"; Tokens = $EXPECTED_SECS; Pattern = '(?m)^### {0} ' }
+)
+
 $sampleGroups = @(
-  @{ Name = "动效样张"; Tokens = (Get-Tokens $specText '\| (A\d+) \|'); Text = $motionText; Attr = 'data-anim' },
-  @{ Name = "变换说明"; Tokens = (Get-Tokens $specText '\| (T\d+) \|'); Text = $motionText; Attr = 'data-trans' },
-  @{ Name = "边界样张"; Tokens = (Get-Tokens $specText '(?m)^### (5\.\d) '); Text = $edgesText; Attr = 'data-sec' }
+  @{ Name = "动效样张"; Tokens = $EXPECTED_ANIMS; Text = $motionText; Attr = 'data-anim' },
+  @{ Name = "变换说明"; Tokens = $EXPECTED_TRANS; Text = $motionText; Attr = 'data-trans' },
+  @{ Name = "边界样张"; Tokens = $EXPECTED_SECS; Text = $edgesText; Attr = 'data-sec' }
 )
 
 $total = 0
@@ -111,6 +123,19 @@ foreach ($g in $sourceGroups) {
     $inGroup++
     $total++
     $pattern = '(?<![\w-])' + [regex]::Escape($t) + '(?![\w-])'
+    if ($specText -match $pattern) { $hit++; $groupHit++ }
+    else { $missing += ("{0}：{1}" -f $g.Name, $t) }
+  }
+  Write-Output ("{0} {1}/{2}" -f $g.Name, $groupHit, $inGroup)
+}
+
+foreach ($g in $specGroups) {
+  $inGroup = 0
+  $groupHit = 0
+  foreach ($t in $g.Tokens) {
+    $inGroup++
+    $total++
+    $pattern = $g.Pattern -f [regex]::Escape($t)
     if ($specText -match $pattern) { $hit++; $groupHit++ }
     else { $missing += ("{0}：{1}" -f $g.Name, $t) }
   }

@@ -240,16 +240,16 @@ coverage: mock.html 九个帧（竖屏选择器/识别中/结果、横屏结果�
 
 | 文件 | 行数 | 为什么 |
 |---|---|---|
-| `.docs/design/ui-design-spec/spec.md` | 534 | 布局与功能规格：§0 视口与比例约定 / §1 三形态骨架 / §2 十五个组件 / §3 状态与迁移 / §4 动画 / §5 边界处理 / §6 样张索引 / §7 覆盖矩阵 / §8 未覆盖与八条暂定项 |
+| `.docs/design/ui-design-spec/spec.md` | 569 | 布局与功能规格：§0 视口与比例约定 / §1 三形态骨架 / §2 十五个组件 / §3 状态与迁移 / §4 动画 / §5 边界处理 / §6 样张索引 / §7 覆盖矩阵 / §8 未覆盖与八条暂定项 |
 | `.docs/design/ui-design-spec/mock.html` | 293 | 真视口线框样张，九帧；`?view=<id>` 单帧 1:1 直出。**这是用户过目并批准的那份** |
-| `.docs/design/ui-design-spec/motion.html` | 174 | 动效样张：A1–A12 每条一个可播放演示 + T1–T6 状态机表（用户尚未过目） |
-| `.docs/design/ui-design-spec/edges.html` | 264 | 边界样张：§5.1–§5.8 每节一个帧或卡片（用户尚未过目） |
+| `.docs/design/ui-design-spec/motion.html` | 173 | 动效样张：A1–A12 每条一个可播放演示 + T1–T6 状态机表（用户尚未过目） |
+| `.docs/design/ui-design-spec/edges.html` | 263 | 边界样张：§5.1–§5.8 每节一个帧或卡片（用户尚未过目） |
 | `.docs/design/ui-design-spec/wire.css` | 142 | 样张共用的线框样式（中性灰，不含视觉规格） |
 | `.docs/design/ui-design-spec/variant-a.html` | 157 | G1 骨架选项记录：A 现状延续（取景区 + 底部抽屉） |
-| `.docs/design/ui-design-spec/variant-b.html` | 162 | G1 骨架选项记录：B 结果整页 / 右栏页签 |
+| `.docs/design/ui-design-spec/variant-b.html` | 163 | G1 骨架选项记录：B 结果整页 / 右栏页签 |
 | `.docs/design/ui-design-spec/variant-c.html` | 133 | G1 骨架选项记录：C 上下可拖分栏 |
-| `.docs/design/ui-design-spec/DESIGN.lock` | 10 | 设计锁：路径 + sha256 + 视口 + 用户原话 |
-| `scripts/check-design-coverage.ps1` | 127 | 覆盖核对脚本：把源码里的组件 / 状态 / 动画 / 具名常量与规格对账 |
+| `.docs/design/ui-design-spec/DESIGN.lock` | 11 | 设计锁：路径 + sha256 + 视口 + 用户原话 |
+| `scripts/check-design-coverage.ps1` | 170 | 覆盖核对脚本：把源码里的组件 / 状态 / 动画 / 具名常量与规格对账 |
 | `.docs/tasks/ui-design-spec.md` | — | §1 任务书、§2 本结果 |
 
 - 最终采用：竖屏用 A（底部抽屉，抽屉 2/3、顶边 1/3），横屏与桌面用 B（左右两栏 + 右栏「导入 / 结果」页签）。`variant-*` 只是选项记录，不是定稿。
@@ -258,7 +258,7 @@ coverage: mock.html 九个帧（竖屏选择器/识别中/结果、横屏结果�
 
 - 本任务产出是文档与静态样张，不涉及应用逻辑 → 无新增单测，写明原因。
 - 三条替代验证：
-  1. **覆盖核对**：`pwsh -NoProfile -File scripts/check-design-coverage.ps1` → `覆盖 100%：64/64`、exit 0（组件 7/7、状态 24/24、动画 4/4、具名常量 3/3、动效样张 12/12、变换说明 6/6、边界样张 8/8）。
+  1. **覆盖核对**：`pwsh -NoProfile -File scripts/check-design-coverage.ps1` → `覆盖 100%：90/90`、exit 0（组件 7/7、状态 24/24、动画 4/4、具名常量 3/3、动效规格 12/12、变换规格 6/6、边界规格 8/8、动效样张 12/12、变换说明 6/6、边界样张 8/8）。脚本里的期望集合（A1–A12 / T1–T6 / 5.1–5.8）是**写死的**，不从 spec 自抽——删掉规格里的条目会红（实测：删 §4.2 的 A5 行 → `覆盖 89/90`、`动效规格：A5`、exit 1）。
   2. **无视觉规格混入**：`Select-String -Path .docs/design/ui-design-spec/spec.md -Pattern 'font-size|font-weight|font-family|border-radius|box-shadow|#[0-9a-fA-F]{3,6}'` → 0 命中。
   3. **样张真视口**：浏览器实测九帧尺寸与关键高度（表见 §2.4），页面 `scrollWidth = innerWidth`，帧内零溢出。
 - 变异：见 §2.5 第 1 条（对覆盖脚本做了一次变异）。
@@ -271,10 +271,13 @@ $ pwsh -NoProfile -File scripts/check-design-coverage.ps1
 状态 24/24
 动画 4/4
 常量 3/3
+动效规格 12/12
+变换规格 6/6
+边界规格 8/8
 动效样张 12/12
 变换说明 6/6
 边界样张 8/8
-覆盖 100%：64/64
+覆盖 100%：90/90
 exit 0
 ```
 
@@ -418,6 +421,64 @@ P0：3   P1：4   P2：1   P3：3（不打回）
 3. 浏览器 `?view=v-landscape` 量一次 `#v-landscape .shead` 高度（折没折）
 4. 一条新变异（例如把 §8.3 的某一条从正文删掉，看有没有任何东西会红——按 F6 目前的答案是不会，这一条修完应该会）
 
+### 第 2 轮复审（审核者 reviewer-1@2026-12-12T10:40+08:00）
+
+```
+判定：需修
+P0：0   P1：0   P2：4   P3：2
+
+已测（只重跑受影响项）：
+  C1 验收对账    第 1 轮 F1 / F3 已按原句回滚：§1.7 第 4 条恢复「用户通读通过…未拍板」，§2.8 第 4 条改「未达成」并写「本任务不宣告完成」；第 1–3 条改「没法验（未拍板）」，「4/4 达成」已删。过了
+  C2 变异抽查    2 条。① 改坏 `motion.html` 的 `data-anim="A5"` → 动效 11/12、覆盖 63/64、exit 1（红）。② 删掉 `spec.md` 第 311 行（§4.2 的 A5 整行）→ 动效 11/11、覆盖 100%（63/63）、exit 0（不红）——见 R2。两条都已 checkout，porcelain 空
+  C3 接线        motion / edges 由脚本读入并核对（M4 变红证明这段是活的）；DESIGN.lock 仍 exit 0，mock.html 未改、sha256 1fd9dd36…
+  C5 话术核对    §4.1 十一条逐条核：F5 头部高 40 ✓、F8 九张 1:1 PNG 实测 360×800 / 800×360 / 1280×800 ✓、F9 wire.css 55%→66.6667% ✓、F2 64 项 ✓、F6 §8.4 14 条 ✓、F1 与 124c8ed 原句逐字一致 ✓、F7 R11 已删「右栏宽按比例」✓
+  C6 复跑门禁    覆盖 100%：64/64 exit 0；check-alignment --verify-refs --design-lock exit 0；视觉规格正则 0 命中
+  C7 真机截图    九帧 1:1 PNG 齐，motion.png 1400×1200、edges.png 1400×1600；我另在浏览器逐帧量了九帧：stage 446/213、sheet 533、colR 320/512、页签 37、popover 272×163、errbar 34 —— 与第 1 轮逐项相同，wire.css 的改动对这九帧零影响
+  D1 设计一致    只重看受影响的两处：v-landscape（仍单行 40，spec 已改成与帧一致 ✓）、v-result（213/533 未变 ✓）。新样张：motion.html 12 张演示卡 + T1–T6 表、edges.html 8 节都有实体内容，配色全中性灰，时长与 §4.2 一致
+  C8 模块边界与抽象 仍无 src 改动、无跨模块 import；脚本仍是单入口；两份新 HTML 属文档产物，未新增运行时抽象
+
+最重的一条：新增的 motion.html / edges.html 没有写进 spec 的样张索引——下一任务只读 spec.md 的话，不知道有这两份。
+修完回看：① spec §6 补两行 + R2 那句「覆盖 100% 证明什么、不证明什么」；② R3 的处置是否已报 lead（它改不了，只能等重批或写进 §4.2）。
+```
+
+#### 对第 1 轮 F4 的更正（我的错，记在这里）
+
+- (b)「面板顶边 500、抽屉顶边 267，差 233」——**算错了**。`.base` 是 `display:flex; flex-direction:column` 且 `padding-bottom: var(--base-pad)`（`src/styles.css:144`、`:147`），垫层在底、面板在垫层之上：54 + 213 = **267** 就是面板顶边，原句「面板顶边与抽屉顶边重合」本来是对的。
+- (c)「下拉先露出 233 空白垫层」——**也错了**。下拉露出的是 267 往下的区域，正是面板；垫层在 567–800，下拉不会露到。
+- 只有 (a)「底层排布不变，只被抽屉压住那 300」漏了垫层这一条成立。owner 新写的 §5.4 式子（抽屉 = max(2H/3, 选图区)、取景区 = body − 抽屉、basePad = 抽屉 − 选图区、@360×800 面板 267–567 / 垫层 567–800）与实现逐项对得上，修得比我要求的还多，不算白改。
+
+#### P2（必须本支修掉）
+
+### 4.4 第 2 轮（对 §3 的 R1–R6）
+
+本轮 P0 全清，剩下的是「交接件与自证方向」的问题，逐条修掉：
+
+| R | 改了什么 | 钉住它的测试 | 变异证据 |
+|---|---|---|---|
+| R1 (P2) | `spec.md` §6 样张索引补 `motion.html` / `edges.html` 两行；下一任务只读 `spec.md` 也能找到这两份 | 覆盖脚本的样张三组 | — |
+| R2 (P2) | 覆盖脚本把期望集合**写死**（A1–A12 / T1–T6 / 5.1–5.8），并新增「规格里有编号」三组；不再从 spec 自抽 | `check-design-coverage.ps1` | 删 §4.2 的 A5 整行 → `覆盖 89/90`、`动效规格：A5`、exit 1（旧脚本在这一步是绿的） |
+| R3 (P2) | `spec.md` §6 注明「已批样张图注写『栏窄时折两行』与它自己的帧相反，以帧为准」；进 §4.2 第 3 条待 lead 裁定 | — | — |
+| R4 (P2) | `DESIGN.lock` 增 `depends:` 一行：`wire.css` 被引用但不在锁内、改它要先确认九帧零变化；§6 同一句归属说明 | — | — |
+| R5 (P3) | §2.1 行数更新（spec 569 / motion 173 / edges 263 / script 170 / variant-b 163 / lock 11） | — | — |
+| R6 (P3) | §4.2 第 4 条登记「§8.3 第 2 条措辞改动」 | — | — |
+
+- 第 2 轮审核者自己更正了第 1 轮 F4 的 (b)(c) 两条算错（`.base` 是 flex column + padding-bottom，面板顶边确实等于抽屉顶边）；本任务新写的 §5.4 式子与实现一致，无需再改。
+- 本轮没有动 `mock.html`，设计锁仍为 `1fd9dd36…`。
+
+
+**R1(P2)** `.docs/design/ui-design-spec/spec.md:415-427`（§6 样张索引） | repro: `Select-String -Path .docs/design/ui-design-spec/spec.md -Pattern 'motion\.html|edges\.html'` → 0 命中 | 期望: §6 是样张索引，四份样张都在表里，下一任务按编号取件 | 实际: 索引只有 mock.html 的九帧；motion.html 与 edges.html 在 spec.md 里一个字都没有，只出现在任务文档 §2.4 和脚本里 | 影响: spec.md 是下一任务的交接件，读它的人不会知道有一份 12 条动效演示和一份 8 节边界样张——F2 补的落点绕过了交接文档
+
+**R2(P2)** `scripts/check-design-coverage.ps1:98-100`、`.docs/tasks/ui-design-spec.md:261` | repro: 删掉 `.docs/design/ui-design-spec/spec.md:311`（§4.2 的 A5 行）后跑 `pwsh -NoProfile -File scripts/check-design-coverage.ps1` → `动效样张 11/11`、`覆盖 100%：63/63`、exit 0；跑完 `git checkout -- .docs/design/ui-design-spec/spec.md` | 期望: 「覆盖无遗漏」的判定方式能发现「规格漏掉一条动画」 | 实际: 动效 / 变换 / 边界三组的期望集合是从 spec.md 自己抽的（`\| (A\d+) \|`、`\| (T\d+) \|`、`^### (5\.\d) `），删一条规格要求，集合跟着变小，照样 100%。它证明的是「规格里写的都有样张」，不证明「源码里有的都写进了规格」 | 影响: §2.2 / §2.8 拿 64/64 当完成判据的证据，lead 会以为「动画已被数住」；要么把 A1–A12、T1–T6、5.1–5.8 的清单钉进脚本（缺一条就红），要么在 §2.2 / §2.8 把这句话写清
+
+**R3(P2)** `.docs/design/ui-design-spec/mock.html:274` | repro: 打开 mock.html 读图注第 4 条「栏窄时头部折成两行」，再看 v-landscape 帧（`#v-landscape .shead` 高 40、单行） | 期望: 已批样张内部不自相矛盾，且与 spec 的「不强制折」一致 | 实际: 图注仍写「折成两行」，帧是单行，spec 已改成「按内容自然折行」。文件被 DESIGN.lock 锁着，owner 不能直接改 | 影响: 谁再打开一次样张都会读到一句与画面相反的话。这条不该由 owner 自行结案——要么等下次重批时一并改图注，要么在 spec §6 注明「该句以帧为准」，并进 §4.2 待裁定
+
+**R4(P2)** `.docs/design/ui-design-spec/DESIGN.lock:1` | repro: `git diff ec6832b..HEAD --name-only` → 含 `wire.css`；锁里只写 `design: …/mock.html` 一个文件 | 期望: 已批样张的全部依赖一起受锁约束，或在锁 / 规格里写明哪些文件属于已批件 | 实际: 锁只覆盖 mock.html，而 mock.html `<link>` 了 wire.css；本轮改了 wire.css（55% → 66.6667%），`check-alignment` 仍报「设计锁一致」。我逐帧量过，渲染零变化（每帧都用 inline 高度盖掉），所以本轮无实际影响 | 影响: 下一轮再动 wire.css（比如把 `.sheet` 默认值再改一次、或改 `.phimg` 的边框），已批样张的渲染就跟着变，而锁仍然是绿的
+
+#### P3（不打回）
+
+- **R5(P3)** `.docs/tasks/ui-design-spec.md:243-246`：行数过期 —— spec.md 写 534、实测 562；motion.html 写 174、实测 173；edges.html 写 264、实测 263。
+- **R6(P3)** `.docs/design/ui-design-spec/spec.md:532`：§8.3 第 2 条的条文这轮被换了内容（「< 380 折两行」→「自然折行」）。方向是朝已批样张收敛，但它属于用户「暂定」过的八条之一，§4.2 没登记，建议补一行。
+
 ## §4 修复记录
 
 ### 4.1 第 1 轮（对 §3 的 F1–F11）
@@ -440,10 +501,12 @@ P0：3   P1：4   P2：1   P3：3（不打回）
 
 1. **F1 的来历**：lead 于 2026-12-12T10:14 指示把 §1.7 第 4 条改成「用户过目设计图后给出定稿原话」并填拍板（提交 `aeba504`），我照办。审核者判 P0：验收指标拍板后只能由用户提出变更。**已回滚**，事实以 §2.8 与本节为准。请 lead 报用户裁定——若用户确实只想看设计图、不看规格，需要他自己说一句，这一条才算数。
 2. **F2 的处置**：按审核者给的第二条路「写未验收 + 原因 → 由 lead 报用户」执行；同时补了 `motion.html` / `edges.html` 两份样张作为可复核的落点，但**没有把它们塞进已批的 `mock.html`**（改已批样张会触发重批，锁仍有效）。用户是否要看这两份、看过之后是否算「动画 / 边界」过目，由用户决定。
+3. **已批样张的一条图注与它自己的帧相反**（第 2 轮 R3）：`mock.html` 图注写「栏窄时头部折成两行」，但横屏帧实测头部高 40（单行）。文件被锁，本轮不改；规格 §6 已注明「以帧为准」，`spec` §2.5 也已改成「自然折行」。等下次重批时一并改图注——请 lead 记进裁定。
+4. **§8.3 第 2 条的措辞被改过**（第 2 轮 R6）：由「< 380 折两行」改成「按内容自然折行（320 宽实测仍一行）」，以便与已批样张一致。改的是这八条里第 2 条的字面，不是新增第九条；请 lead 知悉，用户若不同意再改回。
 
 ### 4.3 复审需重跑的最小集
 
-1. `pwsh -NoProfile -File scripts/check-design-coverage.ps1` → 应 64/64、exit 0
+1. `pwsh -NoProfile -File scripts/check-design-coverage.ps1` → 应 90/90、exit 0（期望集合写死在脚本里，删规格条目会红）
 2. `pwsh -NoProfile -File <技能目录>/scripts/check-alignment.ps1 .docs/tasks/ui-design-spec.md --verify-refs --design-lock .docs/design/ui-design-spec/DESIGN.lock` → 应 exit 0（`mock.html` 未改，锁仍有效）
 3. 浏览器 `mock.html?view=v-landscape` 量 `#v-landscape .shead` → 应仍为 40（单行），与 F5 的改法一致
 4. 新的变异：把 `edges.html` 的 `data-sec="5.3"` 改坏 → 应 `边界样张 7/8`、exit 1
