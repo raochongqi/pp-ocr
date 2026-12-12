@@ -18,9 +18,9 @@ const bar = (over: Partial<Parameters<typeof TopBar>[0]> = {}) => ({
 });
 
 describe("TopBar", () => {
-  it("顶栏高度按算出的值给，不被 MUI Toolbar 默认高度顶掉", () => {
-    renderWithTheme(<TopBar {...bar({ height: 54, safeTop: 0 })} />);
-    expect(screen.getByTestId("topbar-toolbar")).toHaveStyle({ height: "54px", minHeight: "54px" });
+  it("顶栏固定 64（MUI 默认手机 56，媒体查询会被 !important 压住）", () => {
+    renderWithTheme(<TopBar {...bar({ height: 64, safeTop: 0 })} />);
+    expect(getComputedStyle(screen.getByTestId("topbar-toolbar")).minHeight).toBe("64px");
   });
 
   it("显示应用名与状态文案", () => {

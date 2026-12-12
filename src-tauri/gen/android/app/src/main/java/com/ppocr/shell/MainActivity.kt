@@ -2,14 +2,24 @@ package com.ppocr.shell
 
 import android.os.Bundle
 import android.view.View
-import androidx.activity.enableEdgeToEdge
+import androidx.activity.OnBackPressedCallback
 
 class MainActivity : TauriActivity() {
   override fun onCreate(savedInstanceState: Bundle?) {
-    enableEdgeToEdge()
     super.onCreate(savedInstanceState)
     instance = this
+    onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+      override fun handleOnBackPressed() {
+        if (!nativeBack()) finish()
+      }
+    })
   }
+
+  /**
+   * 返回键交给前端决定：前端能处理时返回 true 并投递 `app-back` 事件，
+   * 处理不了（例如已经停在下拉不出抽屉的选择器态）返回 false，由 Activity 交还系统。
+   */
+  private external fun nativeBack(): Boolean
 
   companion object {
     /** 当前实例，供 Rust 侧设置系统栏配色。 */

@@ -49,9 +49,9 @@ export function TopBar(props: TopBarProps) {
       <Toolbar
         disableGutters
         data-testid="topbar-toolbar"
-        // MUI Toolbar 自带 sm / landscape 的 min-height，且是后置媒体查询；行内样式才压得住
-        style={{ minHeight: props.height, height: props.height }}
         sx={{
+          // MUI 默认手机 56 / 桌面 64，媒体查询会压过普通 sx；固定 64（用户 2026-12-12 定）
+          minHeight: "64px !important",
           pt: `${props.safeTop}px`,
           px: 2.5,
           gap: 1.25,

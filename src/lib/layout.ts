@@ -47,12 +47,14 @@ export type Layout = {
   basePad: number;
   /** 竖屏选择器 / 识别中态取景区高 = body − 导入面板实测高 */
   pickerStageH: number;
+  /** 导入面板矮屏上限 = 内容区 2/3（超过就滚动） */
+  importMaxH: number;
   /** 下安全区，页脚与抽屉让位用 */
   safeBottom: number;
 };
 
-/** 顶栏高：三种形态共用同一条控制条（设计稿 §5.9 第 1 条） */
-export const TOP_BAR = 54;
+/** 顶栏高：三种形态共用同一条控制条（设计稿 §5.9；用户 2026-12-12 定 64） */
+export const TOP_BAR = 64;
 /** 内容区高下限，避免矮窗把容器算成负数（设计稿 §5.4） */
 export const MIN_BODY = 320;
 /** 基准单位 μ = MUI theme.spacing(1)（设计稿 §0.2） */
@@ -88,9 +90,10 @@ export function computeLayout(env: LayoutEnv, input: LayoutInput = {}): Layout {
   const stageH = drawer ? Math.max(0, bodyH - drawerH) : bodyH;
   const basePad = drawer ? Math.max(0, drawerH - importPanelH) : 0;
   const pickerStageH = Math.max(0, bodyH - importPanelH);
+  const importMaxH = (contentH * 2) / 3;
   const sideW = Math.round(Math.min(MU * 70, Math.max(MU * 40, env.width * 0.4)));
 
-  return { mode, topBarH, contentH, bodyH, sideW, drawerH, stageH, basePad, pickerStageH, safeBottom };
+  return { mode, topBarH, contentH, bodyH, sideW, drawerH, stageH, basePad, pickerStageH, importMaxH, safeBottom };
 }
 
 /**

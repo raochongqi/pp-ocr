@@ -57,13 +57,6 @@ describe("结果区（§2.5 / §2.6 / §2.15）", () => {
     await click.click(all);
     expect(all).not.toBeChecked();
     expect(rows().some((box) => box.checked)).toBe(false);
-    return;
-    await click.click(all);
-    expect(all).toBeChecked();
-    expect(rows().every((box) => box.checked)).toBe(true);
-    await click.click(all);
-    expect(all).not.toBeChecked();
-    expect(rows().some((box) => box.checked)).toBe(false);
   });
 
   it("全选后复制全部，剪贴板拿到 14 行", async () => {

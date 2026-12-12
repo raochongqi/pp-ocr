@@ -31,7 +31,7 @@ export function ResultHead(props: ResultHeadProps) {
   return (
     <Box
       data-testid="result-head"
-      sx={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: 0.75, px: 1.5, py: 0.75, rowGap: 0.5 }}
+      sx={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: 0.5, px: 1.5, py: 0.75, rowGap: 0.5 }}
     >
       <Typography variant="subtitle1" component="span" data-testid="result-count" sx={{ fontWeight: 600, whiteSpace: "nowrap" }}>
         {props.showViews ? `${props.regionCount} 段 · ${props.lineCount} 行` : `${props.lineCount} 行`}
@@ -40,7 +40,7 @@ export function ResultHead(props: ResultHeadProps) {
       <Typography variant="caption" color="text.secondary" data-testid="result-seconds" sx={{ fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }}>
         {props.seconds} s
       </Typography>
-      <Box sx={{ flex: 1 }} />
+      <Box sx={{ flex: "1 1 0", minWidth: 0 }} />
       {props.showViews && (
         <ToggleButtonGroup
           size="small"

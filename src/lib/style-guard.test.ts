@@ -7,7 +7,7 @@ import { describe, expect, it } from "vitest";
  *
  * 额外放行的只有 "0"：它是 `env(safe-area-inset-top, 0px)` 的兜底字面量，不是设计尺寸。
  */
-const ALLOWED_PX = new Set(["0", "1", "2", "3", "16", "24", "26", "34", "44", "48", "54", "60", "74", "200", "300", "320"]);
+const ALLOWED_PX = new Set(["0", "1", "2", "3", "16", "26", "34", "44", "60", "64", "74"]);
 
 /** 尺寸类样式属性：写数字在 CSS 里就是 px，必须按 §5.9 白名单收 */
 const SIZE_PROPS = [

@@ -13,6 +13,9 @@ const backend = vi.hoisted(() => ({
   readClipboardImage: vi.fn(),
   pickImageAsDataUrl: vi.fn(),
   appPhase: vi.fn(),
+  setBackConsumable: vi.fn(),
+  /** 捕获 listenBack 的回调，用例里手动触发返回键 */
+  backHandler: null as null | (() => void),
 }));
 
 vi.mock("../ipc", async (importOriginal) => {
@@ -27,6 +30,13 @@ vi.mock("../ipc", async (importOriginal) => {
     pickImageAsDataUrl: backend.pickImageAsDataUrl,
     appPhase: backend.appPhase,
     recognizeDataUrl: backend.recognize,
+    setBackConsumable: backend.setBackConsumable,
+    listenBack: async (handler: () => void) => {
+      backend.backHandler = handler;
+      return () => {
+        backend.backHandler = null;
+      };
+    },
   };
 });
 
@@ -45,6 +55,8 @@ export function resetBackend() {
   backend.readClipboardImage.mockResolvedValue(null);
   backend.pickImageAsDataUrl.mockResolvedValue(null);
   backend.appPhase.mockResolvedValue({ ocr: true, layout: "ready" });
+  backend.setBackConsumable.mockResolvedValue(undefined);
+  backend.backHandler = null;
   backend.recognize.mockResolvedValue({
     image: { data_url: "data:image/png;base64,AA", width: 800, height: 1000, path: "/tmp/a.png" },
     result: {

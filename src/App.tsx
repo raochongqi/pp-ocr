@@ -35,28 +35,30 @@ type Meta = { rows: number; seconds: number; width: number; height: number };
 /** 演示用的初始元信息 */
 const EMPTY_META: Meta = { rows: 0, seconds: 0, width: 1200, height: 1700 };
 
-/** 运行时读一次安全区；读不到按 0 降级——不同设备手势 / 三键导航高度不同，不写死 */
-function readSafeArea(): { top: number; bottom: number } {
-  const probe = (side: "top" | "bottom") => {
-    const el = document.createElement("div");
-    el.style.cssText = `position:fixed;${side}:0;left:0;width:1px;height:env(safe-area-inset-${side}, 0px);`;
-    document.body.appendChild(el);
-    const size = el.getBoundingClientRect().height;
-    el.remove();
-    return size;
-  };
-  return { top: probe("top"), bottom: probe("bottom") };
-}
+/**
+ * 安全区：Android 侧已关掉 edge-to-edge（用户 2026-12-12 定），系统把 WebView 让到
+ * 状态栏 / 导航栏之下，window.innerHeight 本身就是内容高，前端不需要任何 inset。
+ */
+const SAFE = { top: 0, bottom: 0 };
 
-/** 把 MUI 调色板里的颜色转成系统栏要的 0xRRGGBB */
+/**
+ * 把 MUI 调色板里的颜色转成系统栏要的 0xRRGGBB。
+ *
+ * 要处理三位缩写（`#fff`）——直接把 "fff" 当六位解析会得到 0x000FFF 这种亮蓝色。
+ *
+ * @param hex 形如 #fff / #1976d2 / rgb(...) 的颜色字符串
+ * @returns 0xRRGGBB
+ */
 function colorToInt(hex: string): number {
-  return parseInt(hex.replace("#", "").slice(0, 6), 16) || 0;
+  const raw = hex.trim().replace("#", "");
+  const six = raw.length === 3 ? raw.split("").map((c) => c + c).join("") : raw.slice(0, 6);
+  return parseInt(six, 16) || 0;
 }
 
 /** 应用外壳：状态、布局与三态迁移都在这一层，组件只负责摆与报回调 */
 export default function App() {
   const [viewport, setViewport] = useState({ width: window.innerWidth, height: window.innerHeight });
-  const [safe, setSafe] = useState({ top: 0, bottom: 0 });
+  const safe = SAFE;
   const [storedMode, setStoredMode] = useState(() => readStoredMode(window.localStorage));
   const [systemDark, setSystemDark] = useState(false);
   const [mqSupported, setMqSupported] = useState(false);
@@ -124,7 +126,6 @@ export default function App() {
   useEffect(() => {
     const onResize = () => setViewport({ width: window.innerWidth, height: window.innerHeight });
     window.addEventListener("resize", onResize);
-    setSafe(readSafeArea());
     return () => window.removeEventListener("resize", onResize);
   }, []);
 
@@ -143,7 +144,12 @@ export default function App() {
   useEffect(() => {
     if (!ipc.isTauri()) return;
     ipc
-      .setSystemBars({ color: colorToInt(theme.palette.background.default), light: themeMode !== "dark" })
+      .setSystemBars({
+        // 状态栏与顶栏同色（否则顶部会横着一条色差）；导航栏跟随页面底色
+        status: colorToInt(theme.palette.primary.main),
+        nav: colorToInt(theme.palette.background.default),
+        light: themeMode !== "dark",
+      })
       .catch(() => {});
   }, [themeMode, theme]);
 
@@ -369,6 +375,40 @@ export default function App() {
     setModel((current) => (current === next ? current : next));
   }, []);
 
+  /** Android 返回键：竖屏结果态回选择器，横屏 / 桌面切回导入页签（用户 2026-12-12） */
+  const handleBack = useCallback(() => {
+    if (layout.mode === "drawer" && screen === "result") {
+      reset();
+      return;
+    }
+    if (layout.mode === "panes" && tab !== "import") setTab("import");
+  }, [layout.mode, screen, tab, reset]);
+
+  // 告诉后端这一屏的返回键归不归前端管；管不了就交还系统（Activity finish）
+  const backConsumable =
+    (layout.mode === "drawer" && screen === "result") || (layout.mode === "panes" && tab !== "import");
+  useEffect(() => {
+    if (!ipc.isTauri()) return;
+    void ipc.setBackConsumable(backConsumable).catch(() => {});
+  }, [backConsumable]);
+
+  useEffect(() => {
+    // 浏览器里没有 Tauri 事件；listen 会 reject，被下面的 catch 吞掉
+    let stop: (() => void) | undefined;
+    let cancelled = false;
+    void ipc
+      .listenBack(() => handleBack())
+      .then((unlisten) => {
+        if (cancelled) unlisten();
+        else stop = unlisten;
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+      stop?.();
+    };
+  }, [handleBack]);
+
   // Esc：先关最上层浮层，其次回选择器（设计稿 §3.2）
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -501,7 +541,7 @@ export default function App() {
           }}
         />
         <ErrorBar message={error} onClose={() => setError("")} topBarH={layout.topBarH} />
-        <Box sx={{ flex: 1, minHeight: 0, display: "flex", position: "relative" }}>
+        <Box sx={{ flex: 1, minHeight: 0, display: "flex", position: "relative", pb: `${safe.bottom}px` }}>
           {layout.mode === "panes" ? (
             <>
               <Stage
@@ -559,7 +599,7 @@ export default function App() {
                     ref={importRef}
                     data-testid="import-slot"
                     data-import-h={importPanelH}
-                    sx={{ flex: "0 0 auto", maxHeight: "66%", overflowY: "auto", bgcolor: "background.paper" }}
+                    sx={{ flex: "0 0 auto", maxHeight: layout.importMaxH, overflowY: "auto", bgcolor: "background.paper" }}
                   >
                     {running ? runningBlock : importPanel}
                   </Box>

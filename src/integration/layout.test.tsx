@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { ANDROID_UA, renderApp, resetBackend, setEnv, stubSafeArea } from "./helpers";
+import { ANDROID_UA, renderApp, resetBackend, setEnv } from "./helpers";
 
 const user = () => userEvent.setup();
 
@@ -17,41 +17,33 @@ beforeEach(() => {
 });
 
 describe("三种视口的布局算式（设计稿 §5.4 / §1.2）", () => {
-  it("360×800 竖屏 + 安全区 24/48：内容区 728，抽屉 485，取景区 189", async () => {
+  it("360×800 竖屏（系统已让位）：内容区 800，选择器态取景区 736，结果态抽屉 533 / 取景区 203", async () => {
     const click = user();
-    stubSafeArea(24, 48);
     setEnv(360, 800, ANDROID_UA);
     renderApp();
     expect(screen.getByTestId("app")).toHaveAttribute("data-mode", "drawer");
-    // 选择器态取景区 = 内容区 728 − 顶栏 54 − 导入面板实测高（jsdom 量不到，按 0）
-    expect(screen.getByTestId("stage-slot")).toHaveAttribute("data-stage-h", "674");
-    await click.click(screen.getByTestId("import-file"));
-    await waitFor(() => expect(screen.getByTestId("app")).toHaveAttribute("data-screen", "result"), { timeout: 6000 });
-    expect(screen.getByTestId("sheet")).toHaveAttribute("data-sheet-h", "485");
-    expect(screen.getByTestId("stage-slot")).toHaveAttribute("data-stage-h", "189");
-  });
-
-  it("竖屏没安全区（旧内核读不到 env）时回到设计件的 533 / 213", async () => {
-    const click = user();
-    setEnv(360, 800, ANDROID_UA);
-    renderApp();
-    expect(screen.getByTestId("stage-slot")).toHaveAttribute("data-stage-h", "746");
+    // Android 侧关掉 edge-to-edge 后，innerHeight 就是内容高，前端不再叠安全区
+    expect(screen.getByTestId("stage-slot")).toHaveAttribute("data-stage-h", "736");
     await click.click(screen.getByTestId("import-file"));
     await waitFor(() => expect(screen.getByTestId("app")).toHaveAttribute("data-screen", "result"), { timeout: 6000 });
     expect(screen.getByTestId("sheet")).toHaveAttribute("data-sheet-h", "533");
-    expect(screen.getByTestId("stage-slot")).toHaveAttribute("data-stage-h", "213");
+    expect(screen.getByTestId("stage-slot")).toHaveAttribute("data-stage-h", "203");
   });
 
-  it("安全区只算一遍：抽屉自己带下边距，定位容器不带（§5.4）", async () => {
+  it("导入面板是内容撑开的：面板量到高度时取景区跟着缩", async () => {
     const click = user();
-    stubSafeArea(24, 48);
     setEnv(360, 800, ANDROID_UA);
+    const original = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "clientHeight");
+    Object.defineProperty(HTMLElement.prototype, "clientHeight", {
+      configurable: true,
+      get(this: HTMLElement) {
+        return this.dataset?.testid === "import-slot" ? 367 : 0;
+      },
+    });
     renderApp();
+    await waitFor(() => expect(screen.getByTestId("stage-slot")).toHaveAttribute("data-stage-h", "369"));
+    if (original) Object.defineProperty(HTMLElement.prototype, "clientHeight", original);
     await click.click(screen.getByTestId("import-file"));
-    await waitFor(() => expect(screen.getByTestId("app")).toHaveAttribute("data-screen", "result"), { timeout: 6000 });
-    const sheet = screen.getByTestId("sheet");
-    expect(getComputedStyle(sheet).paddingBottom).toBe("48px");
-    expect(getComputedStyle(sheet.parentElement as HTMLElement).paddingBottom).toBe("0px");
   });
 
   it("800×360 横屏：分栏形态，右栏取 clamp 下限 320", () => {

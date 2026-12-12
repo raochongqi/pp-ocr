@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { ANDROID_UA, getBackend, renderApp, resetBackend, setEnv } from "./helpers";
 
@@ -145,18 +145,19 @@ describe("取图链路（T1 / T3 / T4 / T6）", () => {
     renderApp();
     await click.click(screen.getByTestId("import-file"));
     await finishRecognition();
-    getBackend().recognize.mockClear();
+    // 第一次识别已经调用过 recognize（1 次）；此后每次重跑只应再 +1
     getBackend().recognize.mockReturnValue(new Promise(() => {}));
-    // 让 imageSize 卡住：这正是「第一次还在 await、界面还没进 running」的那段窗口
-    let release: (size: { w: number; h: number }) => void = () => {};
-    getBackend().imageSize.mockImplementation(() => new Promise((resolve) => { release = resolve; }));
+    // 让每一次 imageSize 都拿到各自的 promise：连点若没被挡住，就会多出一次重跑
+    const pending: Array<(size: { w: number; h: number }) => void> = [];
+    getBackend().imageSize.mockImplementation(() => new Promise((resolve) => { pending.push(resolve); }));
     // 桌面是分栏形态：先切回「导入」页签才看得到重新识别入口
     await click.click(screen.getByTestId("tab-import"));
     const rerun = screen.getByTestId("import-rerun");
     fireEvent.click(rerun);
     fireEvent.click(rerun);
-    release({ w: 800, h: 1000 });
-    await waitFor(() => expect(getBackend().recognize).toHaveBeenCalledTimes(1));
+    expect(pending).toHaveLength(1);
+    pending.forEach((resolve) => resolve({ w: 800, h: 1000 }));
+    await waitFor(() => expect(getBackend().recognize).toHaveBeenCalledTimes(2));
   });
 
   it("相机入口打开相机层，关闭后回原状态", async () => {
@@ -232,6 +233,44 @@ describe("设置与主题（§2.10 / §5.5）", () => {
     expect(screen.getByTestId("app")).toHaveAttribute("data-screen", "result");
     await click.keyboard("{Escape}");
     await waitFor(() => expect(screen.getByTestId("app")).toHaveAttribute("data-screen", "picker"));
+  });
+});
+
+describe("Android 返回键（用户 2026-12-12 新范围）", () => {
+  it("竖屏结果态按返回：回选择器，图保留", async () => {
+    const click = user();
+    setEnv(360, 800, ANDROID_UA);
+    renderApp();
+    await click.click(screen.getByTestId("import-file"));
+    await finishRecognition();
+    await waitFor(() => expect(getBackend().backHandler).not.toBeNull());
+    await act(async () => {
+      getBackend().backHandler?.();
+    });
+    await waitFor(() => expect(screen.getByTestId("app")).toHaveAttribute("data-screen", "picker"));
+    expect(screen.getByTestId("import-rerun")).toBeInTheDocument();
+  });
+
+  it("横屏结果态按返回：切回导入页签（不退出）", async () => {
+    const click = user();
+    setEnv(800, 360, ANDROID_UA);
+    renderApp();
+    await click.click(screen.getByTestId("import-file"));
+    await finishRecognition();
+    await waitFor(() => expect(getBackend().backHandler).not.toBeNull());
+    await act(async () => {
+      getBackend().backHandler?.();
+    });
+    await waitFor(() => expect(screen.getByTestId("tab-import")).toHaveAttribute("aria-selected", "true"));
+    expect(screen.getByTestId("app")).toHaveAttribute("data-screen", "result");
+  });
+
+  it("选择器态把返回键交还系统（consumable=false）", async () => {
+    setEnv(360, 800, ANDROID_UA);
+    getBackend().tauri = true;
+    renderApp();
+    await waitFor(() => expect(getBackend().setBackConsumable).toHaveBeenCalled());
+    expect(getBackend().setBackConsumable).toHaveBeenLastCalledWith(false);
   });
 });
 

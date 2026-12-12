@@ -51,7 +51,12 @@ describe("命令调用形状（接缝：前端 → 后端）", () => {
   });
 
   it("命令名表就是后端 handler 表里那几条", () => {
-    expect(Object.values(COMMANDS).sort()).toEqual(["app_phase", "recognize_data_url", "set_system_bars"]);
+    expect(Object.values(COMMANDS).sort()).toEqual([
+      "app_phase",
+      "recognize_data_url",
+      "set_back_consumable",
+      "set_system_bars",
+    ]);
   });
 
   it("后端报错原样抛给调用方，不被吞掉", async () => {

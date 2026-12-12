@@ -420,6 +420,38 @@ pub fn attach_regions(
     out
 }
 
+/// 前端当前是否能自己处理返回键（结果态 / 非导入页签时为真）。
+static BACK_CONSUMABLE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// 应用句柄，供 Android 返回键回调往 WebView 发事件。
+static APP_HANDLE: std::sync::OnceLock<tauri::AppHandle> = std::sync::OnceLock::new();
+
+/// 前端告诉后端「现在按返回键我能处理」，Android 侧据此决定消费还是交给系统。
+#[tauri::command]
+fn set_back_consumable(consumable: bool) {
+    BACK_CONSUMABLE.store(consumable, std::sync::atomic::Ordering::SeqCst);
+}
+
+/**
+ * Android 返回键的 JNI 入口（由 `MainActivity.nativeBack` 调用）。
+ *
+ * @returns 前端会处理返回 true（并已投递 `app-back` 事件）；否则 false，由 Activity 交还系统
+ */
+#[cfg(target_os = "android")]
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_com_ppocr_shell_MainActivity_nativeBack(
+    _env: jni::JNIEnv,
+    _this: jni::objects::JObject,
+) -> jni::sys::jboolean {
+    let consumed = BACK_CONSUMABLE.load(std::sync::atomic::Ordering::SeqCst);
+    if consumed {
+        if let Some(app) = APP_HANDLE.get() {
+            let _ = tauri::Emitter::emit(app, "app-back", ());
+        }
+    }
+    jni::sys::jboolean::from(consumed)
+}
+
 /// 启动 Tauri 应用。
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -431,6 +463,7 @@ pub fn run() {
         .manage(OcrState::default())
         .manage(LayoutState::default())
         .setup(|app| {
+            let _ = APP_HANDLE.set(app.handle().clone());
             // 模型与引擎都在后台准备，第一次识别不必等加载
             let for_layout = app.handle().clone();
             std::thread::spawn(move || {
@@ -450,7 +483,8 @@ pub fn run() {
             recognize,
             recognize_data_url,
             app_phase,
-            set_system_bars
+            set_system_bars,
+            set_back_consumable
         ])
         .run(tauri::generate_context!())
         .expect("Tauri 启动失败");

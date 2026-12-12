@@ -100,8 +100,6 @@ export function Sheet(props: SheetProps) {
         borderTopRightRadius: Number(theme.shape.borderRadius) * 3,
         willChange: "transform",
         transition: dragging ? "none" : "height 220ms ease-out, transform 220ms ease-out",
-        // 收起时不留安全区，否则 0 高的盒子里那 48px 底边距会露出内容
-        pb: open ? `${props.safeBottom}px` : 0,
       })}
     >
       {open && props.handle && (

@@ -32,19 +32,19 @@ describe("computeLayout 竖屏算式（设计稿 §5.4）", () => {
     const l = computeLayout(portrait());
     expect(l.topBarH).toBe(TOP_BAR);
     expect(l.contentH).toBe(800);
-    expect(l.bodyH).toBe(746);
+    expect(l.bodyH).toBe(800 - TOP_BAR);
     expect(l.drawerH).toBeCloseTo(533.33, 1);
-    expect(l.stageH).toBeCloseTo(746 - 533.33, 1);
-    expect(l.stageH + l.drawerH).toBeCloseTo(746, 1);
+    expect(l.stageH).toBeCloseTo(800 - TOP_BAR - 533.33, 1);
+    expect(l.stageH + l.drawerH).toBeCloseTo(800 - TOP_BAR, 1);
   });
 
   it("三等分的基数是扣掉上下安全区之后的内容高（用户 2026-12-12 裁决）", () => {
     const l = computeLayout(portrait({ safeTop: 24, safeBottom: 48 }));
     expect(l.contentH).toBe(728);
     expect(l.topBarH).toBe(TOP_BAR + 24);
-    expect(l.bodyH).toBe(674);
+    expect(l.bodyH).toBe(728 - TOP_BAR);
     expect(l.drawerH).toBeCloseTo(485.33, 1);
-    expect(l.stageH).toBeCloseTo(188.67, 1);
+    expect(l.stageH).toBeCloseTo(728 - TOP_BAR - 485.33, 1);
   });
 
   it("安全区高度是运行时读出来的，不是常量：换一组安全区，尺寸跟着变", () => {
@@ -57,13 +57,13 @@ describe("computeLayout 竖屏算式（设计稿 §5.4）", () => {
 
   it("导入面板是内容撑开的：面板高进算式，取景区与底层垫高跟着变", () => {
     const l = computeLayout(portrait({ safeTop: 24, safeBottom: 48 }), { importPanelH: 367 });
-    expect(l.pickerStageH).toBe(674 - 367);
+    expect(l.pickerStageH).toBe(728 - TOP_BAR - 367);
     expect(l.basePad).toBeCloseTo(485.33 - 367, 1);
   });
 
   it("量不到面板高（如还没渲染）时按 0 算，不会算成负数", () => {
     const l = computeLayout(portrait());
-    expect(l.pickerStageH).toBe(746);
+    expect(l.pickerStageH).toBe(800 - TOP_BAR);
     expect(l.basePad).toBeCloseTo(533.33, 1);
   });
 

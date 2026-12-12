@@ -6,6 +6,7 @@
  * 浏览器里跑 dev / e2e 时没有 Tauri，`isTauri()` 为假，调用方走演示数据。
  */
 import { invoke as tauriInvoke } from "@tauri-apps/api/core";
+import { listen as tauriListen } from "@tauri-apps/api/event";
 import { open as tauriOpen } from "@tauri-apps/plugin-dialog";
 import { readFile as tauriReadFile } from "@tauri-apps/plugin-fs";
 import { readImage as tauriReadImage, writeText as tauriWriteText } from "@tauri-apps/plugin-clipboard-manager";
@@ -43,6 +44,7 @@ export const COMMANDS = {
   appPhase: "app_phase",
   recognizeDataUrl: "recognize_data_url",
   setSystemBars: "set_system_bars",
+  setBackConsumable: "set_back_consumable",
 } as const;
 
 /** 是否运行在 Tauri 里；浏览器里跑 dev / e2e 时为假 */
@@ -79,8 +81,31 @@ export function recognizeDataUrl(input: { dataUrl: string; model: ModelKind; lay
  *
  * @param input 颜色（0xRRGGBB）与是否用深色图标
  */
-export function setSystemBars(input: { color: number; light: boolean }): Promise<void> {
-  return tauriInvoke<void>(COMMANDS.setSystemBars, { color: input.color, light: input.light });
+export function setSystemBars(input: { status: number; nav: number; light: boolean }): Promise<void> {
+  return tauriInvoke<void>(COMMANDS.setSystemBars, {
+    status: input.status,
+    nav: input.nav,
+    light: input.light,
+  });
+}
+
+/**
+ * 告诉后端「现在按 Android 返回键，我能不能自己处理」。
+ *
+ * @param consumable 能处理时 true（后端据此消费返回键并投递 app-back）
+ */
+export function setBackConsumable(consumable: boolean): Promise<void> {
+  return tauriInvoke<void>(COMMANDS.setBackConsumable, { consumable });
+}
+
+/**
+ * 订阅 Android 返回键（由 Rust 侧在消费时投递）。
+ *
+ * @param handler 收到返回键时的处理函数
+ * @returns 取消订阅的函数
+ */
+export async function listenBack(handler: () => void): Promise<() => void> {
+  return tauriListen("app-back", () => handler());
 }
 
 /**
