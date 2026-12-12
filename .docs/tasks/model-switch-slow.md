@@ -301,6 +301,8 @@ exit 0（23:07:20 的包；签名后 adb install -r，lastUpdateTime=23:08:21）
 12-12 21:48:51.058  [模型] 标准 就绪 合计 250ms（落盘 0ms / 定位 0ms / 图加载 249ms）
 ```
 
+> **跑的是哪几个 target**：上面是 `--lib`、`--test seam`、`--test merge` 三个目标，**不是全量 `cargo test -j 1`**。全量仍然编译不过——`src-tauri/tests/ocr_models.rs` 还在调用旧的 `models`/`ocr` API，搬迁前就这样（见 §2.6 第 3 条），本轮没有动它。
+
 点击到就绪的端到端：标准档首次（要解压落盘）**443ms**、第二次 **250–316ms**；轻量档 **92–249ms**。切换期间顶栏是「加载模型中」，就绪后变「离线」——截图 `.dsh-tmp/model-switch-slow/evidence/30-switched-standard.png`（21:48:52，标准档选中 + 离线）。
 
 ### 2.4 设计一致性
@@ -360,7 +362,7 @@ $ Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -match 'vitest|p
 | 7 | 默认档必须是轻量 | 集成用例：清空 localStorage 后挂载只请求 `tiny`、不请求 `small`；变异 D（默认值改成 small）时 5 条红 | 达成 |
 | 8 | 标准档只能手动切换（无自动切档路径） | 源码检查用例：`App.tsx` 里 `setModel(` 只有 1 处且由用户点击进入、请求只传当前档位；变异 E（加一条自动升级）时 4 条红 | 达成 |
 
-**未验的一条**：§2.2 里「过期代数」那条单测通过，但对应的**变异 F 没能跑**——本机页面文件不足，rustc 无法 mmap rlib（`os error 1455`）。这一项按**未验**记，不写成已验；逻辑本身由集成用例与设备上的重试路径共同覆盖。
+**未验的一条**：§2.2 里「过期代数」那条单测通过，但对应的**变异 F 没能跑**——两次尝试都失败：先 `os error 1455`（rustc mmap rlib，页面文件不足），再 `memory allocation of 31997952 bytes failed`（当时提交内存只剩约 1GB，机器上有别的任务在构建）。这一项按**未验**记，不写成已验；要补得等机器空下来重跑 `cargo test --lib`。
 
 **证据索引**：失败态与重试 `95b-failed-clean.png` / `96-retry-once-ok.png`；切档 `30-switched-standard.png`；冷启动 `61-cold-small-5s.png`；识别耗时见 §2.9 ③。全部在 `.dsh-tmp/model-switch-slow/evidence/`。
 ### 2.9 补充实测（lead 2026-12-12T22:0x 要求补的三条，按「不动代码」执行）
