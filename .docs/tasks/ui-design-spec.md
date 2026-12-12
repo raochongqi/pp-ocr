@@ -53,13 +53,108 @@ worktree：`F:/programing/ocr2_wt/ui-design-spec`
 
 ### 1.0 定级与目标
 
-定级：<T1 / T2 / T3> —— <一行理由>
+定级：T2 —— 不改应用代码，但这一轮要把「布局 + 功能」的未决设计决策全部定下来：出 8 个新文件、要用户挑骨架并签设计锁。按 `references/tiers.md`「有未决外观决策 ⇒ 至少 T2」。跳过：无。
 
-目标：<一句话，用户视角：他能做什么 / 看到什么变了>
+目标：用户打开两份东西就能判断整件事 —— `.docs/design/ui-design-spec/spec.md`（布局与功能规格）与同目录 `mock.html`（真视口线框样张）；逐屏看到界面该长什么样、动效怎么走、边界怎么处理。下一轮照它做 MUI 重写，实现方不用再回头问「这里该怎样」。
 
 ### 1.1 需求（每条带来源）
 
-<!-- 三段式来源：设计稿 / 用户原话 / 建议·待批。没来源的去「建议」区，不进执行范围。
-     用户说「那个按钮 / 那个图标」时，必须指认到具体控件（截图或 file:line）；指认不到就是阻塞，不许猜。 -->
+- R1 规格覆盖全部静态组件：每个可见控件写明所在区域、层级、职责、可用状态 [→ 用户原话 2026-12-11T23:41]
+- R2 规格覆盖全部动画：触发条件、动哪个属性、时长、缓动、被打断时怎么收场 [→ 用户原话 2026-12-11T23:41]
+- R3 规格覆盖全部界面变换：选择器 / 识别中 / 结果三态之间，以及相机、设置、错误条、拖放提示这些覆盖层的开关 [→ 用户原话 2026-12-11T23:41]
+- R4 规格覆盖全部 UI 边界处理：空结果、单行、超长文本、超多行、失败、取消、权限被拒、小窗、安全区、触摸与非触摸设备差异 [→ 用户原话 2026-12-11T23:41]
+- R5 规格只写布局与功能：不定义配色、字体、字号、字重、圆角、阴影 [→ 用户原话 2026-12-11T23:50]
+- R6 视觉由 MUI 承担：每个控件都要能落到一个 MUI 组件上，间距用 MUI 默认间距单位表达 [→ 用户原话 2026-12-12T00:2x「最新mui」]
+- R7 两套骨架都要覆盖：Windows 桌面（宽窗）与 Android 手机（窄窗），同一份规格里写清各自的排布 [→ 用户原话 2026-12-11T23:41]
 
-- <一条要求> [→ 用户原话 2026-11-12T23:20]
+外观：待批
+
+### 1.1.1 建议·待批（不进执行范围，等用户点头才做）
+
+- S1 骨架方向：从 `variant-a/b/c.html` 里挑一个。A 现状延续（取景区 + 手机底抽屉 / 桌面右栏）、B 结果整页（手机整屏切换，桌面右栏分页）、C 上下可拖分栏（手机取景区与结果区之间一条可拖分隔条）。
+- S2 不新增功能：只把现有功能写成规格。旧设计里出现过、现实现没有的东西（「最近识别」列表、结果页两个复制按钮）不恢复。
+- S3 视口：手机 360×800 CSS 像素（DPR 3，对应 overlay 记的 1080×2400 物理像素）；桌面 1280×800 CSS 像素（DPR 1）。
+- S4 覆盖层也算「静态组件」与「界面变换」：相机取景、设置浮层、错误条、拖放提示、模型加载中，一并进规格。
+- S5 交付形态：`spec.md`（编号小节，后续任务用 `[→ 设计稿 §x]` 引用）+ `mock.html`（真视口线框，`?view=` 可单屏直出）+ 共用 `wire.css`。
+- S6 验收 #1 的机械核对脚本：`scripts/check-design-coverage.ps1`，把源码里能数出来的界面事实与规格条目对账。
+
+### 1.2 事实核对
+
+- 本仓没有任何设计件：`Get-ChildItem .docs/design -Recurse` → 只有空目录 `ui-design-spec`（建档时建）。「重做」的起点是零，不是改稿。
+- 旧设计件留在 ocr1 的过程目录里：`F:\programing\ocr1\.dsh-tmp\design\` 有逐屏 HTML（`a-import`/`b-running`/`c-result`/`c2-long`/`d-desktop`）+ `design.css` + `motion.md`（动效规格）。`.dsh-tmp` 不进任何仓库，所以它对本仓不可见；只作只读参考。
+- 界面只有一个页面组件：`Select-String -Path src/App.tsx -Pattern '^function [A-Z]'` → SettingsPanel、Bar、Stage、CameraView、ParagraphBlock、Row、SheetBody 共 7 个，加 `export default function App`（`src/App.tsx:663`）。
+- 三态状态机：`screen: "picker" | "running" | "result"`（`src/App.tsx:665`）。覆盖层各自一个开关：`settingsOpen`（`src/App.tsx:674`）、`cameraOpen`（`src/App.tsx:705`）、`dropOver`（`src/App.tsx:707`）、`error`（`src/App.tsx:759`）。
+- 布局常量：断点 `WIDE = 780`（`src/App.tsx:100`）、导入面板高 `IMPORT_H = 300`（`src/App.tsx:102`）、抽屉占 body 比例 `DRAWER_RATIO = 0.55`（`src/App.tsx:104`）、抽屉上限 503（`src/App.tsx:1066`）、下拉关闭阈值 60px（`src/App.tsx:1060`）。
+- 动画：`styles.css` 四个 `@keyframes` —— dot-breathe（`src/styles.css:92`）、sweep（`src/styles.css:138`）、runmove（`src/styles.css:184`）、sweep2（`src/styles.css:192`）；抽屉 height/transform 220ms（`src/styles.css:199`）、桌面右栏滑入 220ms cubic-bezier（`src/styles.css:276`）、错误条 160ms（`src/styles.css:288`）。
+- 视觉令牌确实存在，本轮要剥离：`src/styles.css:2` 起到 `:53` 是 25 个自定义属性（灯箱/纸色/青色/红色/两套字体）+ 深色覆盖 21 个。这些一个都不搬进规格。
+- 死代码，不能当设计意图抄：`src/App.css`（116 行）无人 import；`styles.css` 里 `.seg`（`src/styles.css:99`）、`.bar-dots`（`src/styles.css:104`）、`.grp-head`（`src/styles.css:323`）、`.dhead`（`src/styles.css:571`）在 `src/App.tsx` 中 0 命中；后端 `pick_image`、`recognize` 已注册（`src-tauri/src/lib.rs:449`）但前端只调用 `set_system_bars` / `app_phase` / `recognize_data_url`（`src/App.tsx:719`、`:731`、`:889`）。
+- 版面关闭时的行为有后端保证：`layout=false` 时 `regions` 返回空表（`src-tauri/src/lib.rs:216`），前端据此退回行视图。
+- MUI 9.6.0 在 Android WebView（Chrome 69）的前提：不白屏、不抛错；`:where`、`:has`、`:not(a,b)` 三类纯视觉规则被丢弃；必须避开 CSS 变量主题与 nativeColor（`.docs/investigations/mui-webview-compat.md`）。
+- 门禁基线：`Test-Path node_modules` → False（本 worktree 未装依赖），`npm test` → `'vitest' is not recognized`，exit 1。本任务不改源码，不需要装依赖；§2.3 会写清门禁为何不适用。
+
+### 1.3 范围
+
+- 文件所有权（只碰这些）：
+  - 新增 `.docs/design/ui-design-spec/` 下：`spec.md`、`mock.html`、`wire.css`、`variant-a.html`、`variant-b.html`、`variant-c.html`、`DESIGN.lock`
+  - 新增 `scripts/check-design-coverage.ps1`（仅当验收 #1 被拍板；没拍板就不建）
+  - 修改 `.docs/tasks/ui-design-spec.md`（§1–§4，只追加/填占位）
+- 禁止触碰：`src/**`、`src-tauri/**`、`e2e/**`、`index.html`、`package.json`、`package-lock.json`、`vite.config.ts`、`vitest.config.ts`、`playwright.config.ts`、`tsconfig.json`、`tsconfig.node.json`、`.docs/STATUS.md`（lead 收尾改）、`.docs/tasks/migrate-repo.md`。
+- 预计时长：6 小时；止损：12 小时（超 2 倍报 lead）。
+- 影响面：无接口与数据格式变化；新增文本文件 8 个（全在 `.docs/design/` 与 `scripts/`），不触发重构条件；`.docs/design/ui-design-spec/` 首次有内容。
+
+### 1.4 结构动作（宏观）
+
+选中：**不建**——本次不引入任何运行时抽象，只产出文本设计件；属于「一次性 / 文档产物」这一合法情形，复发代价 0（没有代码可复发）。真正的吸收点在下一次任务（MUI 重写），它消费本任务的编号小节。
+
+**三件必答**：
+
+1. **缝在哪**——`.docs/design/ui-design-spec/spec.md` 的编号小节（`## 3`、`### 3.2` 这类）。下一任务的每条实现要求写成 `[→ 设计稿 §3.2]`，闸门 `--verify-refs` 会核对小节真实存在。
+2. **公开符号怎么变**——无导出/签名变化；新增一个脚本入口 `scripts/check-design-coverage.ps1`（自带 `-Help`）。
+3. **选「不建」的**——本次产出是文档，不需要抽象；下一次同类改动（MUI 重写）照样只读 § 编号，不会因为这里少建一层而多碰文件。
+
+### 1.5 实现步骤（微观）
+
+| # | 做什么（单元） | 动哪里 | 依赖 |
+|---|---|---|---|
+| 1 | 三份骨架变体 + 共用线框样式：手机选择器、手机结果、桌面结果三帧各一张 | `.docs/design/ui-design-spec/variant-{a,b,c}.html`、`wire.css` | — |
+| 2 | 用户挑一个骨架；挑定之前不写规格正文 | — | 1 |
+| 3 | 立 `spec.md` 并写 §0（读法与视口约定）+ §1（全局骨架）+ §2（组件清单，逐块「区域—结构—状态—交互—布局约束—MUI 落点」） | `.docs/design/ui-design-spec/spec.md` | 2 |
+| 4 | §3 状态迁移表：三态 + 四个覆盖层的开关，逐条写前置条件与落点 | 同上 | 3 |
+| 5 | §4 动画表：四个 keyframes 与每条 transition 逐条落表（属性 / 时长 / 缓动 / 打断 / 降级） | 同上 | 4 |
+| 6 | §5 边界处理表：R4 每一类一行，写清「用户看到什么」 | 同上 | 4 |
+| 7 | `mock.html`：按 §2 的屏与态出真视口线框，`?view=` 单屏直出 | `.docs/design/ui-design-spec/mock.html` | 3 |
+| 8 | 覆盖矩阵 §7 + 核对脚本；跑一次出 n/n | 同上、`scripts/check-design-coverage.ps1` | 4,5,6 |
+| 9 | 用户通读 → 改 → 批准 → 落 `DESIGN.lock`，§1 的「外观：待批」改成「外观：有 <路径>」 | 同上、`.docs/tasks/ui-design-spec.md` | 3–8 |
+
+步数 9 说明这轮偏重：这是「重做全部设计稿」的体量，不拆——但第 2 步（挑骨架）本身就是一次可叫停的检查点。
+
+### 1.6 容易错忘漏的地方
+
+- 把现状当设计意图抄。`src/App.css` 无人引用、`.seg`/`.grp-head`/`.dhead` 是死样式、`pick_image`/`recognize` 前端不调用；照抄代码会把历史残渣写成规格。
+- 把视觉规格带进规格。`src/styles.css:2` 起那 25 个设计令牌（颜色、两套字体、圆角、阴影）一个都不能搬；规格里只能出现尺寸、关系、状态、行为。
+- 用文字描述样张，或拿 PNG 当设计件。铁律：任务书里只放路径；设计件必须是文本（进 git、能 diff、能重开）。
+- 覆盖表只列组件不列动画/边界，等于完成判据只做了一半。
+- 视口与 DPR 说不清：手机到底是 360×800 CSS 还是 1080×2400，不写死会让样张与后续实现的比对全部失效。
+- Android WebView 是 Chrome 69：`:has()`、`:where()`、`:not(a,b)` 不能用来承担布局或动画（`.docs/investigations/mui-webview-compat.md`）。
+- 改任务文档时用了整份重写；每次写完核 `git diff --numstat` 第二列必须为 0。
+
+### 1.7 验收指标
+
+完成判据：「包含所有静态组件、动画、界面变换、ui的边界处理」[→ 用户原话 2026-12-11T23:41]
+
+| # | 指标 | 来源 | 判定方式 | 前提 | 拍板 |
+|---|---|---|---|---|---|
+| 1 | 覆盖无遗漏：源码里数得出来的界面事实（7 个组件 + 4 个 keyframes + 25 个状态 + 具名常量与阈值）在规格里都有对应条目 | [→ 用户原话 2026-12-11T23:41] | `pwsh -NoProfile -File scripts/check-design-coverage.ps1` → 末行 `覆盖 100%`，exit 0 | 工作区 `src/App.tsx`、`src/styles.css` 未改动；pwsh 7 | 未拍板 |
+| 2 | 规格不含视觉规格：没有颜色值、字号、字重、字体、圆角、阴影 | [→ 用户原话 2026-12-11T23:50] | `Select-String -Path .docs/design/ui-design-spec/spec.md -Pattern 'font-size|font-weight|font-family|border-radius|box-shadow|#[0-9a-fA-F]{3,6}'` → 0 命中 | 同上 | 未拍板 |
+| 3 | 样张真视口：`mock.html` 每个屏/态都能按 360×800 与 1280×800 单屏直出，页面不出现横向滚动 | [→ 用户原话 2026-12-11T23:41] | 逐帧量 `document.documentElement.scrollWidth` 与 `frame.getBoundingClientRect()` → 表 n/n | 本机 Chrome；`?view=` 可用 | 未拍板 |
+| 4 | 用户通读通过：四类内容（静态组件 / 动画 / 界面变换 / 边界处理）都在，且没有他不想要的视觉规格 | [→ 用户原话 2026-12-11T23:41] | 用户打开 `spec.md` 与 `mock.html` 后给原话（「可以」或指出缺什么） | 用户本人在场 | 未拍板 |
+
+### 1.8 参考与交付
+
+- 参考文档：
+  - `.docs/STATUS.md` —— 仓库布局、门禁、MUI 版本与「只做布局与功能」的口径。
+  - `.docs/investigations/mui-webview-compat.md` —— Chrome 69 前提、必须避开的两类开关。
+  - `.docs/subagent-overlay.md` —— 门禁命令、设计基线视口、热区。
+  - `F:\programing\ocr1\.dsh-tmp\design\`（只读）—— 旧设计件与 `motion.md`，用来核对「哪些细节曾经定过」，不作为需求来源。
+  - `src/App.tsx`、`src/styles.css` —— 现状；含死代码，只作事实核对，不作规格。
+- 交付物：`spec.md`、`mock.html` + `wire.css`、`variant-a/b/c.html`、`DESIGN.lock`、`scripts/check-design-coverage.ps1`，以及任务文档 §1–§4。

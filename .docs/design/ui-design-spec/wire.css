@@ -1,0 +1,142 @@
+/* 线框样张共用样式：只表达布局。
+   颜色一律中性灰、字号取浏览器默认——正式界面的颜色 / 字体 / 字号 / 圆角 / 阴影
+   全部由 MUI 默认主题决定，这里一个都不定。 */
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  padding: 24px 24px 60px;
+  background: #f4f4f4;
+  color: #222;
+  font: 13px/1.5 system-ui, sans-serif;
+}
+.banner {
+  max-width: 1280px; margin: 0 0 22px; padding: 12px 16px;
+  background: #fff; border: 1px dashed #999;
+}
+.banner h1 { font-size: 15px; font-weight: 600; margin-bottom: 6px; }
+.banner p { color: #555; }
+.frames { display: flex; flex-wrap: wrap; gap: 30px; align-items: flex-start; }
+.frameWrap { }
+.frameLabel { font-size: 12px; color: #555; margin-bottom: 6px; }
+.frame { position: relative; background: #fff; border: 1px solid #777; overflow: hidden; }
+.phone { width: 360px; height: 800px; }
+.desk  { width: 1280px; height: 800px; }
+
+/* 竖排骨架 */
+.screen { display: flex; flex-direction: column; height: 100%; }
+
+/* 顶栏 */
+.wbar {
+  flex: 0 0 54px; display: flex; align-items: center; gap: 8px;
+  padding: 0 16px; background: #e6e6e6; border-bottom: 1px solid #999;
+}
+.wbar .name { font-weight: 600; }
+.wbar .dot { width: 6px; height: 6px; border-radius: 50%; background: #777; }
+.wbar .status { color: #555; font-size: 12px; }
+.wbar .spacer { flex: 1; }
+.iconbtn {
+  min-width: 30px; height: 30px; display: inline-flex; align-items: center; justify-content: center;
+  border: 1px solid #999; background: #f2f2f2; border-radius: 2px;
+}
+
+/* 取景区 */
+.stage {
+  position: relative; flex: 1; min-height: 0; background: #fafafa;
+  display: flex; align-items: center; justify-content: center;
+}
+.stage .corner { position: absolute; width: 14px; height: 14px; border: 1px solid #aaa; }
+.stage .corner.tl { left: 12px; top: 12px; border-right: 0; border-bottom: 0; }
+.stage .corner.tr { right: 12px; top: 12px; border-left: 0; border-bottom: 0; }
+.stage .corner.bl { left: 12px; bottom: 12px; border-right: 0; border-top: 0; }
+.stage .corner.br { right: 12px; bottom: 12px; border-left: 0; border-top: 0; }
+.phimg {
+  border: 1px dashed #999; background: #fff; display: flex; align-items: center; justify-content: center;
+  color: #777; text-align: center; padding: 8px;
+}
+.doctitle { position: absolute; left: 0; top: 0; right: 0; padding: 4px 8px; font-size: 12px; color: #666; }
+
+/* 导入面板 */
+.panel { flex: 0 0 auto; border-top: 1px solid #999; background: #fff; }
+.im p { }
+.improw {
+  display: flex; align-items: center; gap: 12px; padding: 12px 16px;
+  border-bottom: 1px solid #ddd;
+}
+.improw .ic { flex: 0 0 34px; height: 34px; border: 1px solid #bbb; display: flex; align-items: center; justify-content: center; color: #666; }
+.improw .mid { flex: 1; }
+.improw .mid .t { font-size: 13px; }
+.improw .mid .s { font-size: 11px; color: #777; }
+.improw .chev { color: #888; }
+.hint { padding: 10px 16px; font-size: 11px; color: #777; }
+
+/* 抽屉 / 结果面板 */
+.sheet {
+  position: absolute; left: 0; right: 0; bottom: 0; height: 55%;
+  display: flex; flex-direction: column; background: #fff; border-top: 1px solid #777;
+  box-shadow: 0 -4px 12px rgba(0,0,0,.08);
+}
+.handle { flex: 0 0 26px; display: flex; justify-content: center; align-items: flex-start; cursor: grab; }
+.handle i { display: block; width: 34px; height: 4px; background: #bbb; border-radius: 2px; margin-top: 8px; }
+.shead {
+  flex: 0 0 40px; display: flex; align-items: center; gap: 8px;
+  padding: 0 16px; border-bottom: 1px solid #ddd; font-size: 12px;
+}
+.shead .n { font-size: 18px; font-weight: 600; }
+.shead .sep { width: 1px; height: 12px; background: #ccc; }
+.shead .spacer { flex: 1; }
+.seg { display: flex; border: 1px solid #bbb; border-radius: 2px; overflow: hidden; font-size: 12px; }
+.seg span { padding: 3px 9px; color: #666; }
+.seg span.on { background: #ddd; color: #222; }
+.chkbox { width: 14px; height: 14px; border: 1px solid #999; display: inline-block; }
+.list { flex: 1; min-height: 0; overflow: hidden; }
+.lrow { display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 16px; border-bottom: 1px solid #eee; }
+.lrow .idx { width: 20px; text-align: right; font-size: 11px; color: #999; }
+.lrow .txt { flex: 1; }
+.lrow .score { font-size: 11px; color: #777; }
+.lrow .copy { width: 22px; height: 22px; border: 1px solid #ccc; }
+.lrow.sel { background: #f0f0f0; box-shadow: inset 3px 0 0 #666; }
+.pblock { padding: 10px 16px 12px; border-bottom: 1px solid #eee; }
+.pblock .phead { display: flex; align-items: center; gap: 8px; font-size: 11px; color: #666; }
+.pblock .phead .tag { border: 1px solid #bbb; padding: 0 4px; }
+.pblock .ptext { margin-top: 5px; color: #333; }
+.foot { flex: 0 0 auto; border-top: 1px solid #ddd; padding: 10px 14px; }
+.btn {
+  display: flex; align-items: center; justify-content: center;
+  width: 100%; height: 44px; border: 1px solid #777; background: #e2e2e2; font-size: 13px;
+}
+.btn.ghost { background: #fff; color: #555; }
+
+/* 桌面左右分栏 */
+.cols { display: flex; flex: 1; min-height: 0; }
+.colL { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.colR { flex: 0 0 452px; display: flex; flex-direction: column; border-left: 1px solid #777; }
+.colR.wide { flex: 1; }
+
+/* 可拖分隔条 */
+.splitter {
+  position: relative; flex: 0 0 14px; background: #eee; border-top: 1px solid #999; border-bottom: 1px solid #999;
+  display: flex; align-items: center; justify-content: center; cursor: row-resize;
+}
+.splitter i { width: 44px; height: 4px; background: #aaa; border-radius: 2px; }
+.splitter .lead { position: absolute; right: 10px; font-size: 11px; color: #777; }
+
+/* 分页 */
+.tabs { display: flex; border-bottom: 1px solid #999; }
+.tabs span { flex: 1; text-align: center; padding: 9px 0; font-size: 12px; color: #666; border-right: 1px solid #ddd; }
+.tabs span:last-child { border-right: 0; }
+.tabs span.on { background: #e6e6e6; color: #222; font-weight: 600; }
+
+/* 缩略条 */
+.thumb { flex: 0 0 auto; display: flex; gap: 10px; padding: 10px 16px; border-bottom: 1px solid #ddd; background: #fafafa; }
+.thumb .tph { width: 64px; height: 64px; border: 1px dashed #999; background: #fff; }
+.thumb .tmeta { flex: 1; font-size: 12px; color: #555; }
+.thumb .toggle { align-self: center; font-size: 12px; color: #666; border: 1px solid #bbb; padding: 2px 8px; }
+
+/* 标注 */
+.legend { max-width: 1280px; margin-top: 18px; padding: 12px 16px; background: #fff; border: 1px solid #ddd; }
+.legend h2 { font-size: 13px; margin-bottom: 8px; }
+.legend ol { margin-left: 20px; color: #444; }
+.legend li { margin: 3px 0; }
+.anno {
+  position: absolute; z-index: 5; background: #333; color: #fff; border-radius: 9px;
+  font-size: 10px; line-height: 18px; min-width: 18px; height: 18px; text-align: center; padding: 0 4px;
+}
