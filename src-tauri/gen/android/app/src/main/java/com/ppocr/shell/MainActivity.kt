@@ -76,15 +76,19 @@ class MainActivity : TauriActivity() {
       // NoSuchMethodError（模拟器日志实测），WindowInsetsCompat 会自己按版本降级
       val compat = ViewCompat.getRootWindowInsets(decor) ?: return intArrayOf(0, 0, 0, 0)
       val bars = compat.getInsets(WindowInsetsCompat.Type.systemBars())
+      // 必须在「屏幕坐标」里比：insets 是窗口坐标，窗口若已被系统排在状态栏之下（API 26 上
+      // enableEdgeToEdge 不生效，窗口直接是让位后的），用窗口内坐标会把状态栏算两遍
       val loc = IntArray(2)
-      content.getLocationInWindow(loc)
-      val density = activity.resources.displayMetrics.density
-      val decorW = decor.width
+      content.getLocationOnScreen(loc)
+      val metrics = activity.resources.displayMetrics
+      val density = metrics.density
+      val screenW = metrics.widthPixels
+      val screenH = metrics.heightPixels
       val top = maxOf(0, bars.top - loc[1])
-      val bottom = maxOf(0, bars.bottom - (decor.height - (loc[1] + content.height)))
+      val bottom = maxOf(0, bars.bottom - (screenH - (loc[1] + content.height)))
       // 三键导航在横屏会挪到右侧，那是系统栏、必须让位（与「刘海/挖孔不做」是两件事）
       val left = maxOf(0, bars.left - loc[0])
-      val right = maxOf(0, bars.right - (decorW - (loc[0] + content.width)))
+      val right = maxOf(0, bars.right - (screenW - (loc[0] + content.width)))
       return intArrayOf(
         Math.round(top / density),
         Math.round(bottom / density),
