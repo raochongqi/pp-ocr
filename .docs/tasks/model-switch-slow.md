@@ -653,3 +653,23 @@ C8 模块边界  未动。
 
 - 这是第二次在审核期间有人改同一 worktree（第 1 轮是 evidence 产出与文档；这一轮是设计件）。这次改动方向与我的 P3③ 一致（把用户批准的「重试」写进 design 文档），内容我核过、无风险；但送审状态在审的过程中变化，会让「我审的是哪一份」说不清。
 - P3③ 只补到 spec.md 的文字层：`mock.html` 的错误条帧里仍然没有「重试」控件，锁的 sha256 也没跟着变。要不要动 mock 帧、动了要不要重新找用户确认 hash，是 lead/用户的口径，我没有把它当打回理由。
+
+
+### 3.8 第 5 轮复审（reviewer-msw，2026-12-13T00:0x，HEAD `bde1298`）
+
+输入：上轮 §3.7 的合并条件 + 增量 `364e518..bde1298`（`d0d9718` 设计件、`bde1298` 文档对齐；`git diff --stat 0b82fcc..HEAD -- src src-tauri` 为空）。
+
+**条件（第二支）已满足**
+
+- §2.4 的措辞已改成「`mock.html` **与其 sha256 未变**；`spec.md §2.12` 补了这条扩展、`DESIGN.lock` 的 `coverage` 记了同一件事（提交 `d0d9718`）」，不再自相矛盾。
+- §1.1 锁块补了 `coverage:` 一行，与 DESIGN.lock 逐字一致（我对比过：`identical = True`）。
+- `mock.html` 的 sha256 仍是 `1fd9dd36…a5c1`；`check-alignment --verify-refs --design-lock` 三条 ✓、exit 0。
+- 追加本节之前 `git status --porcelain` 为空；代码自 `0b82fcc` 零变化，上一轮我独立跑的全量组（tsc 0 / vitest 34 文件 236 条 / 全量 `cargo test -j 1` exit 0）继续有效；受影响用例本轮再跑一次：13 passed。
+
+**P3 复核**
+
+- ① 已在 §5 落「待 lead 署名确认（审核 P3①）」，写明这是审核建议、不是放宽 5 秒，等 lead 署名。
+- ② 已在 §2.6 新增第 8 条（识别中切档不打断当前那张，是现状不是回归）。
+- ③ 保留：`mock.html` 的错误条帧里仍无「重试」控件（文字层已补 spec.md §2.12 与锁 coverage）；`ensure` 的过期让路没有测试；`AppPhase.ocr` 仍是 `&'static str`。
+
+**结论：可合并。** 本轮我把 §3.8 追加在本文件里（未提交），合并前请一起提交——内容只是这份复核记录。合并（G5）由 lead 执行：核 §2.8 → 合并提交 + 主干全量 + 清理 + §5；§5 里别漏了那条待署名的前提确认。
