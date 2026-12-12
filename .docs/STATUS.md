@@ -66,13 +66,16 @@ npm run tauri android build -- --target aarch64
 
 ## 队列
 
-### Q-01 重做 UI 设计稿（未开工）
+### Q-01 重做 UI 设计稿（已合并，2026-12-12）
 
 用户原话（2026-12-11T23:41）：
 「1.重做所有ui设计稿，包含所有静态组件、动画、界面变换、ui的边界处理」
 
 依赖：`migrate-repo` 合并之后，在现有界面上重做。
 开工前需用户定：视觉风格是否重定（配色/字体/圆角），还是保留现观感、只补全规格。
+
+**结果（2026-12-12）**：已合并 `83ee5e2`。交付 `.docs/design/ui-design-spec/`（spec.md 606 行 + mock.html 九帧 + motion.html + edges.html + wire.css + DESIGN.lock）。用户只过目设计图、未通读规格；验收按「用户接受未达成」记（§5）。**范围限定**：本件只是布局、动画、边界处理的参考，不是视觉规格。
+**遗留**：`spec.md` §8.4 的 14 条【补齐】用户从未过目；用户尚未见过 MUI 实际观感（曾提议渲染预览，用户选择直接合并）。
 
 ### Q-02 单元 / 集成 / 端到端测试（未开工，依赖 Q-01）
 
@@ -157,3 +160,8 @@ npm run tauri android build -- --target aarch64
 | `ANDROID_NDK_ROOT` / `NDK_HOME` | `D:\AndroidSDK\ndk\28.2.13676358` |
 
 缺 `JAVA_HOME` 时 Gradle 直接失败（`JAVA_HOME is set to an invalid directory`）。
+## 2026-12-12T11:54 设计件范围（用户）
+
+用户原话：「合并吧，但是注明只是布局、动画、边界的参考」
+
+设计件（`mock.html` / `spec.md` / `motion.html` / `edges.html`）**不是视觉规格**；视觉以 MUI 9.6.0 原生主题为准。已写进 `spec.md` 抬头与 `ui-design-spec` 任务文档 §5。
