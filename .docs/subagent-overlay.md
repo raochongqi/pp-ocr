@@ -109,3 +109,29 @@ cmd /c mklink /J "$wt\node_modules" "F:\programing\ocr2\node_modules"
 - **`src-tauri/target` 绝不能共享**：cargo 的指纹按源码内容算，两条分支的 Rust 代码不同，共享一个 target 会让彼此的产物反复失效——A 编译完 B 要全量重编，反过来再一遍，每次 8–10 分钟。外加共享时两个 cargo 会在锁上排队。独立 target 各占十几 GB，但磁盘够用。
 - 想省重复编译就用 `sccache`（跨 target 复用编译结果），而不是共享 target 目录。
 - **删除 worktree 前先确认 junction**：对 junction 做 `Remove-Item -Recurse` 会删到主仓里去。用 `git worktree remove`；要单独删 junction 用 `cmd /c rmdir <路径>`（只删链接，不删内容）。
+
+### libonnxruntime.so 必须手工放（两个任务都踩过）
+
+`jniLibs` 下有三个 so，来源完全不同：
+
+| 文件 | 从哪来 | 进 git 吗 |
+|---|---|---|
+| `libocr_tauri_lib.so` | 本项目 Rust 编译（`tauri android build` 自己软链进来） | 不进（产物） |
+| `libc++_shared.so` | NDK（同上，自动软链） | 不进（SDK 提供） |
+| **`libonnxruntime.so`** | **只能手工放**，arm64 约 16.8 MB、x86_64 约 19.4 MB | 不进（见下） |
+
+- 安卓端 `ort` 用 `load-dynamic`，**构建不会提供这个库**；`%LOCALAPPDATA%\ort.pyke.io` 缓存里只有 `x86_64-pc-windows-msvc`，**没有 aarch64-linux-android**。
+- 位置：`src-tauri/gen/android/app/src/main/jniLibs/<abi>/libonnxruntime.so`，被 `gen/android/app/.gitignore` 的 `/src/main/jniLibs/**/*.so` 忽略。
+- 新 worktree 的 `jniLibs` 默认**只有 x86_64**（模拟器用），**没有 arm64-v8a**。要出真机包先把 arm64 那份放进去。
+- 可用来源：`F:\programing\ocr1\ocr-tauri\src-tauri\gen\android\app\src\main\jniLibs\arm64-v8a\libonnxruntime.so`（或在真机包验证过的副本里取）。
+- **症状**：APK 能编出来、能安装，但一加载引擎就失败，界面停在「加载模型中」不返回；logcat 里是 `dlopen` 失败，不是 Rust panic。**构建通过不代表能跑**，安卓端验证必须真的在设备上跑一次识别。
+
+复制到新 worktree 的一行：
+
+```powershell
+$src='F:\programing\ocr1\ocr-tauri\src-tauri\gen\android\app\src\main\jniLibs'
+$dst="$wt\src-tauri\gen\android\app\src\main\jniLibs"
+New-Item -ItemType Directory -Force "$dst\arm64-v8a","$dst\x86_64" | Out-Null
+Copy-Item "$src\arm64-v8a\libonnxruntime.so" "$dst\arm64-v8a\" -Force
+Copy-Item "$src\x86_64\libonnxruntime.so" "$dst\x86_64\" -Force
+```
