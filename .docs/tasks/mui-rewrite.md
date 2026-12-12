@@ -73,7 +73,7 @@ worktree：`F:/programing/ocr2_wt/mui-rewrite`
 
 定级：T3 —— 跨层（React 前端 + Rust 后端 + 测试设施）、改架构（手写 CSS 583 行 → MUI 组件体系）、>8 文件、预计 >2 天；用户已批「可分期」，按三期执行，每期自己过一遍验收。
 
-目标：界面换成 MUI 组件重写（布局 / 动效 / 边界按已批设计件，视觉取 MUI 9.6.0 原生主题），深浅色跟随系统且可手动覆盖；同时交付四层测试（前端 jsdom 行为、后端单测、接缝集成、覆盖所有可见操作的端到端），每期自带测试。
+目标：界面换成 MUI 组件重写（布局 / 动效 / 边界按已批设计件，视觉取 MUI 9.6.0 原生主题），深浅色跟随系统且可手动覆盖；同时交付四层测试（前端 jsdom 行为、后端单测、接缝集成、覆盖所有可见操作前端行为的前端集成测试），每期自带测试。
 
 ### 1.1 需求（每条带来源）
 
@@ -123,10 +123,10 @@ coverage: mock.html 九个帧（竖屏选择器/识别中/结果、横屏结果�
 depends: 同目录 wire.css（线框样式，被 mock.html 引用但不单独锁；改它前须确认九帧渲染零变化）
 ```
 
-#### 1.1.1 建议·待批（不进执行范围）
+#### 1.1.1 建议与用户裁定（2026-12-12）
 
-- 加一行 `.gitattributes`：`*.html text eol=lf`。理由：Windows 检出把 `mock.html` 变成 CRLF，设计锁的 sha256 只对 LF 内容成立（见 1.2 第一条），不修则任何人重新检出后跑闸门都报「设计稿已变」。 [→ 建议·待批]
-- 交互处置表里 ③ 待用户定的三项（双击 / 右键菜单 / 长按的其它语义）是否要有语义。 [→ 建议·待批]
+- 加 `.gitattributes`（`*.html text eol=lf`、`*.md text eol=lf`）。理由：Windows 检出把 `mock.html` 变成 CRLF，设计锁的 sha256 只对 LF 内容成立（见 1.2 第一条）。[→ 用户原话 2026-12-12（「批准你的3条建议」）] 已落地。
+- 交互 ③ 三项按建议执行：长按只保留「选文本」，双击与右键不做。[→ 用户原话 2026-12-12（「批准你的3条建议」）]
 
 #### 1.1.2 交互处置表（交付给用户的那张表）
 
@@ -155,9 +155,9 @@ depends: 同目录 wire.css（线框样式，被 mock.html 引用但不单独锁
 | 21 | 抽屉把手命中区 | App.tsx@04da8bc:813 顶部 40px 命中窗口；styles.css@04da8bc:203 可视条 26px | 覆盖 §2.9（命中区 5μ） | ② 按 §2.9 |
 | 22 | 列表滚动 | styles.css@04da8bc:220、221（纵向滚动、隐藏滚动条） | 覆盖 §2.6、§4.3 | ② 按 §2.6 |
 | 23 | 结果正文可选中 / 界面其它文字不可选 | styles.css@04da8bc:66–68、243、363 | 覆盖 §2.8 | ② 按 §2.8 |
-| 24 | 长按 | 无长按语义；styles.css@04da8bc:68 禁用长按菜单（-webkit-touch-callout） | 仅「文本可选（长按 / 拖选）」一句 | ① 沿用现状 |
-| 25 | 双击 | App.tsx@04da8bc 全文件无 onDoubleClick | 未覆盖 | ③ 待用户定 |
-| 26 | 右键 / 上下文菜单 | App.tsx@04da8bc 全文件无 onContextMenu，走 WebView 默认 | 未覆盖 | ③ 待用户定 |
+| 24 | 长按 | 无长按语义；styles.css@04da8bc:68 禁用长按菜单（-webkit-touch-callout） | 仅「文本可选（长按 / 拖选）」一句 | ① 沿用（用户 2026-12-12 定：长按只保留「选文本」） |
+| 25 | 双击 | App.tsx@04da8bc 全文件无 onDoubleClick | 未覆盖 | ③ 已定：不做（用户 2026-12-12） |
+| 26 | 右键 / 上下文菜单 | App.tsx@04da8bc 全文件无 onContextMenu，走 WebView 默认 | 未覆盖 | ③ 已定：不做（用户 2026-12-12） |
 | 27 | 键盘 Esc | App.tsx@04da8bc:852–858：非 picker 回选择器，不关浮层 | 覆盖 §3.2、§2.10、§2.11（优先级为补齐） | ② 按 §3.2 |
 | 28 | 键盘 Ctrl+V | App.tsx@04da8bc:961–989；快捷键无条件触发，识别中也会再发起 | 覆盖 §2.3、§5.8 | ② 按 §5.8 加守卫 |
 | 29 | Tab 焦点顺序 / 回车激活 | 全部是原生 button，顺序 = DOM 顺序；styles.css@04da8bc:130 去掉主题按钮焦点圈 | 明确不覆盖（§8.2 键盘导航与读屏不作验收） | ① 沿用现状 |
@@ -172,7 +172,7 @@ depends: 同目录 wire.css（线框样式，被 mock.html 引用但不单独锁
 | 38 | 图片点击 / 缩放 | 无（App.tsx@04da8bc 全文件无图片点击/缩放） | 明确不覆盖（§8.2 不做放大查看） | ① 沿用现状 |
 | 39 | 复制失败提示 | 失败被吞（App.tsx@04da8bc:1026、1032 的 catch 空实现） | 覆盖 §5.3（补齐） | ② 按 §5.3 |
 
-③ 三项待用户定；① 项按现状实现并在 §2 记录「沿用」；② 项按设计件实现，由 1.7 的验收咬住。
+③ 三项已由用户 2026-12-12 裁定（长按只保留选文本，双击与右键不做）；① 项按现状实现并在 §2 记录「沿用」；② 项按设计件实现，由 1.7 的验收咬住。
 
 ### 1.2 事实核对
 
@@ -191,7 +191,8 @@ depends: 同目录 wire.css（线框样式，被 mock.html 引用但不单独锁
 
 - 文件所有权：`src/**`（App.tsx 重写 + 新增 `components/`、`lib/`、`theme.ts`、`ipc.ts`）；`package.json` / `package-lock.json`（加 MUI 与测试依赖）；`vitest.config.ts`、`playwright.config.ts`、`e2e/**`；`src-tauri/tests/**`；`src-tauri/src/lib.rs` 只做「为测试暴露可见性」的最小改动；本任务文档。
 - 禁止触碰：`src-tauri/gen/**`（热区）、`src-tauri/build.rs`、`src-tauri/resources/models/**`、`src-tauri/Cargo.toml` 的 `[profile.release]`、`.docs/design/**`（含 DESIGN.lock，只读）、`.docs/tasks/ui-design-spec.md` 与 `.docs/tasks/migrate-repo.md`、主仓任何路径。
-- 预计时长：四期合计约 2–3 天。止损基线：单期超过预计 2 倍即报 lead；同一类审核问题连续两轮即报 lead。
+- 测试分工（用户 2026-12-12 定）：本任务只做**前端集成测试——模拟后端 API 测前端功能**（jsdom + Testing Library 注入假 invoke），覆盖所有可见操作的前端行为；`e2e/*.spec.ts` 这套 Playwright 用例只保留启动冒烟（能启动、顶栏与导入入口可见），不做功能覆盖、不再叫 e2e；**真正的全路径 e2e（真 WebView / 真 Tauri 命令）不在本任务**，交接清单写进 §2.6。
+- 预计时长：三期合计约 2–3 天。止损基线：单期超过预计 2 倍即报 lead；同一类审核问题连续两轮即报 lead。
 - 影响面：新增约 14 个组件文件 + 4 个 lib 模块 + 1 个 ipc 层；测试新增 12 个以上文件。不新增后端命令（沿用 `app_phase` / `recognize_data_url` / `set_system_bars` / `pick_image` 四条）。会变长的文件：无（`App.tsx` 从 1334 行拆小）。触发重构条件：是（单文件承担 8 个组件，拆分正是本任务目标）。
 
 ### 1.4 结构动作（宏观）
@@ -220,15 +221,15 @@ depends: 同目录 wire.css（线框样式，被 mock.html 引用但不单独锁
 | 4 | 1 | 组件：TopBar（状态点 / 扫光 / 主题 / 设置）、Stage（空态 / 图片 / 框线）、ImportPanel、RunningBlock、ErrorBar、DropHint | `src/components/*.tsx` | 1、2 |
 | 5 | 1 | 浮层：SettingsPopover（两项设置）、CameraView（快门 / 关闭 / 报错） | `src/components/*.tsx` | 1、4 |
 | 6 | 1 | App 骨架：三形态装配 + T1–T6 状态机 + 粘贴 / 拖放 / Esc | `src/App.tsx` | 3、4、5 |
-| 7 | 1 | 测试：layout / theme-mode 单测 + 上述组件 jsdom + e2e 期 1 套 | `src/lib/*.test.ts`、`src/components/*.test.tsx`、`e2e/p1-*.spec.ts` | 1–6 |
+| 7 | 1 | 测试：layout / theme-mode 单测 + 上述组件 jsdom + 前端集成测试 | `src/lib/*.test.ts`、`src/components/*.test.tsx`、`src/integration/*.test.tsx` | 1–6 |
 | 8 | 1 | 结果区组件：ResultHead、ResultList（三视图）、ParagraphBlock（溢出测量）、Row、Foot | `src/components/*.tsx` | 6 |
 | 9 | 1 | 容器：SideColumn（页签）、Sheet（抽屉 + 下拉手势） | `src/components/*.tsx` | 8 |
-| 10 | 1 | 测试：组件 jsdom + e2e 期 1 套（含布局算式断言） | `src/components/*.test.tsx`、`e2e/p1-*.spec.ts` | 8、9 |
+| 10 | 1 | 测试：组件 jsdom + 前端集成测试（含布局算式断言） | `src/components/*.test.tsx`、`src/integration/*.test.tsx` | 8、9 |
 | 11 | 2 | 交互细节：Esc 优先级、Ctrl+V 守卫、连点三条、复制失败 / 解码失败、200 行降级、A6 / A11 / A12 | `src/App.tsx`、`src/components/*.tsx` | 10 |
-| 12 | 2 | 测试：上述行为 jsdom + e2e 期 2 套 | `src/components/*.test.tsx`、`e2e/p2-*.spec.ts` | 11 |
+| 12 | 2 | 测试：上述行为 jsdom + 前端集成测试 | `src/components/*.test.tsx`、`src/integration/*.test.tsx` | 11 |
 | 13 | 3 | Rust：修 `tests/ocr_models.rs`；补 models / ocr / layout / lib 测试 | `src-tauri/tests/**`、`src-tauri/src/**` 最小改动 | 补模型资产 |
 | 14 | 3 | 接缝：`tests/seam.rs` 断言命令回包形状 + TS 侧契约测试断言命令名 / 参数名 | `src-tauri/tests/seam.rs`、`src/ipc.contract.test.ts` | 3、13 |
-| 15 | 3 | 收口：覆盖率门槛、px 守卫测试、e2e 覆盖所有可见操作 | `vitest.config.ts`、`src/lib/style-guard.test.ts`、`e2e/**` | 12、14 |
+| 15 | 3 | 收口：覆盖率门槛、px 守卫测试、前端集成测试覆盖所有可见操作、Playwright 启动冒烟 2 条 | `vitest.config.ts`、`src/lib/style-guard.test.ts`、`src/integration/**`、`e2e/*.spec.ts` | 12、14 |
 
 依赖：1、2、3 可并行；4 依赖 1、2；6 依赖 3、4、5；8 依赖 6；9 依赖 8；11 依赖 10；13 与前端并行（互不阻塞）；15 最后。
 
@@ -236,16 +237,16 @@ depends: 同目录 wire.css（线框样式，被 mock.html 引用但不单独锁
 
 | 期 | 交付范围 | 期内的验收（全绿才进下一期） |
 |---|---|---|
-| 1 界面重写（MUI） | 主题、布局算式、IPC 层、顶栏 / 取景区 / 导入面板 / 识别中 / 错误条 / 相机 / 设置 / 拖放、结果区全套（页签 / 抽屉 / 头部 / 三视图 / 段落块 / 行 / 勾选 / 复制 / 复制全部）、三形态装配、T1–T6。期 1 结束时应用与现状功能等价、外观换成 MUI、布局按设计件，可单独叫停交付 | `npx tsc --noEmit`；`npm test`（1.7 的第 1、2、8 条）；`npx playwright test e2e/p1-*.spec.ts`（1.7 的第 5、6、7 条，含布局算式断言） |
-| 2 交互与边界收口 | Esc 优先级、Ctrl+V 守卫、连点三条、复制失败 / 解码失败提示、200 行降级、A6 / A11 / A12、§5.1–§5.8 剩余边界（0 行空态与禁用态等） | 同上门禁 + `npx playwright test e2e/p2-*.spec.ts`（1.7 第 9 条；第 5 条的交互对照在这期补全） |
-| 3 后端与接缝 + 测试收口 | Rust 测试修复补齐、Rust 接缝测试、TS 契约测试、覆盖率门槛、px 守卫、e2e 全套收口与 §2.8 验收对照 | 1.7 的全部 10 条（含 `cargo test` 与 `--test seam`） |
+| 1 界面重写（MUI） | 主题、布局算式、IPC 层、顶栏 / 取景区 / 导入面板 / 识别中 / 错误条 / 相机 / 设置 / 拖放、结果区全套（页签 / 抽屉 / 头部 / 三视图 / 段落块 / 行 / 勾选 / 复制 / 复制全部）、三形态装配、T1–T6。期 1 结束时应用与现状功能等价、外观换成 MUI、布局按设计件，可单独叫停交付 | `npx tsc --noEmit`；`npm test`（1.7 的第 1、2、8 条）；`src/integration/*.test.tsx` 覆盖期 1 的可见操作（1.7 的第 5、6、7 条） |
+| 2 交互与边界收口 | Esc 优先级、Ctrl+V 守卫、连点三条、复制失败 / 解码失败提示、200 行降级、A6 / A11 / A12、§5.1–§5.8 剩余边界（0 行空态与禁用态等） | 同上门禁 + `src/integration/*.test.tsx`（1.7 第 9 条；第 5 条的交互对照在这期补全） |
+| 3 后端与接缝 + 测试收口 | Rust 测试修复补齐、Rust 接缝测试、TS 契约测试、覆盖率门槛、px 守卫、前端集成测试收口 + Playwright 启动冒烟 2 条 + §2.8 验收对照 | 1.7 的全部 10 条（含 `cargo test` 与 `--test seam`） |
 
 ### 1.6 容易错忘漏的地方
 
 1. MUI 9 的 Stack 默认用 margin 实现间距，`useFlexGap` 会输出 flex gap（Chrome 69 不支持）——间距只用 `spacing` / margin，不开 `useFlexGap`（依据 `.docs/investigations/mui-webview-compat.md` 证据 10）。
 2. 主题一旦用 `CssVarsProvider` / `colorSchemes`，会生成 `:has()` 与 `color-scheme` 规则，Chrome 69 整条丢弃，且破坏调查结论的既定前提；只用 `createTheme` + `ThemeProvider`（spec §5.5 是硬约束，不是偏好）。
 3. jsdom 量不出 `scrollHeight`（段落溢出判定）与真实 `getBoundingClientRect`（取景区尺寸）——这两条要么抽成纯函数单测，要么在 jsdom 里替换 ResizeObserver / 用桩数据喂判定函数，断言「判定结果驱动的状态变化」，不要断言像素。
-4. e2e 选择器：现有 6 条 e2e 依赖 `.imp` / `.sheet-head` / `.para` 这类类名，MUI 会换掉它们；统一加 `data-testid`，e2e 只认 testid。
+4. 选择器：现有 6 条 Playwright 用例依赖 `.imp` / `.sheet-head` / `.para` 这类类名，MUI 会换掉它们；组件统一加 `data-testid`，测试只认 testid（`MuiButton-root` 这类生成类名会随版本变）。
 5. 抽屉拖动要在 document 级监听触摸（现有实现的注释写明元素级手势在 Android WebView 里收不到），MUI 组件内部的 pointer 事件在 WebView 里同样不可靠。
 6. 识别中重复触发：现有 Ctrl+V 快捷键监听没有 screen 守卫，识别中按 Ctrl+V 会再发起一次；重写必须加守卫并写测试钉住（spec §5.8）。
 7. 图片等比适配与框线必须同一坐标系：框线按百分比定位在「图片容器」上，不是取景区上，否则窗口缩放后错位（spec §2.2）。
@@ -255,24 +256,24 @@ depends: 同目录 wire.css（线框样式，被 mock.html 引用但不单独锁
 11. 0 行结果、1 行结果都是「结果态」，布局不换一套（spec §5.1）；别按「没有结果」把图区拉高。
 12. 复制全部在 0 行时必须禁用（spec §2.15），现状没有禁用，重写别照抄现状。
 
-### 1.7 验收指标（候选，待用户逐条拍板）
+### 1.7 验收指标（用户 2026-12-12 已逐条拍板）
 
 | # | 指标 | 来源 | 判定方式 | 前提 | 拍板 |
 |---|---|---|---|---|---|
-| 1 | 前端 jsdom 行为测试全绿 | [→ 用户原话 2026-12-11T23:41] | `npm test` → 末行 `Tests  N passed (N)`，exit 0 | Node 26；已 `npm ci`；不需要网络 | 待用户 |
-| 2 | 所有会变化的组件都有 jsdom 用例且覆盖率达标 | [→ 用户原话 2026-12-11T23:41] | `npm run test:cov` → exit 0（阈值写在 vitest 配置：lines / statements ≥ 85%，branches / functions ≥ 80%）+ `src/lib/component-test-coverage.test.ts` 断言 `src/components/*.tsx` 每个文件都有同名 `.test.tsx` | 同第 1 条 | 待用户 |
-| 3 | 后端测试全绿（含修好当前编不过的那个测试） | [→ 用户原话 2026-12-11T23:41] | `cargo test --manifest-path src-tauri/Cargo.toml` → 每个 target 都 `test result: ok`，exit 0 | 需要 `src-tauri/resources/models/` 与 `src-tauri/icons/` 在位（见 1.2 末段）；crates 已缓存 | 待用户 |
-| 4 | 接缝集成测试断言接口行为 | [→ 用户原话 2026-12-11T23:41] | `cargo test --manifest-path src-tauri/Cargo.toml --test seam` → 全绿；同时 `npm test` 里的 `ipc.contract.test.ts` 断言前端调用的命令名 / 参数名与 `generate_handler!` 表一致 | 同第 3 条 | 待用户 |
-| 5 | 端到端测试覆盖所有可见操作 | [→ 用户原话 2026-12-11T23:41] | `npx playwright test` → 末行 `N passed`，exit 0；用例清单与 1.1.2 交互处置表的 ① ② 项逐条对应（对照表进 §2.8） | Windows 有系统 Chrome（C:/Program Files/Google/Chrome/Application/chrome.exe）；端口 1420 可起 `npm run dev` | 待用户 |
-| 6 | 竖屏布局算式与设计件一致 | [→ 设计稿 §5.4] | `npx playwright test e2e/p2-layout.spec.ts` → 360×800 下抽屉高 = round(2H/3)、取景区 = round(H/3 − 54)、导入面板 300，三者容差 ±1px；1280×800 下右栏宽 = clamp(40μ, 40%, 70μ) | 同上；视口由 Playwright 设定 | 待用户 |
-| 7 | 深 / 浅色跟随系统、可手动覆盖并记住 | [→ 用户原话 2026-12-12T11:12] | `npx playwright test e2e/p1-theme.spec.ts` → 三条用例（模拟系统深色 / 手动切浅色 / 刷新后仍记住）全绿；并 `Select-String -Path src/**/*.ts,src/**/*.tsx -Pattern CssVarsProvider|colorSchemes|InitColorSchemeScript|nativeColor` 输出为空 | 同上；Playwright `emulateMedia` 不需要系统设置 | 待用户 |
-| 8 | 写死 px 只剩 §5.9 清单里的值 | [→ 用户原话 2026-12-12T11:24] | `npx vitest run src/lib/style-guard.test.ts` → exit 0（扫描 `src/**/*.tsx`，数字加 px 只允许 54 / 300 / 74 / 34 / 26 / 60 / 44 / 24 / 48 / 320 / 200 / 16 / 1 / 2 / 3） | 无 | 待用户 |
-| 9 | 连点与重复触发按 §5.8 收口 | [→ 设计稿 §5.8] | jsdom 用例三条（识别中入口不可再触发、快门只认第一帧、同档位不重复重建）全绿，在 `npm test` 里可见 | 无 | 待用户 |
-| 10 | 与设计锁一致、未被批准的偏离为零 | [→ 设计稿 §5.5] | `pwsh -NoProfile -File scripts/check-alignment.ps1 .docs/tasks/mui-rewrite.md --design-lock .docs/design/ui-design-spec/DESIGN.lock --verify-refs` → exit 0；§2 的偏离栏为空 | 工作区 `mock.html` 是 LF（见 1.2 第 1 条） | 待用户 |
+| 1 | 前端 jsdom 行为测试全绿 | [→ 用户原话 2026-12-11T23:41] | `npm test` → 末行 `Tests  N passed (N)`，exit 0 | Node 26；已 `npm ci`；不需要网络 | 用户 2026-12-12 |
+| 2 | 所有会变化的组件都有 jsdom 用例且覆盖率达标 | [→ 用户原话 2026-12-11T23:41] | `npm run test:cov` → exit 0（阈值写在 vitest 配置：lines / statements ≥ 85%，branches / functions ≥ 80%）+ `src/lib/component-test-coverage.test.ts` 断言 `src/components/*.tsx` 每个文件都有同名 `.test.tsx` | 同第 1 条 | 用户 2026-12-12 |
+| 3 | 后端测试全绿（含修好当前编不过的那个测试） | [→ 用户原话 2026-12-11T23:41] | `cargo test --manifest-path src-tauri/Cargo.toml` → 每个 target 都 `test result: ok`，exit 0 | 需要 `src-tauri/resources/models/` 与 `src-tauri/icons/` 在位（见 1.2 末段）；crates 已缓存 | 用户 2026-12-12 |
+| 4 | 接缝集成测试断言接口行为 | [→ 用户原话 2026-12-11T23:41] | `cargo test --manifest-path src-tauri/Cargo.toml --test seam` → 全绿；同时 `npm test` 里的 `ipc.contract.test.ts` 断言前端调用的命令名 / 参数名与 `generate_handler!` 表一致 | 同第 3 条 | 用户 2026-12-12 |
+| 5 | 前端集成测试覆盖所有可见操作（模拟后端 API） | [→ 用户原话 2026-12-12T12:2x] | `npm test` 里 `src/integration/*.test.tsx` 全绿，且用例清单与 1.1.2 交互处置表的 ① ② 项逐条对应（对照表进 §2.8）。真正的全路径 e2e（真 WebView / 真 Tauri 命令）不在本任务 | Node 26；jsdom；不需要浏览器与网络 | 用户 2026-12-12 |
+| 6 | 布局算式与设计件一致 | [→ 设计稿 §5.4] | `src/lib/layout.test.ts` 断言算式（360×800 抽屉 533.33 / 取景区 212.67 / 面板 300；1280 右栏 512；800×360 右栏 320）+ `src/integration/layout.test.tsx` 断言三种视口下容器真的拿到这些尺寸（组件把算出的值挂到 `data-*`，jsdom 可读） | 无 | 用户 2026-12-12 |
+| 7 | 深 / 浅色跟随系统、可手动覆盖并记住 | [→ 用户原话 2026-12-12T11:12] | `src/integration/theme.test.tsx` 三条（系统深色时初始为深 / 手动切浅后记住 / 重新挂载仍是手动值）全绿；并 `Select-String -Path src/*.ts,src/*.tsx,src/**/*.ts,src/**/*.tsx -Pattern CssVarsProvider|colorSchemes|InitColorSchemeScript|nativeColor` 输出为空 | 无 | 用户 2026-12-12 |
+| 8 | 写死 px 只剩 §5.9 清单里的值 | [→ 用户原话 2026-12-12T11:24] | `npx vitest run src/lib/style-guard.test.ts` → exit 0（扫描 `src/**/*.tsx`，数字加 px 只允许 54 / 300 / 74 / 34 / 26 / 60 / 44 / 24 / 48 / 320 / 200 / 16 / 1 / 2 / 3） | 无 | 用户 2026-12-12 |
+| 9 | 连点与重复触发按 §5.8 收口 | [→ 设计稿 §5.8] | jsdom 用例三条（识别中入口不可再触发、快门只认第一帧、同档位不重复重建）全绿，在 `npm test` 里可见 | 无 | 用户 2026-12-12 |
+| 10 | 与设计锁一致、未被批准的偏离为零 | [→ 设计稿 §5.5] | `pwsh -NoProfile -File scripts/check-alignment.ps1 .docs/tasks/mui-rewrite.md --design-lock .docs/design/ui-design-spec/DESIGN.lock --verify-refs` → exit 0；§2 的偏离栏为空 | 工作区 `mock.html` 是 LF（见 1.2 第 1 条） | 用户 2026-12-12 |
 
 准入说明：每条都在 1.5 的分期表里挂到某一期，期跑到哪条、哪条才算达成；没有「等全部做完再一起验」这一档。
 
 ### 1.8 参考与交付
 
 - 参考文档：`.docs/design/ui-design-spec/spec.md`（布局 / 动效 / 边界唯一依据）、同目录 `mock.html` 九帧（布局基准，`?view=<id>` 单屏）、`motion.html`（A1–A12 + T1–T6）、`edges.html`（§5 边界样张）、`DESIGN.lock`、`.docs/investigations/mui-webview-compat.md`（Chrome 69 前提）、`.docs/STATUS.md`（门禁与项目事实）。
-- 交付物：`src/` 重写代码 + 六层测试（lib 单测 / 组件 jsdom / 页面级 jsdom / Rust 单测 / Rust 接缝 / Playwright e2e）+ `vitest.config.ts` 覆盖率门槛 + §2.8 验收对照 + 三形态截图（落 `.dsh-tmp/mui-rewrite/evidence/`，不进 git）。
+- 交付物：`src/` 重写代码 + 五层测试（lib 单测 / 组件 jsdom / 页面级 jsdom 集成（模拟后端 API）/ Rust 单测 / Rust 接缝）+ `vitest.config.ts` 覆盖率门槛 + §2.8 验收对照 + 三形态截图（落 `.dsh-tmp/mui-rewrite/evidence/`，不进 git）。Playwright 只保留 2 条启动冒烟，不承担功能覆盖。

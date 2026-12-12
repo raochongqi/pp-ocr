@@ -33,3 +33,6 @@ dist-ssr
 /src-tauri/gen/android/app/src/main/res/mipmap-*/
 /src-tauri/gen/android/app/src/main/res/drawable/ic_launcher_background.xml
 /src-tauri/gen/android/app/src/main/res/drawable-v24/ic_launcher_foreground.xml
+
+# 覆盖率报告（npm run test:cov 的产物）
+/coverage/

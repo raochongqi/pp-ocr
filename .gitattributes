@@ -1,0 +1,3 @@
+# Windows 检出默认 CRLF，会把设计锁（DESIGN.lock 的 sha256 基于 LF 内容）打偏。
+*.html text eol=lf
+*.md text eol=lf
