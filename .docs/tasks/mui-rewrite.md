@@ -517,8 +517,8 @@ $ git status --porcelain
 | 3 | 后端测试全绿（含修好当前编不过的那个测试） | `cargo test --manifest-path src-tauri/Cargo.toml` → layout 1 / merge 2 / ocr_models 8+1 ignored / seam 8，全部 `test result: ok`，exit 0 | 达成 |
 | 4 | 接缝集成测试断言接口行为 | `cargo test --manifest-path src-tauri/Cargo.toml --test seam` → `8 passed`；`npm test` 里 `src/ipc.contract.test.ts` 6 条绿（命令名 / 参数名 / capabilities 三方对表） | 达成 |
 | 5 | 前端集成测试覆盖所有可见操作（模拟后端 API） | `npm test` 里 `src/integration/*.test.tsx` 全绿；与 §2.8.1 的 44 条交互逐条对应（① 沿用项与不可测项都已标注） | 达成（真正的全路径 e2e 不在本任务，见 2.6 交接清单） |
-| 6 | 布局算式与设计件一致 | `src/lib/layout.test.ts` 21 条 + `src/integration/layout.test.tsx` 9 条；真机实测：5556 竖屏（insets 24/48）顶栏 72、抽屉 485.33、取景区 194.67；5554 横屏右栏 512、5556 横屏右栏 347（= (915−48)×40%） | 达成 |
-| 7 | 深 / 浅色跟随系统、可手动覆盖并记住 | `src/integration/theme.test.tsx` 7 条（系统深色跟随 / 手动覆盖 / 记住 / 旧内核降级 / 系统栏两条）全绿；再用 `Select-String -Path src/theme.ts,src/App.tsx -Pattern 'CssVarsProvider|colorSchemes|InitColorSchemeScript|nativeColor'` 查实现文件，**唯一命中是 `src/theme.ts` 第 8 行那句说明「为什么不用」的注释**，没有一处使用 | 达成 |
+| 6 | 布局算式与设计件一致 | `src/lib/layout.test.ts` 21 条 + `src/integration/layout.test.tsx` 9 条。**360×800 设计帧 + 注入 24/48**：顶栏 72、抽屉 485.33、取景区 194.67（`layout.test.ts` 的算式用例）。**真机**：5556 竖屏 412×915、insets 24/48 → 内容高 843、抽屉 562、取景区 233；5554 横屏右栏 512、5556 横屏右栏 347（= (915−48)×40%） | 达成 |
+| 7 | 深 / 浅色跟随系统、可手动覆盖并记住 | `src/integration/theme.test.tsx` 7 条（系统深色跟随 / 手动覆盖 / 记住 / 旧内核降级 / 系统栏两条）全绿；再用 `Select-String -Path src/theme.ts,src/App.tsx -Pattern 'CssVarsProvider|colorSchemes|InitColorSchemeScript|nativeColor'` 查实现文件，**唯一命中是 `src/theme.ts` 第 12 行那句说明「为什么不用」的注释**，没有一处使用 | 达成 |
 | 8 | 写死 px 只剩 §5.9 清单里的值 | `npx vitest run src/lib/style-guard.test.ts` → 1 passed，exit 0（白名单 `0/1/2/3/16/26/34/44/60/64/74`；`0` 现在是 insets 的兜底字面量——S1 之后源码里没有 `env()` 了） | 达成 |
 | 9 | 连点与重复触发按 §5.8 收口 | 三条用例：识别中入口不可再触发（`integration/shell.test.tsx`）、快门只认第一帧（`components/CameraView.test.tsx`）、同档位不重复重建（`integration/interactions.test.tsx`） | 达成 |
 | 10 | 与设计锁一致、未被批准的偏离为零 | `check-alignment.ps1 … --design-lock … --verify-refs` → ✓ 引用完整 31 条 / ✓ 设计锁一致 1fd9dd36a9ce… / ✓ 引用目标都存在，exit 0 | 达成（越界申报 1 处：`examples/bench.rs`，见 2.1；不是设计偏离） |
@@ -1357,6 +1357,57 @@ P0：0   P1：0   P2：4   P3：3
 - 变异四条（每条 `git checkout --` 还原，`git status --porcelain` 为空）：删 `pb` → 红 1；padding 换回原始 `insets.*` → 全绿（F41）；`insetsSane` 恒真 → 全绿（F41）；TOP_BAR 48→56 → 红 6
 - 设备证据：`.dsh-tmp/mui-rewrite/audit4/ev-tablet-landscape.png`（19:05:35）、`ev-tablet-portrait.png`（19:06:24），逐行取色见上
 
+### 3.15 第 7 轮复审（reviewer-mui-r5@2026-12-12T19:2x+08:00，增量 fc3ba7e..056c356，全量 4119ab5..HEAD）
+
+本轮只读增量与受影响面：`git diff fc3ba7e..HEAD` 四个文件（`src/integration/layout.test.tsx`、`src/lib/layout.ts` 的两个注释、`MainActivity.kt` 的一行注释、任务文档）。上一轮 findings 见 §3.14，修复记录见 §4.9。
+
+```
+判定：需修
+P0：0   P1：0   P2：1   P3：2
+
+已测：
+  C1 验收对账    §2.8 第 1/2/7/10 行与 §1.7 第 6/7 行都能对上实测；第 6 行「5556 竖屏 → 抽屉 485.33 / 取景区 194.67」是错的（F48）
+  C2 变异抽查    三条（上一轮点名的两条我自己重跑）：① `pb/pl/pr` 换回原始 `insets.*` → `layout.test.tsx` 红 1 ✓；
+                 ② `insetsSane` 恒真 → 红 1 ✓；③ 新增：`topInset={layout.insets.top}` 换回 `insets.top` → 2 files / 17 passed 全绿（F50）
+  C3 接线        四边 padding 的两条路径（删除 / 用错来源）现在都咬得住；顶栏 topInset 的「用错来源」仍咬不住（F50）
+  C4 静默路径    本轮没新增失败分支
+  C5 话术核对    §4.9 七行逐条核过：F41/F42/F43/F44/F45/F46 都能在文件里找到对应改动；F47 只改了 §1.7，§2.8 第 7 行仍写「第 8 行」（F49）
+  C6 复跑门禁    npx tsc --noEmit exit 0；npx vitest run 33 files / 220 passed；check-alignment → 引用完整 31 条 / 锁一致 / exit 0；
+                 增量没碰 Rust 与 e2e，cargo / playwright 未重跑（成立：改动只有 .tsx 用例与注释）
+  C7 真机截图    本轮没动视觉；v14 那批证据仍有效（平板横屏 y 0–127、竖屏 y 0–143 全蓝，我在 §3.14 取过色）
+  D1 设计一致    本轮无视觉改动，不重看
+  C8 模块边界    0 违规（`Layout.insets` 是返回值，App / TopBar 只读）
+
+最重的一条：§2.8 第 6 行把「360×800 设计帧 + 注入 24/48」的 485.33 / 194.67 标成「5556 竖屏真机实测」，而 5556 是 412×915 → 内容高 843 → 抽屉 562 / 取景区 233。
+修完回看：F48 的一行数字；F49 / F50 是 P3，可以顺手改。
+```
+
+**F48(P2)** 任务文档 §2.8 第 6 行 | repro: 读该行「真机实测：5556 竖屏（insets 24/48）顶栏 72、抽屉 485.33、取景区 194.67」；对照 §2.11.3 的「手机竖屏（5556，1080×2400）412 × 915 / 2.625」（同表的选择器态取景区 522 正是 843−48−272.96 推出来的，可见内容高是 843）→ 843 × 2/3 = **562**、843 − 48 − 562 = **233** | 期望: 该行的「真机实测」数值与那台设备对得上，或标明这是 360×800 设计帧 + CDP 注入 24/48 的口径（485.33 / 194.67 是 800 高算出来的）| 实际: 把设计帧口径的数字挂到 5556 上 | 影响: 用户按验收 6 在这台机器上核，抽屉会是 562 而不是 485.33 —— 这是本轮为了修 F42 新写进去的错（原来写的 203 也是错的，但至少没有假设备）；同一行后半的「5554 横屏右栏 512」「5556 横屏 347」都对。改法：把 5556 那三档换成「360×800 设计帧 + 24/48：抽屉 485.33 / 取景区 194.67」，或补 5556 真机值 562 / 233。
+
+**F49(P3)** 任务文档 §2.8 第 7 行 | repro: 读该行末尾 → 仍写「唯一命中是 `src/theme.ts` 第 8 行」；`Select-String -Path src/theme.ts -Pattern 'CssVarsProvider'` → 第 12 行；上一轮 F47 只把 §1.7 第 7 行改成第 12 行 | 期望: 两行同源 | 实际: 现在 §1.7 写 12 行、§2.8 写 8 行，两处互相矛盾 | 影响: 数字级不一致，不影响判定。
+
+**F50(P3)** `src/App.tsx` 的 `topInset={layout.insets.top}` | repro: 把这一行换回 `topInset={insets.top}` → `npx vitest run src/integration/layout.test.tsx src/components/TopBar.test.tsx` → `Test Files 2 passed (2)` / `Tests 17 passed (17)` | 期望: 与 padding 那两条同等待遇（采信值 ≠ 原始值时要红）| 实际: 代码是对的（只用 `layout.insets.top`），但没有用例读顶栏的 min-height，换回原始回包全绿 | 影响: 只有原生报越界值时才显现（顶栏会被撑成 4000px 高），属上轮 F41 剩下的一条路径；代码无误，补一条断言即可（在「越界不采信」那条里加 `expect(topbar 的 min-height).toBe("48px")`）。
+
+**上一轮 findings 的核销**
+
+| 上一轮 | 判定 | 我的实测 |
+|---|---|---|
+| F41 两条让位用例没咬住 | 已修 | 我自己重跑两条变异：`pb/pl/pr` 换回原始 `insets.*` → 红 1；`insetsSane` 恒真 → 红 1（原话「都实测红了」成立） |
+| F42 §2.8 第 6/10 行 | 已修 | 第 6 行改成 9 条 + 真机口径（但引入 F48 的归属错）；第 10 行「31 条」与 check-alignment 一致 |
+| F43 layout.ts 两处注释 | 已修 | `LayoutEnv.height` 与 `readLayoutEnv` 的 @param 都已改成新口径（git diff 可见） |
+| F44 裁定来源 | 已修 | §2.11.5 第 3 条与 `MainActivity.kt` 注释都写明「来源：lead 2026-12-12T18:2x 转达，待用户追认」——这是规则允许的姿态（偏离不隐瞒、标明待用户拍板） |
+| F45 harness 措辞 | 已修 | §4.8 改成「测试设施自检（不进 §2.2 的用例表，也不计入验收）」 |
+| F46 证据目录 | 已修 | §2.10.3 改指 `audit4/`，并说明前两轮在 `audit2/`、`audit3/` |
+| F47 §1.7 第 7 行 | 已修（§2.8 未同步，见 F49） | 7 条 / 第 12 行都对；`it(` 实测 7 条、注释实测第 12 行 |
+
+**复跑证据（我这轮实际跑过的）**
+
+- `npx tsc --noEmit` → 无输出，exit 0
+- `npx vitest run` → `Test Files 33 passed (33)` / `Tests 220 passed (220)`，exit 0
+- `check-alignment.ps1 .docs/tasks/mui-rewrite.md --design-lock .docs/design/ui-design-spec/DESIGN.lock --verify-refs` → 引用完整 31 条 / 锁一致 / exit 0
+- 变异三条（每条 `git checkout --` 还原，`git status --porcelain` 为空）：换原始 `insets.*` → 红 1；`insetsSane` 恒真 → 红 1；`topInset` 换原始 → 全绿（F50）
+- 数字复核：5556 视口 412 × 915、内容高 843（由 §2.11.3 的选择器态 522 = 843 − 48 − 272.96 反推），抽屉 562 / 取景区 233
+
 ## §4 修复记录
 
 第 1 轮（审核者 reviewer-mui@2026-12-12T13:06+08:00）：判定「需修」，P0 3 / P1 5 / P2 2 / P3 4，未打回。逐条回应如下（P3 四条已在 §3 记为文档/流程类，这里只处理会改代码与测试的部分）。
@@ -1431,6 +1482,13 @@ landscape: topbar{h:78} side{w:320} resultHead{w:319,h:68}（320 栏宽下折成
 | spec 同步改写 | `spec.md` 17 处（见 §4.2 第 5 条） | `check-alignment --design-lock` 仍 exit 0 | — |
 
 5. **设计件已按用户 2026-12-12 裁决改写**：`spec.md` 改了 17 处——换一张移除（§2.5 §3.2）、导入面板自适应（§1.1 §0.3 §2.3 §5.3）、安全区运行时读 env 且三等分基数改成内容高（§0.2 §5.4 §5.9 §7.4）。这些不是我自己发挥，是用户当天的裁决；改完 `check-alignment --design-lock` 仍 exit 0（锁只锁 mock.html）。
+### 4.10 第 8 轮（回应第 7 轮审查 F48–F50）
+
+| F | 改了什么 | 变异 / 证据 |
+|---|---|---|
+| F48(P2) §2.8 第 6 行把设计帧与真机数字混写 | 拆成两档：**360×800 设计帧 + 注入 24/48** → 顶栏 72 / 抽屉 485.33 / 取景区 194.67（算式用例）；**真机 5556 竖屏 412×915、insets 24/48** → 内容高 843 / 抽屉 562 / 取景区 233；右栏 512（5554）/ 347（5556 横屏） | 与 §2.11.3/§2.11.6 的真机数据一致 |
+| F49(P3) §2.8 第 7 行行号 | 「第 8 行」→「第 12 行」（`src/theme.ts` 实际行号），与 §1.7 一致 | — |
+| F50(P3) `topInset` 无断言 | 「越界不采信」用例改成喂 `top: 2000 / bottom: 4000`，并断言 TopBar 的 `min-height` 是 **48px**（不吃未采信的 top） | 变异：`topInset={insets.top}` → `layout.test.tsx` **红 1**（实测、已还原） |
 ### 4.9 第 7 轮（回应第 6 轮审查 F41–F47）
 
 | F | 改了什么 | 变异 / 证据 |
