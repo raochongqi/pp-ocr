@@ -1,11 +1,16 @@
 package com.ppocr.shell
 
+import android.os.Build
 import android.os.Bundle
 import android.view.View
+import android.view.WindowInsets
 import androidx.activity.OnBackPressedCallback
+import androidx.activity.enableEdgeToEdge
 
 class MainActivity : TauriActivity() {
   override fun onCreate(savedInstanceState: Bundle?) {
+    // 全平台 edge-to-edge（用户 2026-12-12 S1 裁决）：内容画到系统栏底下，让位高度由 systemInsetsCss 报给前端
+    enableEdgeToEdge()
     super.onCreate(savedInstanceState)
     instance = this
     onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
@@ -51,6 +56,34 @@ class MainActivity : TauriActivity() {
         flags = if (navLight) flags or navFlag else flags and navFlag.inv()
         window.decorView.systemUiVisibility = flags
       }
+    }
+
+    /**
+     * 系统栏此刻实际压住内容的高度（CSS px）。
+     *
+     * 系统让位时（Android ≤ 14、没开 edge-to-edge），内容视图本来就落在两条栏之间，返回 0 / 0；
+     * Android 15 起 targetSdk ≥ 35 的应用被强制 edge-to-edge，WebView 铺满整屏，这里按
+     * 「窗口 inset − 内容视图在窗口里的偏移」算出真正还要让出的高度。
+     *
+     * @return [上, 下]，单位 CSS px（已除以 density）
+     */
+    @JvmStatic
+    fun systemInsetsCss(): IntArray {
+      val activity = instance ?: return intArrayOf(0, 0)
+      val content = activity.findViewById<View>(android.R.id.content) ?: return intArrayOf(0, 0)
+      val decor = activity.window.decorView
+      val bars = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+        decor.rootWindowInsets?.getInsets(WindowInsets.Type.systemBars())
+      } else {
+        @Suppress("DEPRECATION")
+        decor.rootWindowInsets?.systemWindowInsets
+      } ?: return intArrayOf(0, 0)
+      val loc = IntArray(2)
+      content.getLocationInWindow(loc)
+      val density = activity.resources.displayMetrics.density
+      val top = maxOf(0, bars.top - loc[1])
+      val bottom = maxOf(0, bars.bottom - (decor.height - (loc[1] + content.height)))
+      return intArrayOf(Math.round(top / density), Math.round(bottom / density))
     }
   }
 }

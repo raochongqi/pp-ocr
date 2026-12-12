@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { ANDROID_UA, renderApp, resetBackend, setEnv } from "./helpers";
+import { ANDROID_UA, getBackend, renderApp, resetBackend, setEnv } from "./helpers";
 
 const user = () => userEvent.setup();
 
@@ -17,17 +17,32 @@ beforeEach(() => {
 });
 
 describe("三种视口的布局算式（设计稿 §5.4 / §1.2）", () => {
-  it("360×800 竖屏（系统已让位）：内容区 800，选择器态取景区 736，结果态抽屉 533 / 取景区 203", async () => {
+  it("360×800 竖屏、没有系统栏：内容区 800，选择器态取景区 752，结果态抽屉 533 / 取景区 219", async () => {
     const click = user();
     setEnv(360, 800, ANDROID_UA);
     renderApp();
     expect(screen.getByTestId("app")).toHaveAttribute("data-mode", "drawer");
-    // Android 侧关掉 edge-to-edge 后，innerHeight 就是内容高，前端不再叠安全区
-    expect(screen.getByTestId("stage-slot")).toHaveAttribute("data-stage-h", "736");
+    // 浏览器 / 桌面拿不到系统栏高度，按 0/0 算：内容高就是视口高
+    expect(screen.getByTestId("stage-slot")).toHaveAttribute("data-stage-h", "752");
     await click.click(screen.getByTestId("import-file"));
     await waitFor(() => expect(screen.getByTestId("app")).toHaveAttribute("data-screen", "result"), { timeout: 6000 });
     expect(screen.getByTestId("sheet")).toHaveAttribute("data-sheet-h", "533");
-    expect(screen.getByTestId("stage-slot")).toHaveAttribute("data-stage-h", "203");
+    expect(screen.getByTestId("stage-slot")).toHaveAttribute("data-stage-h", "219");
+  });
+
+  it("Android 报来 24 / 48 时：内容区 728，抽屉 485、取景区 195，顶栏被上边距撑到 72", async () => {
+    const click = user();
+    setEnv(360, 800, ANDROID_UA);
+    getBackend().tauri = true;
+    getBackend().systemInsets.mockResolvedValue({ top: 24, bottom: 48 });
+    getBackend().pickImageAsDataUrl.mockResolvedValue("data:image/png;base64,AA");
+    renderApp();
+    await waitFor(() => expect(screen.getByTestId("app")).toHaveAttribute("data-screen", "picker"));
+    await waitFor(() => expect(screen.getByTestId("stage-slot")).toHaveAttribute("data-stage-h", "680"));
+    await click.click(screen.getByTestId("import-file"));
+    await waitFor(() => expect(screen.getByTestId("app")).toHaveAttribute("data-screen", "result"), { timeout: 6000 });
+    expect(screen.getByTestId("sheet")).toHaveAttribute("data-sheet-h", "485");
+    expect(screen.getByTestId("stage-slot")).toHaveAttribute("data-stage-h", "195");
   });
 
   it("导入面板是内容撑开的：面板量到高度时取景区跟着缩", async () => {
@@ -41,7 +56,7 @@ describe("三种视口的布局算式（设计稿 §5.4 / §1.2）", () => {
       },
     });
     renderApp();
-    await waitFor(() => expect(screen.getByTestId("stage-slot")).toHaveAttribute("data-stage-h", "369"));
+    await waitFor(() => expect(screen.getByTestId("stage-slot")).toHaveAttribute("data-stage-h", "385"));
     if (original) Object.defineProperty(HTMLElement.prototype, "clientHeight", original);
     await click.click(screen.getByTestId("import-file"));
   });

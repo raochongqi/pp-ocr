@@ -1,14 +1,14 @@
 /**
  * 系统栏配色：把主题里的颜色换成 Android 要的 0xRRGGBB，并决定图标用深色还是浅色。
  *
- * 关掉 edge-to-edge 之后系统栏由系统绘制、WebView 不再盖住它们（用户 2026-12-12 定），
- * 所以状态栏要跟顶栏同色、导航栏要跟页面底色同色，各配各的图标亮度。
+ * 全平台开 edge-to-edge（用户 2026-12-12 S1 裁决）之后，两条系统栏是透明的，
+ * 应用自己的底色一直画到屏幕边，所以这里只决定**图标**的明暗，不再给栏上色。
  */
 import type { Theme } from "@mui/material/styles";
 import type { SystemBars } from "../ipc";
 
 /**
- * 把 CSS 颜色转成 Android 系统栏要的 0xRRGGBB。
+ * 把 CSS 颜色转成 0xRRGGBB。
  *
  * 三位缩写要展开：直接把 "fff" 当六位解析会得到 0x000FFF 这种亮蓝色。
  *
@@ -38,11 +38,10 @@ export function isLightColor(hex: string): boolean {
 }
 
 /**
- * 顶栏底色：浅色主题是 MUI 的 primary，深色主题回落成页面底色。
+ * 顶栏底色：浅色主题是 MUI 的 primary，深色主题回落到页面底色。
  *
  * MUI 的 AppBar 默认关着 `enableColorOnDark`，深色下不吃 `color`，实际底色是
- * `background.paper`（=#121212）。状态栏要和它拼成一片，所以两支都从这里取，
- * `TopBar` 也把底色钉成同一个值——否则以后 MUI 一改，状态栏与顶栏之间就会裂一条缝。
+ * `background.paper`（=#121212）。顶栏底色与状态栏图标的反差都从这里取。
  *
  * @param theme 当前主题
  * @returns 顶栏底色（十六进制）
@@ -54,12 +53,16 @@ export function topBarColor(theme: Theme): string {
 /**
  * 由顶栏色与页面底色算出两条系统栏的配色。
  *
- * @param input 顶栏底色（状态栏跟它）与页面底色（导航栏跟它）
+ * edge-to-edge 下两条栏透明（应用自己画到屏幕边），所以颜色恒为 0，只有图标明暗有意义。
+ *
+ * @param input 顶栏底色与页面底色
  * @returns 可直接交给 {@link import("../ipc").setSystemBars} 的四项
  */
 export function systemBars(input: { topBar: string; page: string }): SystemBars {
   return {
-    status: colorToInt(input.topBar),
+    // 状态栏留透明：app bar 的底色一直画到屏幕边，图标压在它上面
+    status: 0,
+    // 导航栏给页面底色：三键导航下系统会画一层不透明底，透明会露出一条深色带（真机见过）
     nav: colorToInt(input.page),
     statusLight: isLightColor(input.topBar),
     navLight: isLightColor(input.page),

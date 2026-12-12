@@ -41,6 +41,8 @@ function EmptyState(props: { android: boolean }) {
       <Box
         data-testid="stage-empty"
         sx={{
+          // 尺寸按文字规格（用户 2026-12-12：「这个按文字稿」）：宽 min(70%, 37.5μ)、高 = 宽 × 3/4
+          // mock 帧里画的 300×200 只是示意尺寸，不作数
           width: `min(70%, ${FRAME_MAX}px)`,
           aspectRatio: "4 / 3",
           border: 1,

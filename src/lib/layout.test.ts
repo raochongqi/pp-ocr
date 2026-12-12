@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { MIN_BODY, TOP_BAR, computeLayout, readLayoutEnv } from "./layout";
+import { MIN_BODY, TOP_BAR_LANDSCAPE, TOP_BAR_PORTRAIT, computeLayout, readLayoutEnv } from "./layout";
 
-/** 造一份竖屏 Android 环境；视口高就是内容高（系统栏已由系统让位） */
+/** 造一份竖屏 Android 环境；视口高是整屏（edge-to-edge），系统栏高度另由 insets 传入 */
 const portrait = (over: Partial<Parameters<typeof computeLayout>[0]> = {}) => ({
   width: 360,
   height: 800,
@@ -25,37 +25,49 @@ describe("computeLayout 形态判定", () => {
   });
 });
 
-describe("computeLayout 竖屏算式（设计稿 §5.4）", () => {
-  it("视口 800：抽屉 2H/3、取景区 H/3 − 顶栏 64", () => {
+describe("computeLayout 竖屏算式（设计稿 §5.4 + S1 顶栏）", () => {
+  it("没有系统栏时（桌面 / 浏览器）：内容高 = 视口高，顶栏只有内容高", () => {
     const l = computeLayout(portrait());
-    expect(l.topBarH).toBe(64);
-    expect(TOP_BAR).toBe(64);
+    expect(l.topBarContentH).toBe(TOP_BAR_PORTRAIT);
+    expect(l.topBarContentH).toBe(48);
+    expect(l.topBarH).toBe(48);
     expect(l.contentH).toBe(800);
-    expect(l.bodyH).toBe(800 - 64);
+    expect(l.bodyH).toBe(800 - 48);
     expect(l.drawerH).toBeCloseTo(533.33, 1);
-    expect(l.stageH).toBeCloseTo(800 / 3 - 64, 1);
-    expect(l.stageH + l.drawerH).toBeCloseTo(800 - 64, 1);
+    expect(l.stageH).toBeCloseTo(800 - 48 - 533.33, 1);
   });
 
-  it("真机让位后视口 728：抽屉 485.33、取景区 178.67（顶栏 64 算在 1/3 里）", () => {
-    const l = computeLayout(portrait({ height: 728 }));
+  it("真机 360×800、系统栏 24 / 48：内容高 728，顶栏 72，抽屉 485.33，取景区 194.67", () => {
+    const l = computeLayout(portrait(), { insets: { top: 24, bottom: 48 } });
     expect(l.contentH).toBe(728);
-    expect(l.topBarH).toBe(64);
+    expect(l.topBarH).toBe(72);
+    expect(l.topBarContentH).toBe(48);
+    expect(l.bodyH).toBe(728 - 48);
     expect(l.drawerH).toBeCloseTo(485.33, 1);
-    expect(l.stageH).toBeCloseTo(728 / 3 - 64, 1);
-    expect(l.stageH).toBeCloseTo(178.67, 1);
+    expect(l.stageH).toBeCloseTo(728 - 48 - 485.33, 1);
+    expect(l.stageH).toBeCloseTo(194.67, 1);
+  });
+
+  it("横屏顶栏内容高 40：800×360 真机（24 / 48）顶栏 64，内容区被 320 的下限顶住", () => {
+    const l = computeLayout(portrait({ width: 800, height: 360, landscape: true }), { insets: { top: 24, bottom: 48 } });
+    expect(l.topBarContentH).toBe(TOP_BAR_LANDSCAPE);
+    expect(l.topBarH).toBe(64);
+    // 360 − 24 − 48 = 288 < MIN_BODY(320)，按 §5.4 的下限取 320（矮屏靠滚动，不再塌成负数）
+    expect(l.contentH).toBe(320);
+    expect(l.bodyH).toBe(320 - 40);
+    expect(l.drawerH).toBe(0);
   });
 
   it("导入面板是内容撑开的：面板高进算式，取景区与底层垫高跟着变", () => {
-    const l = computeLayout(portrait({ height: 728 }), { importPanelH: 367 });
-    expect(l.pickerStageH).toBe(728 - 64 - 367);
+    const l = computeLayout(portrait(), { importPanelH: 367, insets: { top: 24, bottom: 48 } });
+    expect(l.pickerStageH).toBe(728 - 48 - 367);
     expect(l.basePad).toBeCloseTo(485.33 - 367, 1);
     expect(l.importMaxH).toBeCloseTo((728 * 2) / 3, 1);
   });
 
   it("量不到面板高（如还没渲染）时按 0 算，不会算成负数", () => {
     const l = computeLayout(portrait());
-    expect(l.pickerStageH).toBe(800 - 64);
+    expect(l.pickerStageH).toBe(800 - 48);
     expect(l.basePad).toBeCloseTo(533.33, 1);
   });
 
@@ -63,6 +75,19 @@ describe("computeLayout 竖屏算式（设计稿 §5.4）", () => {
     const l = computeLayout(portrait(), { importPanelH: 5000 });
     expect(l.pickerStageH).toBe(0);
     expect(l.basePad).toBe(0);
+  });
+
+  it("insets 不合理（比半屏还大）时整组不采信，退回没有系统栏", () => {
+    const l = computeLayout(portrait(), { insets: { top: 900, bottom: 900 } });
+    expect(l.topBarH).toBe(48);
+    expect(l.contentH).toBe(800);
+    expect(l.bodyH).toBe(800 - 48);
+  });
+
+  it("insets 恰好等于半屏时不采信（边界：>= 一半即降级）", () => {
+    const l = computeLayout(portrait(), { insets: { top: 200, bottom: 200 } });
+    expect(l.topBarH).toBe(48);
+    expect(l.contentH).toBe(800);
   });
 
   it("矮窗：内容区有下限，不会算成负数", () => {

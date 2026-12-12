@@ -97,6 +97,17 @@ describe("取图链路（T1 / T3 / T4 / T6）", () => {
     expect(screen.getByTestId("stage-image")).toBeInTheDocument();
   });
 
+  it("没识别过时，结果页签给「还没有识别结果」+「去导入」，不给数字（用户 2026-12-12T16:36）", async () => {
+    const click = user();
+    renderApp();
+    await click.click(screen.getByTestId("tab-result"));
+    expect(screen.getByTestId("result-never-text")).toHaveTextContent("还没有识别结果");
+    expect(screen.queryByTestId("result-count")).toBeNull();
+    expect(screen.queryByTestId("btn-copy-all")).toBeNull();
+    await click.click(screen.getByTestId("btn-goto-import"));
+    expect(screen.getByTestId("tab-import")).toHaveAttribute("aria-selected", "true");
+  });
+
   it("点遮罩也能关设置浮层（§2.10）", async () => {
     const click = user();
     renderApp();

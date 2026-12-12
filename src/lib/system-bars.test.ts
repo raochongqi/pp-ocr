@@ -1,5 +1,6 @@
+import { createTheme } from "@mui/material/styles";
 import { describe, expect, it } from "vitest";
-import { colorToInt, isLightColor, systemBars } from "./system-bars";
+import { colorToInt, isLightColor, systemBars, topBarColor } from "./system-bars";
 
 describe("系统栏配色", () => {
   it("六位颜色直接解析成 0xRRGGBB", () => {
@@ -20,20 +21,25 @@ describe("系统栏配色", () => {
     expect(isLightColor("#90caf9")).toBe(true);
   });
 
-  it("状态栏跟顶栏、导航栏跟页面底色（浅色主题）", () => {
+  it("顶栏底色：浅色 primary、深色回落页面底色", () => {
+    expect(topBarColor(createTheme({ palette: { mode: "light" } }))).toBe("#1976d2");
+    expect(topBarColor(createTheme({ palette: { mode: "dark" } }))).toBe("#121212");
+  });
+
+  it("状态栏留透明（app bar 画到屏幕边），导航栏给页面底色（浅色主题）", () => {
     expect(systemBars({ topBar: "#1976d2", page: "#fff" })).toEqual({
-      status: 0x1976d2,
+      status: 0,
       nav: 0xffffff,
       statusLight: false,
       navLight: true,
     });
   });
 
-  it("深色主题下两条栏的图标亮度与浅色主题相反", () => {
-    expect(systemBars({ topBar: "#90caf9", page: "#121212" })).toEqual({
-      status: 0x90caf9,
+  it("深色主题下导航栏跟页面底色，图标都是浅色", () => {
+    expect(systemBars({ topBar: "#121212", page: "#121212" })).toEqual({
+      status: 0,
       nav: 0x121212,
-      statusLight: true,
+      statusLight: false,
       navLight: false,
     });
   });

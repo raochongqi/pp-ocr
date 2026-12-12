@@ -58,27 +58,27 @@ describe("深 / 浅色（§5.5）", () => {
     expect(screen.getByTestId("btn-theme")).toHaveAttribute("aria-label", "切换到深色");
   });
 
-  it("浅色下系统栏：状态栏贴顶栏的 primary，导航栏贴页面白底，图标都够对比", async () => {
+  it("浅色下两条系统栏透明，图标按底色取（顶栏深 → 白图标，页面白 → 深图标）", async () => {
     const backend = getBackend();
     backend.tauri = true;
     renderApp();
     await waitFor(() => expect(backend.setSystemBars).toHaveBeenCalled());
     expect(backend.setSystemBars).toHaveBeenLastCalledWith({
-      status: 0x1976d2,
+      status: 0,
       nav: 0xffffff,
       statusLight: false,
       navLight: true,
     });
   });
 
-  it("深色下系统栏：状态栏贴顶栏的页面底色，不是浅色的 primary", async () => {
+  it("深色下两条系统栏同样透明，图标都是浅色", async () => {
     window.localStorage.setItem("ppocr-theme", "dark");
     const backend = getBackend();
     backend.tauri = true;
     renderApp();
     await waitFor(() => expect(backend.setSystemBars).toHaveBeenCalled());
     expect(backend.setSystemBars).toHaveBeenLastCalledWith({
-      status: 0x121212,
+      status: 0,
       nav: 0x121212,
       statusLight: false,
       navLight: false,

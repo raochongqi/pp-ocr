@@ -26,8 +26,10 @@ export type LayoutEnv = {
 /** 布局结果：组件只读这里 */
 export type Layout = {
   mode: LayoutMode;
-  /** 顶栏高 */
+  /** 顶栏总高 = 系统栏上边距 + 内容高 */
   topBarH: number;
+  /** 顶栏内容高（48 竖屏 / 40 横屏与桌面） */
+  topBarContentH: number;
   /** 内容区高（三等分的基数） */
   contentH: number;
   /** 顶栏以下的内容区高 */
@@ -46,17 +48,26 @@ export type Layout = {
   importMaxH: number;
 };
 
-/** 顶栏高：三种形态共用同一条控制条（设计稿 §5.9；用户 2026-12-12 定 64） */
-export const TOP_BAR = 64;
+/** 顶栏内容高（竖屏）：48（用户 2026-12-12 S1 裁决） */
+export const TOP_BAR_PORTRAIT = 48;
+/** 顶栏内容高（横屏 / 桌面）：40（同一条裁决） */
+export const TOP_BAR_LANDSCAPE = 40;
 /** 内容区高下限，避免矮窗把容器算成负数（设计稿 §5.4） */
 export const MIN_BODY = 320;
 /** 基准单位 μ = MUI theme.spacing(1)（设计稿 §0.2） */
 export const MU = 8;
 
-/** 导入面板实测高的入参：面板是内容撑开的，高度由组件量出来（用户 2026-12-12 裁决） */
+/** 组件量出来再喂进来的事实 */
 export type LayoutInput = {
   /** 导入面板实测高；量不到（如还没渲染）按 0 算 */
   importPanelH?: number;
+  /**
+   * 系统栏压住内容的高度（CSS px）。
+   *
+   * 系统让位时是 0 / 0（Android ≤ 14）；Android 15 起被强制 edge-to-edge 时才有非 0 值
+   * （用户 2026-12-12 裁决：值 > 0 才让位）。
+   */
+  insets?: { top: number; bottom: number };
 };
 
 /**
@@ -66,15 +77,27 @@ export type LayoutInput = {
  * 抽屉高 = 内容高 × 2/3；取景区高 = body − 抽屉高；
  * basePad = 抽屉高 − 导入面板高，于是导入面板顶边恒等于抽屉顶边。
  *
+ * 系统栏若没有让位（Android 15+ 强制 edge-to-edge），上边距由顶栏自己吸收（topBarH 里加），
+ * 下边距由内容区让出（contentH 里减），两者都只在实测值 > 0 时生效。
+ *
  * @param env 视口与平台事实
- * @param input 导入面板实测高
+ * @param input 导入面板实测高、系统栏压住的高度
  * @returns 各块尺寸与形态
  */
 export function computeLayout(env: LayoutEnv, input: LayoutInput = {}): Layout {
   const mode: LayoutMode = env.android && !env.landscape ? "drawer" : "panes";
-  const contentH = Math.max(MIN_BODY, env.height);
-  const topBarH = TOP_BAR;
-  const bodyH = Math.max(0, contentH - TOP_BAR);
+  // 系统栏高度只在「比半屏还小」时采信：单位写错（物理像素）或读数异常时整页会塌成一条，
+  // 宁可顶栏被系统栏压住，也不能让内容区没有高度
+  const rawTop = Math.max(0, input.insets?.top ?? 0);
+  const rawBottom = Math.max(0, input.insets?.bottom ?? 0);
+  const insetsSane = rawTop + rawBottom < env.height / 2;
+  const insetsTop = insetsSane ? rawTop : 0;
+  const insetsBottom = insetsSane ? rawBottom : 0;
+  const contentH = Math.max(MIN_BODY, env.height - insetsTop - insetsBottom);
+  // 顶栏内容高按方向取（S1 裁决），系统栏的高度由顶栏自己吸收
+  const topBarContentH = env.landscape ? TOP_BAR_LANDSCAPE : TOP_BAR_PORTRAIT;
+  const topBarH = insetsTop + topBarContentH;
+  const bodyH = Math.max(0, contentH - topBarContentH);
   const importPanelH = Math.min(Math.max(0, input.importPanelH ?? 0), bodyH);
   const drawer = mode === "drawer";
   const drawerH = drawer ? (contentH * 2) / 3 : 0;
@@ -84,7 +107,7 @@ export function computeLayout(env: LayoutEnv, input: LayoutInput = {}): Layout {
   const importMaxH = (contentH * 2) / 3;
   const sideW = Math.round(Math.min(MU * 70, Math.max(MU * 40, env.width * 0.4)));
 
-  return { mode, topBarH, contentH, bodyH, sideW, drawerH, stageH, basePad, pickerStageH, importMaxH };
+  return { mode, topBarH, topBarContentH, contentH, bodyH, sideW, drawerH, stageH, basePad, pickerStageH, importMaxH };
 }
 
 /**

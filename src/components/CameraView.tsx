@@ -69,25 +69,56 @@ export function CameraView(props: CameraViewProps) {
   return (
     <Box data-testid="camera" sx={{ position: "fixed", inset: 0, zIndex: (theme) => theme.zIndex.modal + 3, bgcolor: "common.black", display: "flex", alignItems: "center", justifyContent: "center" }}>
       <Box component="video" ref={videoRef} playsInline muted autoPlay sx={{ width: "100%", height: "100%", objectFit: "cover" }} data-testid="camera-video" />
+      <Typography
+        data-testid="camera-hint"
+        variant="caption"
+        sx={{ position: "absolute", top: "2.2%", left: 0, right: 0, textAlign: "center", color: "common.white" }}
+      >
+        对准纸张，框内自动取景
+      </Typography>
+      <Box data-testid="camera-corners" sx={{ position: "absolute", inset: 0, pointerEvents: "none" }}>
+        {[
+          { x: "left", y: "top" },
+          { x: "right", y: "top" },
+          { x: "left", y: "bottom" },
+          { x: "right", y: "bottom" },
+        ].map(({ x, y }) => (
+          <Box
+            key={x + y}
+            sx={(theme) => ({
+              position: "absolute",
+              width: theme.spacing(2.125),
+              height: theme.spacing(2.125),
+              [x]: theme.spacing(2.25),
+              [y]: theme.spacing(2.25),
+              [x === "left" ? "borderLeft" : "borderRight"]: 1,
+              [y === "top" ? "borderTop" : "borderBottom"]: 1,
+              borderColor: "rgba(255,255,255,.85)",
+            })}
+          />
+        ))}
+      </Box>
       {error !== "" && (
         <Typography data-testid="camera-error" variant="body2" sx={(theme) => ({ position: "absolute", left: theme.spacing(2.5), right: theme.spacing(2.5), top: "50%", transform: "translateY(-50%)", color: "common.white", bgcolor: "rgba(0,0,0,.6)", borderRadius: 1, p: 1.75 })}>
           相机打不开：{error}
         </Typography>
       )}
-      <Box sx={(theme) => ({ position: "absolute", left: 0, right: 0, bottom: 0, height: theme.spacing(11), display: "flex", alignItems: "center", justifyContent: "space-between", px: 2.75, background: "linear-gradient(rgba(0,0,0,0), rgba(0,0,0,.55))" })}>
+      <Box sx={(theme) => ({ position: "absolute", left: 0, right: 0, bottom: 0, height: theme.spacing(11), display: "flex", alignItems: "center", px: 2.75, background: "linear-gradient(rgba(0,0,0,0), rgba(0,0,0,.55))" })}>
         <Button data-testid="camera-close" onClick={props.onClose} sx={{ color: "common.white" }}>
           关闭
         </Button>
-        <IconButton
-          data-testid="camera-shutter"
-          aria-label="快门"
-          disabled={!ready}
-          onClick={shoot}
-          sx={(theme) => ({ width: theme.spacing(8), height: theme.spacing(8), border: 2, borderColor: "rgba(255,255,255,.85)", "&:hover": { bgcolor: "rgba(255,255,255,.12)" } })}
-        >
-          <Box sx={(theme) => ({ width: theme.spacing(6), height: theme.spacing(6), borderRadius: "50%", bgcolor: "common.white" })} />
-        </IconButton>
-        <Box sx={(theme) => ({ width: theme.spacing(5) })} />
+        <Box sx={{ flex: 1, display: "flex", justifyContent: "center" }}>
+          <IconButton
+            data-testid="camera-shutter"
+            aria-label="快门"
+            disabled={!ready}
+            onClick={shoot}
+            sx={(theme) => ({ width: theme.spacing(7.75), height: theme.spacing(7.75), border: 2, borderColor: "rgba(255,255,255,.85)", "&:hover": { bgcolor: "rgba(255,255,255,.12)" } })}
+          >
+            <Box sx={(theme) => ({ width: theme.spacing(5.75), height: theme.spacing(5.75), borderRadius: "50%", bgcolor: "common.white" })} />
+          </IconButton>
+        </Box>
+        <Box sx={(theme) => ({ width: theme.spacing(6) })} />
       </Box>
     </Box>
   );

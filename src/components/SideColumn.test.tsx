@@ -15,6 +15,12 @@ const side = (over: Partial<Parameters<typeof SideColumn>[0]> = {}) => ({
 });
 
 describe("SideColumn", () => {
+  it("页签条高 36（设计件优先于 MUI 默认 48，用户 2026-12-12）", () => {
+    renderWithTheme(<SideColumn {...side()} />);
+    const tab = screen.getByTestId("tab-import");
+    expect(getComputedStyle(tab).minHeight).toBe("36px");
+  });
+
   it("导入页签显示导入内容，结果内容不渲染", () => {
     renderWithTheme(<SideColumn {...side()} />);
     expect(screen.getByText("导入内容")).toBeInTheDocument();

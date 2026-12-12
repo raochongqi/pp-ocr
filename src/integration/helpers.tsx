@@ -15,6 +15,7 @@ const backend = vi.hoisted(() => ({
   appPhase: vi.fn(),
   setSystemBars: vi.fn(),
   setBackConsumable: vi.fn(),
+  systemInsets: vi.fn(),
   /** 捕获 listenBack 的回调，用例里手动触发返回键 */
   backHandler: null as null | (() => void),
 }));
@@ -33,6 +34,7 @@ vi.mock("../ipc", async (importOriginal) => {
     recognizeDataUrl: backend.recognize,
     setSystemBars: backend.setSystemBars,
     setBackConsumable: backend.setBackConsumable,
+    systemInsets: backend.systemInsets,
     listenBack: async (handler: () => void) => {
       backend.backHandler = handler;
       return () => {
@@ -58,6 +60,7 @@ export function resetBackend() {
   backend.appPhase.mockResolvedValue({ ocr: true, layout: "ready" });
   backend.setSystemBars.mockResolvedValue(undefined);
   backend.setBackConsumable.mockResolvedValue(undefined);
+  backend.systemInsets.mockResolvedValue({ top: 0, bottom: 0 });
   backend.backHandler = null;
   backend.recognize.mockResolvedValue({
     image: { data_url: "data:image/png;base64,AA", width: 800, height: 1000, path: "/tmp/a.png" },

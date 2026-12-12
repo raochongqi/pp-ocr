@@ -13,6 +13,7 @@ import {
   readClipboardImage,
   recognizeDataUrl,
   setSystemBars,
+  systemInsets,
   writeClipboard,
 } from "./ipc";
 
@@ -61,7 +62,14 @@ describe("命令调用形状（接缝：前端 → 后端）", () => {
       "recognize_data_url",
       "set_back_consumable",
       "set_system_bars",
+      "system_insets",
     ]);
+  });
+
+  it("system_insets 不带参数，拿回上下两个让位高度", async () => {
+    invokeMock.mockResolvedValue({ top: 24, bottom: 48 });
+    await expect(systemInsets()).resolves.toEqual({ top: 24, bottom: 48 });
+    expect(invokeMock).toHaveBeenCalledWith("system_insets", {});
   });
 
   it("后端报错原样抛给调用方，不被吞掉", async () => {

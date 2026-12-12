@@ -38,7 +38,7 @@ function Entry(props: {
       data-testid={props.testId}
       disabled={props.disabled}
       onClick={props.onClick}
-      sx={{ height: 74, px: 2.5, gap: 1.75 }}
+      sx={{ height: 74, px: 2, gap: 1.75 }}
     >
       <Box sx={{ width: 34, height: 34, border: 1, borderColor: "divider", borderRadius: 1, display: "flex", alignItems: "center", justifyContent: "center", color: "text.secondary" }}>
         {props.icon}
@@ -61,7 +61,7 @@ function Entry(props: {
  */
 export function ImportPanel(props: ImportPanelProps) {
   return (
-    <Box data-testid="import-panel" sx={{ display: "flex", flexDirection: "column", bgcolor: "background.paper" }}>
+    <Box data-testid="import-panel" sx={{ display: "flex", flexDirection: "column", bgcolor: "background.paper", borderTop: 1, borderBottom: 1, borderColor: "divider" }}>
       {props.hasImage && (
         <>
           <Entry

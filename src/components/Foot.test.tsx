@@ -8,7 +8,6 @@ import { renderWithTheme } from "../test/render";
 const foot = (over: Partial<Parameters<typeof Foot>[0]> = {}) => ({
   disabled: false,
   copiedAll: false,
-  safeBottom: 0,
   onCopyAll: vi.fn(),
   ...over,
 });

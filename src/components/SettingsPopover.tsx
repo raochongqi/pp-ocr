@@ -56,6 +56,8 @@ export function SettingsPopover(props: SettingsPopoverProps) {
               if (next) props.onModel(next);
             }}
             aria-label="识别模型"
+            // 文字块先把宽度吃掉，段控曾被挤成竖排（真机/浏览器截图都复现）；这里不许它收缩、标签不许折行
+            sx={{ flexShrink: 0, "& .MuiToggleButton-root": { whiteSpace: "nowrap", px: 1.25, py: 0.25 } }}
           >
             <ToggleButton value="tiny" data-testid="settings-model-tiny">
               轻量

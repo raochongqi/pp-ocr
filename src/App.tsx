@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Box from "@mui/material/Box";
+import Button from "@mui/material/Button";
+import Typography from "@mui/material/Typography";
 import CssBaseline from "@mui/material/CssBaseline";
 import { ThemeProvider } from "@mui/material/styles";
 import { createAppTheme } from "./theme";
@@ -7,6 +9,7 @@ import { computeLayout, readLayoutEnv } from "./lib/layout";
 import { readStoredMode, resolveThemeMode, supportsSystemTheme, toggleMode, writeStoredMode } from "./lib/theme-mode";
 import { systemBars, topBarColor } from "./lib/system-bars";
 import { resolveBack, type BackAction } from "./lib/back-priority";
+import { resolveResultPane } from "./lib/result-pane";
 import * as ipc from "./ipc";
 import { DEMO_IMAGE, demoResult } from "./lib/demo";
 import { copyPayload, statusText, type ViewMode } from "./lib/result";
@@ -40,6 +43,8 @@ const EMPTY_META: Meta = { rows: 0, seconds: 0, width: 1200, height: 1700 };
 /** 应用外壳：状态、布局与三态迁移都在这一层，组件只负责摆与报回调 */
 export default function App() {
   const [viewport, setViewport] = useState({ width: window.innerWidth, height: window.innerHeight });
+  /** 系统栏压住内容的高度（Android 由原生报；浏览器 / 桌面恒 0） */
+  const [insets, setInsets] = useState<ipc.SystemInsets>({ top: 0, bottom: 0 });
   const [storedMode, setStoredMode] = useState(() => readStoredMode(window.localStorage));
   const [systemDark, setSystemDark] = useState(false);
   const [mqSupported, setMqSupported] = useState(false);
@@ -81,9 +86,9 @@ export default function App() {
     () =>
       computeLayout(
         readLayoutEnv({ width: viewport.width, height: viewport.height, userAgent: navigator.userAgent }),
-        { importPanelH },
+        { importPanelH, insets },
       ),
-    [viewport, importPanelH],
+    [viewport, importPanelH, insets],
   );
 
   // 量导入面板：面板是内容撑开的，布局拿它的实测高算取景区与底层垫高
@@ -98,10 +103,21 @@ export default function App() {
   }, [screen]);
 
   // 视口变化：旋转 / 窗口缩放只换骨架，不丢状态（设计稿 §1.4）
+  // 视口与系统栏：mount 与 resize 各读一次；浏览器里没有 Tauri，保持 0/0
   useEffect(() => {
-    const onResize = () => setViewport({ width: window.innerWidth, height: window.innerHeight });
-    window.addEventListener("resize", onResize);
-    return () => window.removeEventListener("resize", onResize);
+    const read = () => {
+      setViewport({ width: window.innerWidth, height: window.innerHeight });
+      if (!ipc.isTauri()) return;
+      void ipc
+        .systemInsets()
+        .then((next) => {
+          setInsets((current) => (current.top === next.top && current.bottom === next.bottom ? current : next));
+        })
+        .catch(() => {});
+    };
+    read();
+    window.addEventListener("resize", read);
+    return () => window.removeEventListener("resize", read);
   }, []);
 
   // 系统深浅色：能力检测 + 监听，手动覆盖过就不再跟随
@@ -454,6 +470,21 @@ export default function App() {
     />
   );
   const runningBlock = <RunningBlock onCancel={reset} />;
+  const resultState = resolveResultPane({ screen, lineCount: lines.length });
+  /** 没识别过：一句提示 + 一个「去导入」，不给数字也不给复制按钮（用户 2026-12-12T16:36） */
+  const neverResult = (
+    <Box
+      data-testid="result-never"
+      sx={{ flex: 1, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 1.5, p: 2 }}
+    >
+      <Typography variant="body2" color="text.secondary" data-testid="result-never-text">
+        还没有识别结果
+      </Typography>
+      <Button variant="outlined" size="small" data-testid="btn-goto-import" onClick={() => setTab("import")}>
+        去导入
+      </Button>
+    </Box>
+  );
   const resultPane = (
     <>
       <ResultHead
@@ -480,7 +511,25 @@ export default function App() {
       <Foot disabled={lines.length === 0} copiedAll={copiedAll} onCopyAll={copyAll} />
     </>
   );
-  const sideResult = screen === "running" ? runningBlock : resultPane;
+  // 识别完但 0 行：只留列表的空态与禁用按钮，不摆「0 行 0 s」这类数字（§5.1 + 用户 2026-12-12T16:36）
+  const emptyResult = (
+    <>
+      <ResultList
+        view={view}
+        lines={lines}
+        regions={regions}
+        selected={selected}
+        copied={copied}
+        expanded={expanded}
+        onToggle={toggle}
+        onCopy={copyLine}
+        onToggleExpand={toggleExpand}
+      />
+      <Foot disabled copiedAll={copiedAll} onCopyAll={copyAll} />
+    </>
+  );
+  const sideResult =
+    screen === "running" ? runningBlock : resultState === "never" ? neverResult : resultState === "empty" ? emptyResult : resultPane;
 
   return (
     <ThemeProvider theme={theme}>
@@ -512,6 +561,8 @@ export default function App() {
           loading={loading}
           running={running}
           dark={themeMode === "dark"}
+          contentH={layout.topBarContentH}
+          topInset={insets.top}
           onToggleTheme={toggleTheme}
           onOpenSettings={() => {
             setCameraOpen(false);
@@ -519,7 +570,7 @@ export default function App() {
           }}
         />
         <ErrorBar message={error} onClose={() => setError("")} topBarH={layout.topBarH} />
-        <Box sx={{ flex: 1, minHeight: 0, display: "flex", position: "relative" }}>
+        <Box sx={{ flex: 1, minHeight: 0, display: "flex", position: "relative", pb: `${insets.bottom}px` }}>
           {layout.mode === "panes" ? (
             <>
               <Stage
@@ -577,7 +628,14 @@ export default function App() {
                     ref={importRef}
                     data-testid="import-slot"
                     data-import-h={importPanelH}
-                    sx={{ flex: "0 0 auto", maxHeight: layout.importMaxH, overflowY: "auto", bgcolor: "background.paper" }}
+                    sx={{
+                      flex: "0 0 auto",
+                      // 识别中块按设计件给 37.5μ = 300；选择器态的导入面板仍由内容撑开
+                      height: running ? (theme) => theme.spacing(37.5) : "auto",
+                      maxHeight: layout.importMaxH,
+                      overflowY: "auto",
+                      bgcolor: "background.paper",
+                    }}
                   >
                     {running ? runningBlock : importPanel}
                   </Box>

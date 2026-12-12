@@ -31,6 +31,10 @@ export type TopBarProps = {
   running: boolean;
   /** 当前是否深色（决定主题按钮图标） */
   dark: boolean;
+  /** 顶栏内容高（48 竖屏 / 40 横屏与桌面） */
+  contentH: number;
+  /** 系统状态栏压住的高度：顶栏自己吸收，底色一直画到屏幕边 */
+  topInset: number;
   onToggleTheme: () => void;
   onOpenSettings: () => void;
 };
@@ -53,8 +57,10 @@ export function TopBar(props: TopBarProps) {
         disableGutters
         data-testid="topbar-toolbar"
         sx={{
-          // MUI 默认手机 56 / 桌面 64（横屏还有 48），媒体查询会压过普通 sx；钉成 64（用户 2026-12-12）
-          minHeight: "64px !important",
+          // MUI 自带手机 56 / 桌面 64 / 横屏 48 三条媒体查询，普通 sx 压不住；
+          // 总高 = 内容高 + 系统栏上边距（box-sizing 是 border-box，所以两个一起写进 min-height）
+          minHeight: `${props.contentH + props.topInset}px !important`,
+          pt: `${props.topInset}px`,
           px: 2.5,
           gap: 1.25,
           position: "relative",

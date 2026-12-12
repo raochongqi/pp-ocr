@@ -45,6 +45,7 @@ export const COMMANDS = {
   recognizeDataUrl: "recognize_data_url",
   setSystemBars: "set_system_bars",
   setBackConsumable: "set_back_consumable",
+  systemInsets: "system_insets",
 } as const;
 
 /** 是否运行在 Tauri 里；浏览器里跑 dev / e2e 时为假 */
@@ -109,6 +110,18 @@ export function setSystemBars(input: SystemBars): Promise<void> {
  */
 export function setBackConsumable(consumable: boolean): Promise<void> {
   return tauriInvoke<void>(COMMANDS.setBackConsumable, { consumable });
+}
+
+/** 系统栏此刻压住内容的高度（CSS px）；系统已让位时两项都是 0 */
+export type SystemInsets = { top: number; bottom: number };
+
+/**
+ * 读系统栏压住内容的高度（仅 Android；其它平台恒 0）。
+ *
+ * 系统让位时是 0 / 0（Android ≤ 14）；Android 15 起被强制 edge-to-edge 时才有非 0 值。
+ */
+export function systemInsets(): Promise<SystemInsets> {
+  return tauriInvoke<SystemInsets>(COMMANDS.systemInsets, {});
 }
 
 /**

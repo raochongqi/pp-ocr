@@ -31,7 +31,7 @@ export function ResultHead(props: ResultHeadProps) {
   return (
     <Box
       data-testid="result-head"
-      sx={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: 0.5, px: 1.5, py: 0.75, rowGap: 0.5 }}
+      sx={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: 0.5, px: 1.5, py: 0.75, rowGap: 0.5, borderBottom: 1, borderColor: "divider" }}
     >
       <Typography variant="subtitle1" component="span" data-testid="result-count" sx={{ fontWeight: 600, whiteSpace: "nowrap" }}>
         {props.showViews ? `${props.regionCount} 段 · ${props.lineCount} 行` : `${props.lineCount} 行`}

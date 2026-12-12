@@ -7,7 +7,6 @@ import { renderWithTheme } from "../test/render";
 const sheet = (over: Partial<Parameters<typeof Sheet>[0]> = {}) => ({
   height: 533,
   handle: true,
-  safeBottom: 0,
   onDragClose: vi.fn(),
   children: <div>结果内容</div>,
   ...over,

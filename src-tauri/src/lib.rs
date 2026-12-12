@@ -308,6 +308,52 @@ mod android {
         }
     }
 
+    /**
+     * 读系统栏压住内容的高度（CSS px），由 `MainActivity.systemInsetsCss()` 算。
+     *
+     * @returns 上 / 下两个方向的让位高度
+     */
+    pub fn system_insets() -> Result<super::SystemInsets, String> {
+        let ctx = ndk_context::android_context();
+        let vm = unsafe { jni::JavaVM::from_raw(ctx.vm().cast()) }.map_err(|e| e.to_string())?;
+        let mut env = vm.attach_current_thread().map_err(|e| e.to_string())?;
+        let loader = env
+            .call_method(
+                &unsafe { JObject::from_raw(ctx.context().cast()) },
+                "getClassLoader",
+                "()Ljava/lang/ClassLoader;",
+                &[],
+            )
+            .and_then(|v| v.l())
+            .map_err(|e| format!("取 ClassLoader：{e}"))?;
+        let name = env
+            .new_string("com.ppocr.shell.MainActivity")
+            .map_err(|e| format!("构造类名：{e}"))?;
+        let class = env
+            .call_method(
+                &loader,
+                "loadClass",
+                "(Ljava/lang/String;)Ljava/lang/Class;",
+                &[JValue::Object(&name)],
+            )
+            .and_then(|v| v.l())
+            .map_err(|e| format!("加载类：{e}"))?;
+        let class = JClass::from(class);
+        let array = env
+            .call_static_method(class, "systemInsetsCss", "()[I", &[])
+            .and_then(|v| v.l())
+            .map_err(|e| format!("调用 systemInsetsCss：{e}"))?;
+        let array = jni::objects::JIntArray::from(array);
+        let len = env.get_array_length(&array).map_err(|e| e.to_string())? as usize;
+        let mut buf = vec![0i32; len.max(2)];
+        env.get_int_array_region(&array, 0, &mut buf[..len])
+            .map_err(|e| e.to_string())?;
+        Ok(super::SystemInsets {
+            top: buf.first().copied().unwrap_or(0),
+            bottom: buf.get(1).copied().unwrap_or(0),
+        })
+    }
+
     fn call(
         env: &mut JNIEnv<'_>,
         context: JObject<'_>,
@@ -440,6 +486,37 @@ pub fn attach_regions(
     out
 }
 
+/**
+ * 系统栏此刻压住内容的高度（CSS px）。
+ *
+ * 系统让位时是 0 / 0（Android ≤ 14，WebView 已被排在两条栏之间）；
+ * Android 15 起 targetSdk ≥ 35 被强制 edge-to-edge，这两个数才是前端要让出的高度。
+ */
+#[derive(serde::Serialize, Clone, Copy)]
+pub struct SystemInsets {
+    pub top: i32,
+    pub bottom: i32,
+}
+
+/// 读系统栏压住内容的高度；非 Android 恒为 0。
+#[tauri::command]
+fn system_insets() -> SystemInsets {
+    #[cfg(target_os = "android")]
+    {
+        match android::system_insets() {
+            Ok(insets) => insets,
+            Err(e) => {
+                eprintln!("读系统栏高度失败：{e}");
+                SystemInsets { top: 0, bottom: 0 }
+            }
+        }
+    }
+    #[cfg(not(target_os = "android"))]
+    {
+        SystemInsets { top: 0, bottom: 0 }
+    }
+}
+
 /// 前端当前是否能自己处理返回键（结果态 / 非导入页签时为真）。
 static BACK_CONSUMABLE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
@@ -509,7 +586,8 @@ pub fn run() {
             recognize_data_url,
             app_phase,
             set_system_bars,
-            set_back_consumable
+            set_back_consumable,
+            system_insets
         ])
         .run(tauri::generate_context!())
         .expect("Tauri 启动失败");

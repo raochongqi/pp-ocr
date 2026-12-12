@@ -10,15 +10,24 @@ const bar = (over: Partial<Parameters<typeof TopBar>[0]> = {}) => ({
   loading: false,
   running: false,
   dark: false,
+  contentH: 48,
+  topInset: 24,
   onToggleTheme: vi.fn(),
   onOpenSettings: vi.fn(),
   ...over,
 });
 
 describe("TopBar", () => {
-  it("顶栏钉死 64（MUI 默认手机 56 / 横屏 48，媒体查询会被 !important 压住）", () => {
+  it("顶栏总高 = 内容高 + 上边距（S1：竖屏 48 + 状态栏 24）", () => {
     renderWithTheme(<TopBar {...bar()} />);
-    expect(getComputedStyle(screen.getByTestId("topbar-toolbar")).minHeight).toBe("64px");
+    const toolbar = screen.getByTestId("topbar-toolbar");
+    expect(getComputedStyle(toolbar).minHeight).toBe("72px");
+    expect(getComputedStyle(toolbar).paddingTop).toBe("24px");
+  });
+
+  it("横屏内容高 40：总高 64（没有系统栏时就是 40）", () => {
+    renderWithTheme(<TopBar {...bar({ contentH: 40, topInset: 0 })} />);
+    expect(getComputedStyle(screen.getByTestId("topbar-toolbar")).minHeight).toBe("40px");
   });
 
   it("顶栏底色与状态栏同源：浅色取 primary，深色取页面底色", () => {
