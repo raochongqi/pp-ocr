@@ -349,7 +349,7 @@ depends: 同目录 wire.css（线框样式，被 mock.html 引用但不单独锁
 | 4 | 接缝集成测试断言接口行为 | [→ 用户原话 2026-12-11T23:41] | `cargo test --manifest-path src-tauri/Cargo.toml --test seam` → 全绿；同时 `npm test` 里的 `ipc.contract.test.ts` 断言前端调用的命令名 / 参数名与 `generate_handler!` 表一致 | 同第 3 条 | 用户 2026-12-12 |
 | 5 | 前端集成测试覆盖所有可见操作（模拟后端 API） | [→ 用户原话 2026-12-12T12:2x] | `npm test` 里 `src/integration/*.test.tsx` 全绿，且用例清单与 1.1.2 交互处置表的 ① ② 项逐条对应（对照表进 §2.8）。真正的全路径 e2e（真 WebView / 真 Tauri 命令）不在本任务 | Node 26；jsdom；不需要浏览器与网络 | 用户 2026-12-12 |
 | 6 | 布局算式与设计件一致 | [→ 设计稿 §5.4] | `src/lib/layout.test.ts` 断言算式（无系统栏时顶栏 48、抽屉 533.33、取景区 218.67；真机 24/48 时内容区 728、顶栏 72、抽屉 485.33、取景区 194.67；面板高进算式；右栏 320/512/560）+ `src/integration/layout.test.tsx` 断言两种视口下容器真的拿到这些尺寸（`data-*`，jsdom 可读） | 无 | 用户 2026-12-12 |
-| 7 | 深 / 浅色跟随系统、可手动覆盖并记住 | [→ 用户原话 2026-12-12T11:12] | `src/integration/theme.test.tsx` 五条全绿；并 `Select-String -Path src/theme.ts,src/App.tsx -Pattern 'CssVarsProvider|colorSchemes|InitColorSchemeScript|nativeColor'` —— 实现文件里没有一处使用（唯一命中是 `src/theme.ts` 第 8 行那句说明「为什么不用」的注释，属预期） | 无 | 用户 2026-12-12 |
+| 7 | 深 / 浅色跟随系统、可手动覆盖并记住 | [→ 用户原话 2026-12-12T11:12] | `src/integration/theme.test.tsx` **7 条**全绿；并 `Select-String -Path src/theme.ts,src/App.tsx -Pattern 'CssVarsProvider|colorSchemes|InitColorSchemeScript|nativeColor'` —— 实现文件里没有一处使用（**唯一命中是 `src/theme.ts` 第 12 行**那句说明「为什么不用」的注释，属预期） | 无 | 用户 2026-12-12 |
 | 8 | 写死 px 只剩 §5.9 清单里的值 | [→ 用户原话 2026-12-12T11:24] | `npx vitest run src/lib/style-guard.test.ts` → exit 0（只扫 `sx` / `style` 块；白名单 0 / 1 / 2 / 3 / 16 / 26 / 34 / 44 / 60 / 64 / 74，与改写后的 §5.9 一一对应） | 无 | 用户 2026-12-12 |
 | 9 | 连点与重复触发按 §5.8 收口 | [→ 设计稿 §5.8] | jsdom 用例三条（识别中入口不可再触发、快门只认第一帧、同档位不重复重建）全绿，在 `npm test` 里可见 | 无 | 用户 2026-12-12 |
 | 10 | 与设计锁一致、未被批准的偏离为零 | [→ 设计稿 §5.5] | `pwsh -NoProfile -File scripts/check-alignment.ps1 .docs/tasks/mui-rewrite.md --design-lock .docs/design/ui-design-spec/DESIGN.lock --verify-refs` → exit 0；§2 的偏离栏为空 | 工作区 `mock.html` 是 LF（见 1.2 第 1 条） | 用户 2026-12-12 |
@@ -517,11 +517,11 @@ $ git status --porcelain
 | 3 | 后端测试全绿（含修好当前编不过的那个测试） | `cargo test --manifest-path src-tauri/Cargo.toml` → layout 1 / merge 2 / ocr_models 8+1 ignored / seam 8，全部 `test result: ok`，exit 0 | 达成 |
 | 4 | 接缝集成测试断言接口行为 | `cargo test --manifest-path src-tauri/Cargo.toml --test seam` → `8 passed`；`npm test` 里 `src/ipc.contract.test.ts` 6 条绿（命令名 / 参数名 / capabilities 三方对表） | 达成 |
 | 5 | 前端集成测试覆盖所有可见操作（模拟后端 API） | `npm test` 里 `src/integration/*.test.tsx` 全绿；与 §2.8.1 的 44 条交互逐条对应（① 沿用项与不可测项都已标注） | 达成（真正的全路径 e2e 不在本任务，见 2.6 交接清单） |
-| 6 | 布局算式与设计件一致 | `src/lib/layout.test.ts` 21 条 + `src/integration/layout.test.tsx` 7 条；真浏览器实测：360×800 + 系统让位时抽屉 533 / 取景区 203，1280 右栏 512，800×360 右栏 320 | 达成 |
+| 6 | 布局算式与设计件一致 | `src/lib/layout.test.ts` 21 条 + `src/integration/layout.test.tsx` 9 条；真机实测：5556 竖屏（insets 24/48）顶栏 72、抽屉 485.33、取景区 194.67；5554 横屏右栏 512、5556 横屏右栏 347（= (915−48)×40%） | 达成 |
 | 7 | 深 / 浅色跟随系统、可手动覆盖并记住 | `src/integration/theme.test.tsx` 7 条（系统深色跟随 / 手动覆盖 / 记住 / 旧内核降级 / 系统栏两条）全绿；再用 `Select-String -Path src/theme.ts,src/App.tsx -Pattern 'CssVarsProvider|colorSchemes|InitColorSchemeScript|nativeColor'` 查实现文件，**唯一命中是 `src/theme.ts` 第 8 行那句说明「为什么不用」的注释**，没有一处使用 | 达成 |
 | 8 | 写死 px 只剩 §5.9 清单里的值 | `npx vitest run src/lib/style-guard.test.ts` → 1 passed，exit 0（白名单 `0/1/2/3/16/26/34/44/60/64/74`；`0` 现在是 insets 的兜底字面量——S1 之后源码里没有 `env()` 了） | 达成 |
 | 9 | 连点与重复触发按 §5.8 收口 | 三条用例：识别中入口不可再触发（`integration/shell.test.tsx`）、快门只认第一帧（`components/CameraView.test.tsx`）、同档位不重复重建（`integration/interactions.test.tsx`） | 达成 |
-| 10 | 与设计锁一致、未被批准的偏离为零 | `check-alignment.ps1 … --design-lock … --verify-refs` → ✓ 引用完整 21 条 / ✓ 设计锁一致 1fd9dd36a9ce… / ✓ 引用目标都存在，exit 0 | 达成（越界申报 1 处：`examples/bench.rs`，见 2.1；不是设计偏离） |
+| 10 | 与设计锁一致、未被批准的偏离为零 | `check-alignment.ps1 … --design-lock … --verify-refs` → ✓ 引用完整 31 条 / ✓ 设计锁一致 1fd9dd36a9ce… / ✓ 引用目标都存在，exit 0 | 达成（越界申报 1 处：`examples/bench.rs`，见 2.1；不是设计偏离） |
 
 #### 2.8.1 交互处置表 ② 项 ⇄ 用例对照（验收 5 的逐条依据）
 
@@ -752,7 +752,7 @@ $ check-alignment.ps1 … --design-lock … --verify-refs → 25 条要求全部
 4. v-landscape 右栏第二段正文被裁（列表可滚动，未溢出栏外）——设计件画的是整段展开，属状态差异。
 5. 已修的（第三轮前）：v-running 取消按钮贴底（y750 ✓）、v-camera 四角与提示（下组 2.25μ+11μ ✓）、快门居中 ✓、v-settings 段控不竖排（97×29 ✓）、空态「+」1.75μ ✓、`gap` 10 处换 margin ✓。
 
-证据：`.dsh-tmp/mui-rewrite/audit2/`（九帧实现）与 `.dsh-tmp/mui-rewrite/audit/`（九帧设计件 1:1），看图助手还做了带 10px 网格的放大裁剪在 `.dsh-tmp/mui-rewrite/crops/`。
+证据：第三轮用 `.dsh-tmp/mui-rewrite/audit4/`（九帧实现，含本轮的 `impl-v-camera.png`）与 `.dsh-tmp/mui-rewrite/audit/`（九帧设计件 1:1）；前两轮在 `audit2/`、`audit3/`，看图的放大裁剪在 `.dsh-tmp/mui-rewrite/crops/`（第二轮）。
 
 **还没做的**：v-error 的浏览器截图没拍成（demo 模式不会报错，复制失败也没触发），错误条目前只有 jsdom 用例 + 真机「剪贴板里没有图片」的证据；下次用真机拍这一帧。
 
@@ -787,7 +787,7 @@ $ check-alignment.ps1 … --design-lock … --verify-refs → 25 条要求全部
 **状态栏并入顶栏：A 试过不成立，按裁定退回 B（已实现）**
 1. A：给 `enableEdgeToEdge` 传 `SystemBarStyle.auto(TRANSPARENT, TRANSPARENT)` → 平板竖屏实测仍是 y 0–47 黑条（API 26 上窗口不让 edge-to-edge，透明的状态栏露出系统底）。
 2. B：`setSystemBars` 把状态栏刷成**顶栏同色** → 平板竖屏 y 0–143 全蓝（24 状态栏 + 48 内容 = 72 CSS），状态栏图标画在蓝上；平板横屏 y 0–127 全蓝（24 + 40 = 64 CSS）。Android 15 上该设置被系统忽略，app bar 自己的底色照旧画到屏幕边，两套并存。
-3. 已把 A 的代码撤掉（只留 B），并在 §2.10.1 与 `src/App.tsx` 注释里改成「状态栏刷顶栏同色」。
+3. 已把 A 的代码撤掉（只留 B），并在 §2.10.1 与 `src/App.tsx` 注释里改成「状态栏刷顶栏同色」。**来源**：lead 2026-12-12T18:2x 转达的处置口径（「A 不成就退回 B（状态栏刷顶栏同色），B 只作为失败后的兜底」）——这条不在 §0 的用户原话里，**待用户追认**。
 
 **平板竖屏（5554，1600×2560 物理，dpr 2）逐列色带**：
 
@@ -1289,6 +1289,74 @@ P0：0   P1：2   P2：3   P3：3   待用户裁定：1
 - 设计锁：工作区 mock.html sha256 `1fd9dd36…`，与 DESIGN.lock 一致
 
 
+### 3.14 第 6 轮复审（reviewer-mui-r5@2026-12-12T19:1x+08:00，增量 fb13441..fc3ba7e，全量 4119ab5..HEAD）
+
+本轮只读增量与受影响面：`git diff fb13441..HEAD` 六个文件（`src/App.tsx`、`src/lib/layout.ts`、`src/integration/{helpers,layout.test}.tsx`、`MainActivity.kt`、任务文档）。上一轮 findings 见 §3.13，修复记录见 §4.8。
+
+```
+判定：需修
+P0：0   P1：0   P2：4   P3：3
+
+已测：
+  C1 验收对账    §2.8 第 1/2 行已与实测一致（33 files / 220 passed；90.94 / 86.21 / 87.39 / 93.86）；§1.7 第 6 行两档数字能对上
+                 `src/lib/layout.test.ts:36-48` 的 533.33 / 218.67 / 485.33 / 194.67；第 6 / 10 行仍是旧数字（F42），§1.7 第 7 行仍写「五条」（F47）
+  C2 变异抽查    四条：删 `pb` 那一行 → layout.test.tsx 红 1 ✓（§4.8 的声明成立）；
+                 把 `pb/pl/pr` 换回原始 `insets.*`（F33 的回归）→ 9/9 全绿（F41）；
+                 把 `insetsSane` 改成恒 true（越界也采信）→ 9/9 全绿（F41，那条用例断言的不是 content 盒）；
+                 TOP_BAR 48→56 仍红 6（上一轮已验，本轮代码未碰）
+  C3 接线        padding 的删除已被咬住；「padding 用采信后的值」与「TopBar 的 topInset 用采信后的值」都没有独立断言（F41）
+  C4 静默路径    本轮没新增失败分支；setSystemBars / systemInsets 失败仍被吞，界面退化不崩
+  C5 话术核对    §4.8 说 harness.test.tsx「已在 §2.2 声明」——§2.2 里没有（F45）；§2.11.5 的「按裁定退回 B」没有来源（F44）；
+                 F37 三处已改，两处仍在（F43）
+  C6 复跑门禁    npx tsc --noEmit exit 0；npx vitest run 33 files / 220 passed；npm run test:cov 90.94 | 86.21 | 87.39 | 93.86 exit 0；
+                 增量没碰 src-tauri 的 Rust 侧与 e2e，cargo / playwright 未重跑（上轮 19:00 那跑仍有效）；check-alignment exit 0
+  C7 真机截图    v14 APK 19:05:12 构建，截图 19:05:35（横屏）/ 19:06:24（竖屏），晚于本轮全部改动；
+                 逐行取色：平板横屏 y 0–127 全 `#1976d2`（64 CSS）、平板竖屏 y 0–143 全 `#1976d2`（72 CSS），黑条已消失 ✓
+  D1 设计一致    本轮没动视觉；上一轮列的残留（v-picker 说明两行、v-settings 174 对 155、v-landscape 正文被裁）§2.10.3 已按现状归类，
+                 归类口径（MUI 原生字号 / 状态差异 / 无真机错误态）我复核后认可，未再新增像素差
+  C8 模块边界    0 违规：新增的 `Layout.insets` 是纯返回值，App 与 TopBar 都只读它，没有反向依赖
+
+最重的一条：新加的两条「四边让位」用例没咬住它们声称的东西——把 padding 换回原始 insets（F33 的回归）或让采信门槛失效，layout.test.tsx 都是 9/9 全绿。
+修完回看：F41 的两条变异各要红一次；F42 的 §2.8 第 6 / 10 行；F43 的两处注释。
+```
+
+**F41(P2)** `src/integration/layout.test.tsx:33-56`（本轮新加的两条用例）| repro: ① 把 `src/App.tsx` 的 `pb/pl/pr: \`\${layout.insets.X}px\`` 换回 `insets.X`（即 F33 的回归）→ `npx vitest run src/integration/layout.test.tsx` → `Tests 9 passed (9)`；② 把 `src/lib/layout.ts` 的 `insetsSane` 改成 `true` → 同样 9/9 全绿 | 期望: 「越界不采信」这条在 `insetsSane` 恒真时红 | 实际: 它断言的是 `slot.parentElement`——那是 `base` 盒，padding-bottom 是 `basePad`（533.33），本来就不会是 4000px；真正的 content 盒是带 `data-testid="content"` 的父级再上一层，用例没用它。第一条用例喂的是 24/48/12/16 这类正常值，原始回包与采信值相同，改不改都读不出差别 | 影响: F33 的修法（padding / TopBar 的 topInset 只吃 `layout.insets`）没有任何用例咬住；下次谁改回原生回包，全绿放行，异常 insets 下页面仍会被 4000px 内边距压塌。修法：第二条把断言挪到 `[data-testid="content"]` 上，并让第一条跑一组采信值 ≠ 原始值的 insets（例如 `{top:400,bottom:400}` 触界）。
+
+**F42(P2)** 任务文档 §2.8 第 6 / 10 行 | repro: 读 §2.8 第 6 行 → 仍写「真浏览器实测：360×800 + 系统让位时抽屉 533 / 取景区 203」与「`src/integration/layout.test.tsx` 7 条」（本轮已 9 条）；第 10 行仍写「✓ 引用完整 21 条」（`check-alignment.ps1` 实报 31 条）| 期望: 上一轮 F31 点名的四行全部回填 | 实际: 只改了第 1 / 2 行 | 影响: 第 6 行是验收 6 的唯一证据行，而 203 在 S1（顶栏内容 48）之后不存在（无系统栏 219、24/48 时 195）；用户按它核不上。
+
+**F43(P2)** `src/lib/layout.ts:18`、`:142` | repro: 读这两行 | 期望: 上一轮 F37 点名的五处都改成四边口径 | 实际: 文件头与 `MainActivity.kt` 三处已改；`LayoutEnv.height` 仍写「系统栏已让位，它就是内容区高」，`readLayoutEnv` 的 @param 仍写「视口尺寸、UA、运行时读到的安全区」——函数入参里没有安全区 | 影响: 与 F37 同款，读者会以为 height 已是内容高、以为这里读了安全区。
+
+**F44(P2)** 任务文档 §2.11.5 + `src-tauri/gen/android/app/src/main/java/com/ppocr/shell/MainActivity.kt:13-15` | repro: grep §0 / §1.1 找不到任何关于「状态栏刷顶栏同色」的用户原话或 lead 转达；`git show fc3ba7e -- src-tauri/` 的注释写「（用户/lead 裁定：A 不成就退回 B…）」；§2.11.5 写「A 试过不成立，按裁定退回 B」| 期望: 偏离的裁定必须带引用（谁 / 何时 / 原话），或标「待用户追认」| 实际: 只有「按裁定」三个字，追不回任何来源 | 影响: 上一轮 F35 要的就是这条的出处；现在代码与文档都改了，但依据仍是转述——规则 1 的硬底线，结算时会被当成未记录偏离。
+
+**F45(P3)** 任务文档 §4.8 末行 | repro: `Select-String -Path .docs/tasks/mui-rewrite.md -Pattern 'harness'` → 只有 §3.13 与 §4.8 两处 | 期望: 与它写的一致（「已在 §2.2 声明」）| 实际: §2.2 的测试清单里没有 `src/test/harness.test.tsx` | 影响: 一处核不到的话术。
+
+**F46(P3)** 任务文档 §2.10.3 的证据行 | repro: 读该行末尾 → 仍指 `audit2/`、`audit/`、`crops/`；本轮结论引的是 `audit4/`（九帧 + 两张 v14 设备图）| 期望: 证据路径与结论同批 | 实际: 路径没跟着换 | 影响: 下一轮复核要自己猜该看哪一批图。
+
+**F47(P3)** 任务文档 §1.7 第 7 行 | repro: 读该行 → 「`src/integration/theme.test.tsx` 五条全绿」与「`src/theme.ts` 第 8 行」；实际 `it(` 7 条、注释在第 12 行（§2.8 第 7 行写的是 7 条）| 期望: 两处同源 | 实际: 验收表比 §2.8 旧 | 影响: 数字级不一致，不影响判定。
+
+**上一轮 findings 的核销**
+
+| 上一轮 | 判定 | 我的实测 |
+|---|---|---|
+| F30 §4.7「已修」不成立 | 已修 | §2.8 第 1 行 33 files / 220 passed、第 2 行 90.94 / 86.21 / 87.39 / 93.86，与我复跑一致；§4.7 的说明改成「第一次回填写错了」，措辞仍不精确但数字对上了 |
+| F31 验收表数字过期 | 部分修 | 第 1/2 行已对；第 6 / 10 行未动（F42） |
+| F32 四边让位无用例 | 已修 | 删 `pb` → layout.test.tsx 红 1（实测 9 条里 1 条红） |
+| F33 门槛只挡算式 | 代码已修 / 无守卫 | `computeLayout` 返回 `insets`，App 与 TopBar 只读它；但回归不红（F41） |
+| F34 平板横屏无修后证据 | 已修 | v14 19:05:12 构建，19:05:35 截图；横屏 y 0–127 全蓝、竖屏 y 0–143 全蓝，与我自己的取色一致 |
+| F35 未获批的并行两条 | 代码已修 / 来源缺 | `SystemBarStyle` 已撤，只留 B；§2.10.1 与注释同步；裁定来源仍缺（F44） |
+| F36 视觉清单脱节 | 已修 | §2.10.3 按现状重写，已修五条标 ✓，剩余归类我复核认可 |
+| F37 注释与实现相反 | 部分修 | 三处已改，两处仍在（F43） |
+| F38 / F39 / F40（P3） | 已处理 | §2.10.4 → §2.10.6；crash-probe 进 §2.1；harness 的声明只写在 §4.8（F45） |
+
+**复跑证据（我这轮实际跑过的）**
+
+- `npx tsc --noEmit` → 无输出，exit 0
+- `npx vitest run` → `Test Files 33 passed (33)` / `Tests 220 passed (220)`，exit 0
+- `npm run test:cov` → `All files 90.94 | 86.21 | 87.39 | 93.86`（阈值 85/85/80/80），exit 0
+- `check-alignment.ps1 .docs/tasks/mui-rewrite.md --design-lock .docs/design/ui-design-spec/DESIGN.lock --verify-refs` → 引用完整 31 条 / 锁一致 / exit 0
+- 变异四条（每条 `git checkout --` 还原，`git status --porcelain` 为空）：删 `pb` → 红 1；padding 换回原始 `insets.*` → 全绿（F41）；`insetsSane` 恒真 → 全绿（F41）；TOP_BAR 48→56 → 红 6
+- 设备证据：`.dsh-tmp/mui-rewrite/audit4/ev-tablet-landscape.png`（19:05:35）、`ev-tablet-portrait.png`（19:06:24），逐行取色见上
+
 ## §4 修复记录
 
 第 1 轮（审核者 reviewer-mui@2026-12-12T13:06+08:00）：判定「需修」，P0 3 / P1 5 / P2 2 / P3 4，未打回。逐条回应如下（P3 四条已在 §3 记为文档/流程类，这里只处理会改代码与测试的部分）。
@@ -1363,6 +1431,17 @@ landscape: topbar{h:78} side{w:320} resultHead{w:319,h:68}（320 栏宽下折成
 | spec 同步改写 | `spec.md` 17 处（见 §4.2 第 5 条） | `check-alignment --design-lock` 仍 exit 0 | — |
 
 5. **设计件已按用户 2026-12-12 裁决改写**：`spec.md` 改了 17 处——换一张移除（§2.5 §3.2）、导入面板自适应（§1.1 §0.3 §2.3 §5.3）、安全区运行时读 env 且三等分基数改成内容高（§0.2 §5.4 §5.9 §7.4）。这些不是我自己发挥，是用户当天的裁决；改完 `check-alignment --design-lock` 仍 exit 0（锁只锁 mock.html）。
+### 4.9 第 7 轮（回应第 6 轮审查 F41–F47）
+
+| F | 改了什么 | 变异 / 证据 |
+|---|---|---|
+| F41(P2) 两条让位用例没咬住 | 用例改成直接取 `[data-testid="content"]` 那层；第二条喂「bottom 4000 + right 16」，断言 padding 是 **0**（原始回包与采信值不同，读得出差别） | 变异①把 `pb/pl/pr` 换回原始 `insets.*` → `layout.test.tsx` **红 1**；②把采信门槛改成恒真 → **红 1**（都实测、已 `git checkout --` 还原） |
+| F42(P2) §2.8 第 6/10 行 | 第 6 行改成「layout.test.tsx 9 条 + 真机 72/485.33/194.67、右栏 512 / 347」；第 10 行的「21 条」改成实报的 **31 条** | 与 check-alignment 输出一致 |
+| F43(P2) layout.ts 两处旧注释 | `LayoutEnv.height` 改成「整屏，内容高由它减 insets」；`readLayoutEnv` 的 `@param` 去掉「读到的安全区」 | — |
+| F44(P2) 裁定来源缺失 | §2.11.5 与 `MainActivity.kt` 注释都写明「来源：lead 2026-12-12T18:2x 转达，**待用户追认**」 | — |
+| F45(P3) harness 措辞 | §4.8 改成「测试设施自检，不进 §2.2 用例表」 | — |
+| F46(P3) 证据目录指错 | §2.10.3 的证据行改指 `audit4/`（本轮）并说明前两轮在 `audit2/`、`audit3/` | — |
+| F47(P3) §1.7 第 7 行 | 「五条」改 **7 条**、「第 8 行」改 **第 12 行**（`theme.ts` 实际行号） | — |
 ### 4.8 第 6 轮（回应第 5 轮审查 F30–F40）
 
 | F | 改了什么 | 钉住它的测试 / 证据 |
@@ -1374,7 +1453,7 @@ landscape: topbar{h:78} side{w:320} resultHead{w:319,h:68}（320 栏宽下折成
 | F35 未获批的并行两条 | 撤掉 `SystemBarStyle` 透明那条（A），只保留 B（状态栏刷顶栏同色）；`§2.11.5` 重写成「A 试过不成立 → 退回 B」，`§2.10.1` 与 `App.tsx` 注释同步 | 真机截图（同上） |
 | F36 视觉清单与现实脱节 | `§2.10.3` 的「仍要修的」按现状重写：已修的五条标 ✓，剩下的是 MUI 原生尺寸差 / 状态差异 / 无真机错误态截图三项 | 三轮看图助手的表都在 §2.10.3 |
 | F37 注释与实现相反 | `layout.ts` 顶部、`MainActivity.kt` 的 `setSystemBars` / `systemInsetsCss` 注释、`@return` 改成四边口径 | `tsc` 0；注释与代码逐句核过 |
-| P3 文档结构 | `§2.10.4` 重名改成 `§2.10.6`；`scripts/crash-probe.ps1` 进 `§2.1` 改动清单；`src/test/harness.test.tsx` 属设施自检，已在 `§2.2` 声明 | — |
+| P3 文档结构 | `§2.10.4` 重名改成 `§2.10.6`；`scripts/crash-probe.ps1` 进 `§2.1` 改动清单；`src/test/harness.test.tsx` 属测试设施自检（不进 §2.2 的用例表，也不计入验收） | — |
 ### 4.7 第 5 轮（回应第 4 轮审查 F21–F28）
 
 | F | 改了什么 | 钉住它的测试 | 证据 |

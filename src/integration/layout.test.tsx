@@ -35,23 +35,23 @@ describe("三种视口的布局算式（设计稿 §5.4 / §1.2）", () => {
     getBackend().tauri = true;
     getBackend().systemInsets.mockResolvedValue({ top: 24, bottom: 48, left: 12, right: 16 });
     renderApp();
-    const slot = await screen.findByTestId("stage-slot");
-    const content = slot.closest("[data-testid='content']") as HTMLElement | null;
-    const box = content ?? (slot.parentElement as HTMLElement);
-    const style = getComputedStyle(box);
+    const content = await screen.findByTestId("content");
+    const style = getComputedStyle(content);
     expect(style.paddingBottom).toBe("48px");
     expect(style.paddingLeft).toBe("12px");
     expect(style.paddingRight).toBe("16px");
   });
 
-  it("insets 越界时容器 padding 也不采信（不回 4000px）", async () => {
+  it("insets 越界（bottom 4000）时容器 padding 也不采信：16 而不是 4000", async () => {
     setEnv(360, 800, ANDROID_UA);
     getBackend().tauri = true;
-    getBackend().systemInsets.mockResolvedValue({ top: 0, bottom: 4000, left: 0, right: 0 });
+    // 正常 16，异常 4000：采信门槛必须把整组丢掉，padding 回到 0
+    getBackend().systemInsets.mockResolvedValue({ top: 0, bottom: 4000, left: 0, right: 16 });
     renderApp();
-    const slot = await screen.findByTestId("stage-slot");
-    const box = slot.parentElement as HTMLElement;
-    expect(getComputedStyle(box).paddingBottom).not.toBe("4000px");
+    const content = await screen.findByTestId("content");
+    const style = getComputedStyle(content);
+    expect(style.paddingBottom).toBe("0px");
+    expect(style.paddingRight).toBe("0px");
   });
 
   it("Android 报来 24 / 48 时：内容区 728，抽屉 485、取景区 195，顶栏被上边距撑到 72", async () => {

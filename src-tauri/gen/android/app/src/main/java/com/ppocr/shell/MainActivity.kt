@@ -12,7 +12,7 @@ class MainActivity : TauriActivity() {
   override fun onCreate(savedInstanceState: Bundle?) {
     // 全平台 edge-to-edge（用户 2026-12-12 S1 裁决）：内容画到系统栏底下，让位高度由 systemInsetsCss 报给前端
     // 只保留默认的 edge-to-edge；API 26–28 上窗口不让位，状态栏那条由 set_system_bars 刷成顶栏同色
-    // （用户/lead 裁定：A 不成就退回 B，B 不作为与 A 并行的选项）
+    // （处置口径来自 lead 2026-12-12T18:2x 的转达，待用户追认：A 不成就退回 B）
     enableEdgeToEdge()
     // enableEdgeToEdge 在 API 26–28 只改 systemUiVisibility，窗口仍被系统排在状态栏之下；
     // 再显式要一次 decorFitsSystemWindows=false，让窗口自己画到系统栏底下

@@ -15,7 +15,7 @@ export type LayoutMode = "drawer" | "panes";
 export type LayoutEnv = {
   /** 视口宽（CSS px） */
   width: number;
-  /** 视口高（CSS px）；系统栏已让位，它就是内容区高 */
+  /** 视口高（CSS px，整屏）；内容区高由它减去 insets 的上/下得到 */
   height: number;
   /** 是否 Android（形态与导入入口都看它） */
   android: boolean;
@@ -139,7 +139,7 @@ export function computeLayout(env: LayoutEnv, input: LayoutInput = {}): Layout {
 /**
  * 从视口与 UA 推断布局环境。
  *
- * @param input 视口尺寸、UA、运行时读到的安全区
+ * @param input 视口尺寸与 UA（insets 由调用方另传，不在这里读）
  * @returns 可直接喂给 {@link computeLayout} 的事实
  */
 export function readLayoutEnv(input: { width: number; height: number; userAgent: string }): LayoutEnv {
