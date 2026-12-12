@@ -81,12 +81,23 @@ worktree：`F:/programing/ocr2_wt/model-switch-slow`
 为什么不是设置里的档位按钮：MUI `ToggleButtonGroup` 对「点已选中项」不触发 `onChange`（传回 null），同档位重试根本发不出来——真机与单测都会静默失败。
 为什么不新起一条栏或浮层：错误条本来就是「出事了，告诉你」的位置，重来一次的动作放这里不新增布局区域。
 
-外观：待批
+外观：有 .docs/design/ui-design-spec/mock.html
 
-<!-- 原写「无」，审核指出不成立：错误条里新增了一个可见控件「重试」，而设计件 spec.md §2.12 锁定的内容只有「一句话错误 + 关闭按钮」。
-     用户 2026-12-12T22:2x 的「任务1批准」覆盖了这个重试入口，但**没有对应的设计件**，所以外观闸门暂时只能挂「待批」。
-     实拍样张：.dsh-tmp/model-switch-slow/evidence/91-failed-bar.png（顶栏「模型加载失败」+ 红条原因 +「重试」「关闭」）。
-     处理方式待 lead 定：要么用户认可这张实拍（补 DESIGN.lock，设计件指向 spec.md + 这段说明），要么把「重试」换成不出现在错误条里的形式。 -->
+<!-- 用户 2026-12-12T23:1x 对「错误条是否保留『重试』」答「批准保留」（记在 §0）。
+     所以本次不是「无外观」：错误条在「一句原因 + 关闭」之外多了一个「重试」，这是对 spec.md §2.12 的**有意扩展**。
+     设计件本身没动（mock.html 与 DESIGN.lock 都没改，sha256 未变），锁块照抄 DESIGN.lock；扩展部分见 §2.4。
+     实拍：.dsh-tmp/model-switch-slow/evidence/95b-failed-clean.png（失败态）、96-retry-once-ok.png（重试后回到就绪）。 -->
+
+```
+design: .docs/design/ui-design-spec/mock.html
+sha256: 1fd9dd36a9ceff61a7a8358b6ddb16f4005278574dd350dd1855b5b5cb21a5c1
+viewport: 360x800 / 800x360 / 1280x800
+approved_at: 2026-12-12T10:2x+08:00
+approved_by: 用户
+approved_quote: 「这太长了，我看不过来...我看设计图还行，初步定稿吧，补齐的八条暂定如此」
+```
+
+> 扩展批准的原文（不是设计件的取代）：用户 2026-12-12T23:1x「批准保留」——错误条保留「重试」控件。
 
 ---
 
@@ -260,7 +271,7 @@ worktree：`F:/programing/ocr2_wt/model-switch-slow`
 | `model-switch > 没有已存值时默认轻量` | 默认档 tiny，且不请求 small | 变异 D：初始档位改成默认 small ⇒ 红：`expected "vi.fn()" to be called with arguments: [ 'tiny' ]`（同文件 5 条红） |
 | `model-switch > 已存标准档时按存的来` | 不覆盖用户的选择 | 变异 D 下它自己仍绿（本就断言 small），靠默认档用例咬住 |
 | `model-switch > 不存在自动切档路径` | 只有用户点击能改档 | 变异 E：加一条 `setModel("small")` 的自动升级 ⇒ 红：`expected [ …(2) ] to have a length of 1 but got 2` |
-| `ocr::tests::过期的加载结果被丢弃` | 连点换档时旧结果不许覆盖新档 | **变异未跑成**：本机页面文件不足，rustc mmap rlib 失败（os error 1455），按未验记（见 §2.8 末尾） |
+| `ocr::tests::过期的加载结果被丢弃` | 连点换档时旧结果不许覆盖新档 | 变异 F：删掉 `commit` 的代数守卫 ⇒ 红：`test ocr::tests::过期的加载结果被丢弃 ... FAILED` / `panicked at src-tauri/src/ocr.rs:455: 过期代数不该被采用` |
 
 ### 2.3 门禁输出
 
@@ -307,22 +318,22 @@ exit 0（23:07:20 的包；签名后 adb install -r，lastUpdateTime=23:08:21）
 
 ### 2.4 设计一致性
 
-外观：**待批**（§1.1 已同步改成「待批」）。审核 F1 指出：错误条新增了可见控件「重试」，而设计件 `spec.md §2.12` 只锁定「一句话错误 + 关闭按钮」。
+外观：**有** `.docs/design/ui-design-spec/mock.html`（锁块见 §1.1）。错误条新增了可见控件「重试」，是对 `spec.md §2.12`（原内容只有「一句话错误 + 关闭按钮」）的**有意扩展**，用户 2026-12-12T23:1x 原话「批准保留」（§0）。设计件与 DESIGN.lock 均未改动，sha256 未变。
 
 | 项 | 设计件（spec.md §2.12） | 实现 | 状态 |
 |---|---|---|---|
 | 错误条文案 | 一句话错误 | 一句话错误（原因在前，见 §2.9 ②） | 一致 |
-| 错误条按钮 | 只有「关闭」 | 「关闭」+（仅失败时）「重试」 | **不一致，待用户认可** |
+| 错误条按钮 | 只有「关闭」 | 「关闭」+（仅失败时）「重试」 | 扩展，用户「批准保留」 |
 | 顶栏状态位 | 加载模型中 / 识别中 / 离线 | 增加「模型加载失败」一句 | 文案扩充，位置与样式不变 |
 
 实拍：`.dsh-tmp/model-switch-slow/evidence/91-failed-bar.png`（旧文案版）、`95-failed-short.png`（新文案版）。
-处理方式待 lead 定：用户认可这张实拍即补 DESIGN.lock；否则把「重试」换一种不新增控件的做法。
+实拍：`.dsh-tmp/model-switch-slow/evidence/95b-failed-clean.png`（失败态，含原因与「重试」「关闭」）、`96-retry-once-ok.png`（点一次重试后回到「离线」）。
 
 ### 2.5 自审（T2 八条）
 
 > 级别：T2　跳过：无（规划批准按用户 2026-12-12 执行令先做后核，见 §0）
 
-1. **变异**：A 切档不请求（5 条红）/ B 失败态混进加载中（3 条红）/ C 状态不分档位（2 条红）/ D 默认档写成 small（5 条红）/ E 加一条自动切档（4 条红，含档位守卫用例）/ F 代数失效（**未能执行**：系统页面文件不足，按未验记）。**其中 A、E 直接用本次要守的新用例咬住；F1 的竞争用「把轮询改回立刻开始」复现，红了才证明这条用例真能抓到它**。全部已复原。
+1. **变异**：A 切档不请求（5 条红）/ B 失败态混进加载中（3 条红）/ C 状态不分档位（2 条红）/ D 默认档写成 small（5 条红）/ E 加一条自动切档（4 条红，含档位守卫用例）/ F 删掉 `commit` 的代数守卫（红：`过期代数不该被采用`，src-tauri/src/ocr.rs:455）。**其中 A、E 直接用本次要守的新用例咬住；F1 的竞争用「把轮询改回立刻开始」复现，红了才证明这条用例真能抓到它**。全部已复原。
 2. **接线**：`src/App.tsx` 里 `void ipc.warmupModel(model)` 就是接线处——变异 A 把它换成空 Promise，5 条集成用例红。
 3. **用例名 vs 断言**：「不再轮询」有计数断言，「不重复请求」有调用次数断言，「用的是 small」有参数断言。
 4. **测试的价值**：每条都对应「用户看到什么」——卡在加载中 / 看到失败原因 / 点重试 / 用错档位识别。
@@ -362,7 +373,8 @@ $ Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -match 'vitest|p
 | 7 | 默认档必须是轻量 | 集成用例：清空 localStorage 后挂载只请求 `tiny`、不请求 `small`；变异 D（默认值改成 small）时 5 条红 | 达成 |
 | 8 | 标准档只能手动切换（无自动切档路径） | 源码检查用例：`App.tsx` 里 `setModel(` 只有 1 处且由用户点击进入、请求只传当前档位；变异 E（加一条自动升级）时 4 条红 | 达成 |
 
-**未验的一条**：§2.2 里「过期代数」那条单测通过，但对应的**变异 F 没能跑**——两次尝试都失败：先 `os error 1455`（rustc mmap rlib，页面文件不足），再 `memory allocation of 31997952 bytes failed`（当时提交内存只剩约 1GB，机器上有别的任务在构建）。这一项按**未验**记，不写成已验；要补得等机器空下来重跑 `cargo test --lib`。
+**变异 F（补跑成功）**：§2.2 里「过期代数」那条单测，把 `commit` 的代数守卫删掉后确实红：`test ocr::tests::过期的加载结果被丢弃 ... FAILED`，`panicked at src-tauri/src/ocr.rs:455: 过期代数不该被采用`；还原后 `cargo test --lib -j 1` 回到 `5 passed; 0 failed`，`git status` 干净。
+（此前两次尝试因机器内存不足失败：先 `os error 1455`，再 `memory allocation of 31997952 bytes failed`；23:3x 机器空下来后补齐。）
 
 **证据索引**：失败态与重试 `95b-failed-clean.png` / `96-retry-once-ok.png`；切档 `30-switched-standard.png`；冷启动 `61-cold-small-5s.png`；识别耗时见 §2.9 ③。全部在 `.dsh-tmp/model-switch-slow/evidence/`。
 ### 2.9 补充实测（lead 2026-12-12T22:0x 要求补的三条，按「不动代码」执行）
