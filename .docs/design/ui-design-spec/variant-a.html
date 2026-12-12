@@ -4,82 +4,93 @@
 <meta charset="utf-8">
 <title>A · 现状延续骨架</title>
 <link rel="stylesheet" href="wire.css">
+<style>
+  /* 1px 边框会吃掉 2px 内容高度，让 360×800 的帧只剩 798。
+     这一版改用 outline（不占布局），帧内正好等于真视口尺寸。 */
+  .frame.phone, .frame.desk { border: 0; outline: 1px solid #777; }
+</style>
 </head>
 <body>
 <div class="banner">
-  <h1>A · 现状延续：取景区占满，结果从底部抽屉（手机）/ 右侧栏（桌面）滑进来</h1>
-  <p>图片始终占着最大一块；手机上结果只占下面一半，可以下拉收起。和现在跑着的界面是同一套骨架。</p>
+  <h1>A · 现状延续：取景区让开抽屉，结果从底部抽屉（手机）/ 右侧栏（桌面）滑进来</h1>
+  <p>手机上取景区高度不铺满：抽屉收起时图 = 视口 − 顶栏 − 选图区；抽屉展开时抽屉占 2/3、图的顶边落在视口 1/3 处，谁都不盖谁。</p>
 </div>
 <div class="frames">
 
   <div class="frameWrap">
-    <div class="frameLabel">手机 360×800 · 选择器</div>
+    <div class="frameLabel">手机 360×800 · 抽屉收起（选择器态）</div>
     <div class="frame phone">
       <div class="screen">
         <div class="wbar">
       <span class="name">PP-OCRv6</span><i class="dot"></i><span class="status">离线</span>
       <span class="spacer"></span>
-      
       <span class="iconbtn">⋯</span><span class="iconbtn">☾</span>
     </div>
-        <div class="stage">
+        <div class="stage" style="height:446px;flex:0 0 446px">
         <span class="corner tl"></span><span class="corner tr"></span><span class="corner bl"></span><span class="corner br"></span>
-        <div class="phimg" style="width:300px;height:224px;flex-direction:column;gap:10px">
+        <div class="phimg" style="width:300px;height:190px;flex-direction:column;gap:10px">
           <div style="font-size:20px">＋</div>
           <div><b>此处放置图片</b></div>
           <div style="font-size:12px;color:#888">从相册选择，或拖进来</div>
         </div>
       </div>
-        <div class="panel">
-        <div class="improw"><span class="ic">◎</span><span class="mid"><div class="t">拍照</div><div class="s">对准纸张，自动框选</div></span><span class="chev">›</span></div>
-        <div class="improw"><span class="ic">▤</span><span class="mid"><div class="t">从相册选择</div><div class="s">PNG · JPG · WEBP</div></span><span class="chev">›</span></div>
-        <div class="improw"><span class="ic">▣</span><span class="mid"><div class="t">从剪贴板粘贴</div><div class="s">截图后直接粘进来</div></span><span class="chev">›</span></div>
-        <div class="hint">默认轻量模型，识别每张约 1 秒；可在设置里切到标准模型。</div>
+        <div class="panel" style="height:300px;display:flex;flex-direction:column">
+        <div class="improw" style="min-height:74px"><span class="ic">◎</span><span class="mid"><div class="t">拍照</div><div class="s">对准纸张，自动框选</div></span><span class="chev">›</span></div>
+        <div class="improw" style="min-height:74px"><span class="ic">▤</span><span class="mid"><div class="t">从相册选择</div><div class="s">PNG · JPG · WEBP</div></span><span class="chev">›</span></div>
+        <div class="improw" style="min-height:74px"><span class="ic">▣</span><span class="mid"><div class="t">从剪贴板粘贴</div><div class="s">截图后直接粘进来</div></span><span class="chev">›</span></div>
+        <div class="hint" style="flex:1">默认轻量模型，识别每张约 1 秒；可在设置里切到标准模型。</div>
       </div>
-        <span class="anno" style="left:8px;top:64px">①</span>
-        <span class="anno" style="left:8px;bottom:230px">②</span>
       </div>
+      <span class="anno" style="left:8px;top:62px">①</span>
+      <span class="anno" style="left:8px;top:506px">②</span>
+      <div style="position:absolute;right:6px;top:120px;font-size:10px;color:#666">图 446</div>
     </div>
   </div>
 
   <div class="frameWrap">
-    <div class="frameLabel">手机 360×800 · 结果</div>
+    <div class="frameLabel">手机 360×800 · 抽屉展开（结果态）</div>
     <div class="frame phone">
       <div class="screen">
         <div class="wbar">
       <span class="name">PP-OCRv6</span><i class="dot"></i><span class="status">离线</span>
       <span class="spacer"></span>
-      
       <span class="iconbtn">⋯</span><span class="iconbtn">☾</span>
     </div>
-        <div class="stage" style="">
+        <div class="stage" style="height:213px;flex:0 0 213px">
         <span class="corner tl"></span><span class="corner tr"></span><span class="corner bl"></span><span class="corner br"></span>
-        <div class="phimg" style="width:280px;height:380px;position:relative">
+        <div class="phimg" style="width:130px;height:173px;position:relative">
           <span>图片占位</span>
           <span style="position:absolute;left:12%;top:8%;width:56%;height:6%;border:1px solid #888"></span>
           <span style="position:absolute;left:12%;top:20%;width:70%;height:52%;border:1px solid #888"></span>
         </div>
       </div>
-        <div class="sheet" style="height:410px">
+        <div class="sheet" style="height:533px">
           <div class="handle"><i></i></div>
           <div class="shead"><span class="n">14</span><span>行</span><span class="sep"></span><span>1.82 s</span><span class="spacer"></span><span class="seg"><span class="on">段落</span><span>段内</span><span>行</span></span><span class="chkbox"></span><span>全选</span></div>
           <div class="list"><div class="pblock">
-          <div class="phead"><span class="tag">标题</span><span>2 行</span><span class="spacer" style="flex:1"></span><span>展开</span><span class="chkbox"></span></div>
+          <div class="phead"><span class="tag">标题</span><span>2 行</span><span style="flex:1"></span><span>展开</span><span class="chkbox"></span></div>
           <div class="ptext">关于调整园区门禁时段的通知各入驻单位：</div>
         </div>
         <div class="pblock">
-          <div class="phead"><span class="tag">正文</span><span>9 行</span><span class="spacer" style="flex:1"></span><span>展开</span><span class="chkbox"></span></div>
+          <div class="phead"><span class="tag">正文</span><span>9 行</span><span style="flex:1"></span><span>展开</span><span class="chkbox"></span></div>
           <div class="ptext">经研究决定，自 2026 年 6 月 1 日起，东门与北门的开放时间…</div>
         </div>
         <div class="pblock">
-          <div class="phead"><span class="tag">正文</span><span>3 行</span><span class="spacer" style="flex:1"></span><span>展开</span><span class="chkbox"></span></div>
+          <div class="phead"><span class="tag">正文</span><span>3 行</span><span style="flex:1"></span><span>展开</span><span class="chkbox"></span></div>
           <div class="ptext">特此通知 后勤保障部 2026 年 5 月 20 日</div>
+        </div>
+        <div class="pblock">
+          <div class="phead"><span class="tag">正文</span><span>2 行</span><span style="flex:1"></span><span>展开</span><span class="chkbox"></span></div>
+          <div class="ptext">抄送：园区物业、安保部 张贴于各楼栋大厅</div>
         </div></div>
           <div class="foot"><div class="btn">复制全部</div></div>
         </div>
-        <span class="anno" style="left:8px;top:64px">③</span>
-        <span class="anno" style="left:8px;bottom:396px">④</span>
       </div>
+      <div style="position:absolute;left:0;right:0;top:267px;border-top:1px dashed #888"></div>
+      <div style="position:absolute;right:6px;top:247px;font-size:10px;color:#555;background:#fff;padding:0 3px">抽屉顶边 267 = 800 ÷ 3（含 54 顶栏）</div>
+      <div style="position:absolute;left:6px;top:150px;font-size:10px;color:#666">图 213</div>
+      <span class="anno" style="left:8px;top:62px">③</span>
+      <span class="anno" style="left:8px;top:272px">④</span>
     </div>
   </div>
 
@@ -90,11 +101,10 @@
         <div class="wbar">
       <span class="name">PP-OCRv6</span><i class="dot"></i><span class="status">离线</span>
       <span class="spacer"></span>
-      
       <span class="iconbtn">⋯</span><span class="iconbtn">☾</span>
     </div>
         <div class="cols">
-          <div class="colL"><div class="stage" style="">
+          <div class="colL"><div class="stage">
         <span class="corner tl"></span><span class="corner tr"></span><span class="corner bl"></span><span class="corner br"></span>
         <div class="phimg" style="width:280px;height:380px;position:relative">
           <span>图片占位</span>
@@ -105,23 +115,27 @@
           <div class="colR">
             <div class="shead"><span class="iconbtn" style="height:24px;font-size:12px">换一张</span><span class="n">14</span><span>行</span><span class="sep"></span><span>1.82 s</span><span class="spacer"></span><span class="seg"><span class="on">段落</span><span>段内</span><span>行</span></span><span class="chkbox"></span><span>全选</span></div>
             <div class="list"><div class="pblock">
-          <div class="phead"><span class="tag">标题</span><span>2 行</span><span class="spacer" style="flex:1"></span><span>展开</span><span class="chkbox"></span></div>
+          <div class="phead"><span class="tag">标题</span><span>2 行</span><span style="flex:1"></span><span>展开</span><span class="chkbox"></span></div>
           <div class="ptext">关于调整园区门禁时段的通知各入驻单位：</div>
         </div>
         <div class="pblock">
-          <div class="phead"><span class="tag">正文</span><span>9 行</span><span class="spacer" style="flex:1"></span><span>展开</span><span class="chkbox"></span></div>
+          <div class="phead"><span class="tag">正文</span><span>9 行</span><span style="flex:1"></span><span>展开</span><span class="chkbox"></span></div>
           <div class="ptext">经研究决定，自 2026 年 6 月 1 日起，东门与北门的开放时间…</div>
         </div>
         <div class="pblock">
-          <div class="phead"><span class="tag">正文</span><span>3 行</span><span class="spacer" style="flex:1"></span><span>展开</span><span class="chkbox"></span></div>
+          <div class="phead"><span class="tag">正文</span><span>3 行</span><span style="flex:1"></span><span>展开</span><span class="chkbox"></span></div>
           <div class="ptext">特此通知 后勤保障部 2026 年 5 月 20 日</div>
+        </div>
+        <div class="pblock">
+          <div class="phead"><span class="tag">正文</span><span>2 行</span><span style="flex:1"></span><span>展开</span><span class="chkbox"></span></div>
+          <div class="ptext">抄送：园区物业、安保部 张贴于各楼栋大厅</div>
         </div></div>
             <div class="foot"><div class="btn">复制全部</div></div>
           </div>
         </div>
-        <span class="anno" style="left:8px;top:64px">⑤</span>
-        <span class="anno" style="right:8px;top:64px">⑥</span>
       </div>
+      <span class="anno" style="left:8px;top:62px">⑤</span>
+      <span class="anno" style="right:8px;top:62px">⑥</span>
     </div>
   </div>
 
@@ -130,12 +144,14 @@
 <div class="legend">
   <h2>这一版的形状</h2>
   <ol>
-    <li>① 取景区：图片 / 空态取景框始终占满剩余高度。</li>
-    <li>② 导入面板：手机上固定在底部，三行入口；桌面放在右栏。</li>
-    <li>③ 结果态的取景区被抽屉压掉下半截，框线联动仍然作用于可见部分。</li>
-    <li>④ 结果抽屉：(800−54)×55% ≈ 410 高，可以下拉收起回到选择器。</li>
-    <li>⑤ 桌面左栏同上；⑥ 右栏 452 宽，结果从右侧滑入盖住导入面板。</li>
+    <li>① 抽屉收起：取景区 = 800 − 54（顶栏）− 300（选图区）= 446。</li>
+    <li>② 选图区 300 固定，三行入口 + 一行提示。</li>
+    <li>③ 抽屉展开：抽屉 = 800 × 2/3 = 533；抽屉顶边落在 800 ÷ 3 = 267 处（这条 267 含 54 顶栏），所以顶栏以下留给图的是 267 − 54 = 213。</li>
+    <li>④ 换 09:11 那条式子核一遍得同一个数：取景区 = min(视口 − 选图区, 视口 − 抽屉) = min(746 − 300, 746 − 533) = 213。两条规则不打架，是同一个式子的两种说法。</li>
+    <li>⑤ 桌面没有抽屉，不套这个式子；左侧取景区始终是 body 全高 746。</li>
+    <li>⑥ 桌面右栏 452 宽，结果从右侧滑入盖住右栏里的导入面板，左图不受影响。</li>
   </ol>
+  <p style="margin-top:10px;color:#555">与现有实现的差别：现在是抽屉 55%（410 px）、图 336 px；这一版是抽屉 533 px、图 213 px。</p>
 </div>
 </body>
 </html>
