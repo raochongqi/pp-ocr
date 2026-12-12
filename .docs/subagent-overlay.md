@@ -1,0 +1,81 @@
+# 项目 overlay：ocr2
+
+<!-- 能力名 → 本项目命令。没填的项按技能 references/environment.md 的缺省值执行。
+     本文件的命令由 owner 在 §1.3 核实后修正；没有实测过的命令不得写进门禁表。 -->
+
+## 主干与版本控制
+
+```
+trunk: main
+```
+
+## worktree 工具
+
+```
+worktree_create: git worktree add -b task/<slug> <dir> <base>
+worktree_list:   git worktree list --porcelain
+worktree_remove: git worktree remove <dir>
+```
+
+worktree 根固定 `F:\programing\ocr2_wt\<slug>`。删除分支另做 `git branch -d task/<slug>`。
+
+## 门禁命令
+
+| # | 用途 | 命令 | 期望 |
+|---|---|---|---|
+| 1 | 前端单测 | `npm test`（vitest run） | 末行 `Tests  13 passed (13)`，exit 0 |
+| 2 | 类型 | `npx tsc --noEmit` | 无输出，exit 0 |
+| 3 | 层依赖 | 无 | — |
+| 4 | Rust 单测 | `cargo test --manifest-path src-tauri/Cargo.toml --test merge` | `test result: ok. 2 passed`，exit 0 |
+| 5 | e2e | `npx playwright test`（需系统 Chrome，`channel: "chrome"`，配置自起 `npm run dev`） | `6 passed`，exit 0；产物落 `.dsh-tmp/pw-results` |
+| 6 | 构建 | `npm run tauri build -- --no-bundle` | 出 `src-tauri/target/release/ocr-tauri.exe` |
+
+`cargo test`（不带 `--test`）**当前编译不过**：`src-tauri/tests/ocr_models.rs` 仍在调用旧的 `models`/`ocr` API。
+2026-12-11 搬迁前就是这样，不是本轮引入；要跑 Rust 测试走第 4 行那条子集，或先修该测试。
+
+时长（2026-12-11 实测）：1 约 1 s、2 约 3 s、5 约 9 s，4 首次编译较久（依赖 `ort` 与 `tauri`）；
+6 在全新 target 上约 8–12 分钟（release 开了 fat LTO、`opt-level = "z"`）。1/2/4 可并行，6 要等 2。
+
+## 截图与真机验证
+
+```
+screenshot: chrome-devtools-mcp（new_page → resize_page → take_screenshot），桌面与 1080×2400 手机各一档
+```
+
+无浏览器可用时走「文字规格 + 未在浏览器验证」。真机/模拟器用 `adb exec-out screencap -p`。
+
+## 状态文档
+
+```
+status_doc: .docs/STATUS.md
+```
+
+## 热区（不许并行、改动必须申报）
+
+- `src-tauri/gen/android/**` —— 其中的 MainActivity.kt / proguard 规则 / ndkVersion 是手改的，
+  只有 `tauri android init` 会重生成，重跑即丢改动。
+- `src-tauri/build.rs` 与 `src-tauri/resources/models/**` —— 模型 zstd 打包与产物体积。
+- `src-tauri/Cargo.toml` 的 `[profile.release]` —— 改一次全量重编 8–10 分钟。
+
+## 设计基线
+
+- 本轮无外观改动。后续：视口 手机 1080×2400 / 桌面 1280×800，字体加载与 DPR 由当时的任务核实。
+
+## 已知陷阱
+
+- `src-tauri/target`（在 ocr1 里约 46 GB）、`node_modules`、`src-tauri/gen/android/app/build`、
+  `ppocr-rs-local/target` 全是生成物，不进仓库。
+- 模型不进 runtime 下载：构建期由 `build.rs` 压进二进制。
+- 模型与图标**不在 git 里**（`.gitignore` 排除：`models/`、`src-tauri/resources/models/`、`src-tauri/icons/`、android 的 mipmap 与两个 `ic_launcher_*.xml`），
+  只存在于工作区。克隆/换机后要先把它们补回原位，否则 `build.rs` 报「读模型 … 失败」、`tauri-build` 找不到 `icon.ico`。
+- **两处 models 别搞混**：`src-tauri/resources/models/` 是构建期打包的 5 个文件（`pp_ocrv6_*/` 与 `pp_doclayout_v4/`）；
+  仓库根 `models/` 是原始 Paddle 导出（`PP-OCRv6_small_*_onnx/inference.onnx`），构建不读。
+  两者都不能被 `.gitignore` 吃掉（`ppocr-rs-local/.gitignore` 里就有一条 `*.onnx`，只作用于它自己的子树）。
+- Android `jniLibs/` 里的 so 在 ocr1 是软链（指向 `target/<triple>/release/` 与 NDK）。整目录复制会把链接目标实体化，
+  137 MB 白占盘；`app/.gitignore` 本来就把它们排除，`tauri android build` 时重新生成。
+
+## 引用扩展名白名单
+
+```
+ref_exts: ts tsx rs css json md ps1 html
+```

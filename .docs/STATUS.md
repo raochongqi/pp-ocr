@@ -1,11 +1,67 @@
-# ocr2 状态
+# 状态：ocr2（PP-OCRv6 离线识别）
 
-<!-- G5 收尾往里追加一行。队列里的事没做完之前，项目不算完成。 -->
+一句话：PP-OCRv6 的 Tauri 外壳。版面分析 + 文字识别全部在本机完成，不联网；产物是 Windows x64 桌面应用与 Android arm64 包。
+本仓 2026-12-11 从 `F:\programing\ocr1\ocr-tauri\` 搬来，现在自己就是完整的应用仓库。
 
-## 当前
+更新：2026-12-11
 
-- 仓库刚初始化。迁移任务 `migrate-repo` 在 `task/migrate-repo`（worktree `F:\programing\ocr2_wt\migrate-repo`），未合并。
-- 主干此时还没有应用代码，门禁命令尚不可跑。
+## 仓库布局
+
+| 路径 | 是什么 |
+|---|---|
+| `src/` | 前端（React 19 + Vite）。`App.tsx` 是唯一页面，`lib/` 是纯逻辑与被单测覆盖的部分 |
+| `src-tauri/` | Rust 侧（Tauri 2）。`src/lib.rs` 命令层、`src/ocr.rs` 识别引擎、`src/models.rs` 模型落盘与定位、`src/layout/` 版面分析 |
+| `src-tauri/resources/models/` | **构建要用的模型**：`build.rs` 把这里的 5 个文件 zstd 压进二进制 |
+| `models/` | 原始 Paddle 导出（`inference.onnx` + `inference.yml`）。构建不读，留着换模型/量化时对账 |
+| `ppocr-rs-local/` | `ppocr-rs` 的本地 fork（OCR 内核），以 path 依赖接入 |
+| `src-tauri/gen/android/` | Android 工程。`MainActivity.kt`、`app/build.gradle.kts` 的 `ndkVersion`、`app/keep-ppocr.pro` 是手改的，重跑 `tauri android init` 会覆盖 |
+| `scripts/pack-android.ps1` | Android 包收尾：strip `libc++_shared.so`、zipalign、debug 签名 |
+| `.docs/` | 任务文档、overlay、本文件 |
+
+## 门禁
+
+| # | 用途 | 命令 | 期望 | 实测耗时 |
+|---|---|---|---|---|
+| 1 | 前端单测 | `npm test` | 末行 `Tests  13 passed (13)` | 约 1 s |
+| 2 | 类型 | `npx tsc --noEmit` | 无输出，exit 0 | 约 3 s |
+| 3 | Rust 单测（当前可跑的子集） | `cargo test --manifest-path src-tauri/Cargo.toml --test merge` | `test result: ok. 2 passed` | 首次编译较久 |
+| 4 | 构建 | `npm run tauri build -- --no-bundle` | 出 `src-tauri/target/release/ocr-tauri.exe` | 全新 target 约 8–12 分钟 |
+
+**`cargo test` 不带 `--test` 时编译不过**：`src-tauri/tests/ocr_models.rs` 仍在调用旧的 `models`/`ocr` API（单参 `ensure_bundled`）。2026-12-11 搬迁前就是这样（该 `target/debug/deps` 为空，说明这套测试很久没跑过），已记进 `.docs/tasks/migrate-repo.md` §2.6，另开任务修。
+
+## 构建
+
+```powershell
+npm ci
+npm run tauri build -- --no-bundle     # 桌面 exe
+```
+
+Android（需要 NDK 28.2.13676358 与 `D:\AndroidSDK`，见 `scripts/pack-android.ps1` 里的绝对路径）：
+
+```powershell
+npm run tauri android build -- --target aarch64
+.\scripts\pack-android.ps1 -InputApk <未签名 apk> -OutputApk <输出 apk>
+```
+
+首次构建要联网：npm 包、crates.io、以及 `ort` 的 ONNX Runtime 预编译库（缓存在 `%LOCALAPPDATA%\ort.pyke.io`）。构建完成后运行期完全离线。
+
+## 二进制与生成物
+
+- **模型与图标不进 git，但必须留在工作区**（`.gitignore` 里有对应条目）：`models/`、`src-tauri/resources/models/`、`src-tauri/icons/`、android `res/mipmap-*/` 与两个 `ic_launcher_*.xml`。
+  理由：模型会随版本更换、图标要做自己的，不写进历史。代价：**从零克隆本仓还需要把这两类文件补回原位**，否则 `build.rs` 读不到模型、`tauri-build` 找不到 `icon.ico`。
+  换成自己的图标时，记得把 `.gitignore` 里 `src-tauri/icons/` 那几行去掉再提交。
+- 进仓库的二进制只有 `src-tauri/gen/android/gradle/wrapper/gradle-wrapper.jar`。
+- 不进仓库的生成物：`node_modules/`、`dist/`、`src-tauri/target/`、`src-tauri/gen/schemas/`，以及 android 的 `build/` `.gradle/` `.kotlin/` `.tauri/`；`jniLibs/` 下的 so 按 `app/.gitignore` 也不进。
+- Android 的 `jniLibs/*` 在 ocr1 里是软链（指向 `target/<triple>/release/` 与 NDK），本仓不保留这些软链，跑 `tauri android build` 时重新生成。
+
+## 已批设计
+
+无。本轮无外观改动。
+
+## 最近变更
+
+- 2026-12-11 `migrate-repo`：应用本体、`ppocr-rs-local`、两处模型从 ocr1 搬入本仓根；改 4 处相对路径（`src-tauri/Cargo.toml` 三个 path 依赖、`src-tauri/src/models.rs` 的仓库内 models 回退根）。详见 `.docs/tasks/migrate-repo.md`。
+- 2026-12-11 仓库初始化。
 
 ## 队列
 
@@ -53,3 +109,50 @@
 用户原话：「最新mui」→ 采用 `@mui/material` 的 `dist-tags.latest` = **9.6.0**（注意 `latest-v7` 是 7.3.11，v9 才是最新主线）。
 依据：`.docs/investigations/mui-webview-compat.md` 及其末尾「补测：v9.6.0」——不白屏，代价是 `:where/:has/:not(a,b)` 三类纯视觉规则被丢弃；前提是**不用 CSS 变量主题、不开 nativeColor**。
 配套：`@emotion/react`、`@emotion/styled`、`@mui/icons-material`（同版本线）。
+
+### Q-04 自定义图标（未开工）
+
+现在用的是 tauri 原版图标，仓库里没有自己的图标（当前图标本机保留、不入库）。
+要产出：一套源图（桌面 `icon.ico` / `icns` / png 多尺寸，安卓 adaptive icon 前景+背景），替换 `src-tauri/icons/` 与 android `res/mipmap-*/`，然后把 `.gitignore` 里对应的忽略行去掉再提交。
+排期：界面重写（MUI）之后再做，避免视觉没定就返工。
+
+## 决定记录
+
+### 2026-12-11T23:50 范围与依赖
+
+用户原话：
+「模型先忽略，说不定后续会有什么变更，然后现在应用是tauri原版图标，没有自己的图标。重做设计稿只保留布局和功能设计，界面直接使用mui做，我受够bug了」
+
+1. **模型不进 git**（后续会变），文件仍放在 `ocr2/` 内、写进 .gitignore；构建照旧。
+2. **现有图标不进 git**（tauri 原版，要做自己的）。见 Q-04。
+3. **Q-01 范围收窄**：设计稿只做**布局 + 功能**（界面结构、组件职责、状态、动画、界面变换、边界处理），不定义配色/字号/圆角——视觉由 **MUI** 承担。手写 CSS → MUI 的重写单独成任务，排在 Q-01 之后。
+
+### 2026-12-11T23:58 二进制处置
+
+用户原话：「图标也先忽略，待会做一个就行了」
+
+- 模型：gitignore，本地保留。
+- 图标：gitignore，本地保留（tauri 原版占位）。
+- 只入库 `gradle-wrapper.jar`（60 KB，`gradlew` 必需）。
+- 后果：ocr2 目录必须自含这些本地资源才能 build；换机器克隆后需另放模型与图标。
+
+### 2026-12-12T00:30 MUI 版本
+
+用户原话：「最新mui」→ `@mui/material` 的 `dist-tags.latest` = **9.6.0**（`latest-v7` 是 7.3.11，v9 才是最新主线）。
+依据：`.docs/investigations/mui-webview-compat.md` 及其「补测：v9.6.0」——不白屏，代价是 `:where/:has/:not(a,b)` 三类纯视觉规则被 Chrome 69 丢弃；前提是**不用 CSS 变量主题、不开 nativeColor**。
+
+### 2026-12-12T08:28 验收拍板
+
+用户原话：「批准7条验收」——`migrate-repo` §1.7 七条，逐条认可、无修改。
+
+### 2026-12-12T08:40 环境事实
+
+`tauri android build` 需要的环境变量（已写入用户级，2026-12-12 设置）：
+
+| 变量 | 值 |
+|---|---|
+| `JAVA_HOME` | `C:\Program Files\Eclipse Adoptium\jdk-17.0.14.7-hotspot` |
+| `ANDROID_HOME` / `ANDROID_SDK_ROOT` | `D:\AndroidSDK` |
+| `ANDROID_NDK_ROOT` / `NDK_HOME` | `D:\AndroidSDK\ndk\28.2.13676358` |
+
+缺 `JAVA_HOME` 时 Gradle 直接失败（`JAVA_HOME is set to an invalid directory`）。

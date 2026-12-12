@@ -1,0 +1,457 @@
+//! PP-OCRv6 外壳：Tauri 命令层。
+
+#![allow(clippy::needless_pass_by_value)]
+
+pub mod layout;
+pub mod models;
+pub mod ocr;
+
+use std::path::PathBuf;
+
+use base64::Engine as _;
+use serde::Serialize;
+use tauri::Manager;
+
+use layout::{LayoutModel, Region};
+use models::ModelKind;
+use ocr::{OcrResult, OcrState};
+
+/// 选中的图片：base64 预览 + 原始尺寸。
+#[derive(Serialize)]
+struct PickedImage {
+    /// data:image/png;base64,... 用于 <img> 预览
+    data_url: String,
+    width: u32,
+    height: u32,
+    /// 源文件路径（Android 上是缓存副本）
+    path: String,
+}
+
+/// 版面模型状态：后台预热，识别时只读。
+#[derive(Default)]
+pub struct LayoutState {
+    model: std::sync::Mutex<Option<LayoutModel>>,
+    phase: std::sync::Mutex<Option<LayoutPhase>>,
+}
+
+impl LayoutState {
+    /**
+     * 后台预热：复制模型（首次）并建好会话。
+     *
+     * @param app 应用句柄
+     */
+    pub fn warmup(&self, _app: &tauri::AppHandle) {
+        self.set_phase(LayoutPhase::Loading);
+        let raw = match zstd::decode_all(std::io::Cursor::new(LAYOUT_BUNDLED)) {
+            Ok(raw) => raw,
+            Err(e) => {
+                eprintln!("版面模型解压失败：{e}");
+                self.set_phase(LayoutPhase::Off);
+                return;
+            }
+        };
+        match LayoutModel::load_from_memory(&raw, 2) {
+            Ok(model) => {
+                if let Ok(mut guard) = self.model.lock() {
+                    *guard = Some(model);
+                }
+                self.set_phase(LayoutPhase::Ready);
+            }
+            Err(e) => {
+                eprintln!("版面模型加载失败：{e}");
+                self.set_phase(LayoutPhase::Off);
+            }
+        }
+    }
+
+    fn set_phase(&self, phase: LayoutPhase) {
+        if let Ok(mut guard) = self.phase.lock() {
+            *guard = Some(phase);
+        }
+    }
+
+    /// 当前阶段；预热还没开始时报 Loading。
+    fn phase(&self) -> LayoutPhase {
+        self.phase.lock().ok().and_then(|g| *g).unwrap_or(LayoutPhase::Loading)
+    }
+
+    /**
+     * 跑一次版面分析。
+     *
+     * @param rgb 行优先 RGB 像素
+     * @param width 图宽
+     * @param height 图高
+     * @returns 区域列表；模型未就绪时返回空表
+     */
+    fn detect(&self, rgb: &[u8], width: usize, height: usize) -> Vec<layout::Detection> {
+        let Ok(mut guard) = self.model.lock() else {
+            return Vec::new();
+        };
+        let Some(model) = guard.as_mut() else {
+            return Vec::new();
+        };
+        match model.detect(rgb, width, height, 0.5) {
+            Ok(found) => found,
+            Err(e) => {
+                eprintln!("版面分析跳过：{e}");
+                Vec::new()
+            }
+        }
+    }
+}
+
+/// 模型准备状态：识别引擎与版面模型是否都已就绪。
+#[derive(serde::Serialize, Clone, Copy)]
+pub struct AppPhase {
+    /// 识别引擎（标准模型）是否就绪
+    pub ocr: bool,
+    /// 版面模型阶段
+    pub layout: LayoutPhase,
+}
+
+/// 查询模型准备状态，供界面显示「加载模型中 / 离线」。
+#[tauri::command]
+fn app_phase(ocr: tauri::State<'_, OcrState>, layout: tauri::State<'_, LayoutState>, model: String) -> AppPhase {
+    AppPhase {
+        ocr: ocr.is_ready(ModelKind::from_str(&model)),
+        layout: layout.phase(),
+    }
+}
+
+/// 应用数据目录（Android 上是私有目录）。
+fn app_data(app: &tauri::AppHandle) -> Option<PathBuf> {
+    app.path().app_data_dir().ok()
+}
+
+/// 把一张 RGB 图编码成 PNG data URL。
+fn to_data_url(rgb: &image::RgbImage) -> Result<String, String> {
+    let mut png: Vec<u8> = Vec::new();
+    image::DynamicImage::ImageRgb8(rgb.clone())
+        .write_to(&mut std::io::Cursor::new(&mut png), image::ImageFormat::Png)
+        .map_err(|e| e.to_string())?;
+    Ok(format!(
+        "data:image/png;base64,{}",
+        base64::engine::general_purpose::STANDARD.encode(png)
+    ))
+}
+
+/// 解码任意图片为 RGB。
+fn load_rgb(path: &std::path::Path) -> Result<image::RgbImage, String> {
+    image::open(path)
+        .map_err(|e| format!("{}: {e}", path.display()))
+        .map(|img| img.to_rgb8())
+}
+
+/// 弹系统文件选择器并把图读成预览。
+#[tauri::command]
+async fn pick_image(app: tauri::AppHandle) -> Result<Option<PickedImage>, String> {
+    #[cfg(target_os = "android")]
+    {
+        let _ = &app;
+        Err("Android 选图尚未接入".into())
+    }
+    #[cfg(not(target_os = "android"))]
+    {
+        let _ = &app;
+        let Some(path) = rfd::FileDialog::new()
+            .add_filter("图片", &["png", "jpg", "jpeg", "bmp", "tif", "tiff", "webp"])
+            .pick_file()
+        else {
+            return Ok(None);
+        };
+        let rgb = load_rgb(&path)?;
+        Ok(Some(PickedImage {
+            data_url: to_data_url(&rgb)?,
+            width: rgb.width(),
+            height: rgb.height(),
+            path: path.to_string_lossy().into_owned(),
+        }))
+    }
+}
+
+/// 对指定路径的图片跑一次识别。
+#[tauri::command]
+async fn recognize(
+    app: tauri::AppHandle,
+    state: tauri::State<'_, OcrState>,
+    path: String,
+    model: String,
+) -> Result<OcrResult, String> {
+    let kind = ModelKind::from_str(&model);
+    let data = app_data(&app);
+    let rgb = load_rgb(std::path::Path::new(&path))?;
+    state.recognize(kind, data.as_deref(), &rgb)
+}
+
+/// 直接对一张 data URL 图片跑识别（Android 相册/相机回来的数据走这条）。
+#[tauri::command]
+async fn recognize_data_url(
+    app: tauri::AppHandle,
+    state: tauri::State<'_, OcrState>,
+    layout_state: tauri::State<'_, LayoutState>,
+    data_url: String,
+    model: String,
+    layout: bool,
+) -> Result<RecognizeOut, String> {
+    let payload = data_url
+        .split_once(',')
+        .map(|(_, b)| b)
+        .ok_or("data URL 格式不对")?;
+    let bytes = base64::engine::general_purpose::STANDARD
+        .decode(payload)
+        .map_err(|e| e.to_string())?;
+    let img = image::load_from_memory(&bytes).map_err(|e| e.to_string())?;
+    let rgb = img.to_rgb8();
+
+    // Android 上没有可直接给内核用的文件路径，先落盘到缓存目录
+    let dir = app_data(&app).ok_or("拿不到应用数据目录")?;
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    let path = dir.join("input.png");
+    rgb.save(&path).map_err(|e| e.to_string())?;
+
+    let kind = ModelKind::from_str(&model);
+    let result = state.recognize(kind, Some(dir.as_path()), &rgb)?;
+
+    // 版面分析：用户关掉或模型没就绪时，退回逐行列表，不影响识别本身
+    let regions = if !layout {
+        Vec::new()
+    } else {
+        let found = layout_state.detect(rgb.as_raw(), rgb.width() as usize, rgb.height() as usize);
+        if found.is_empty() {
+            Vec::new()
+        } else {
+            attach_regions(&found, &result.lines, rgb.width(), rgb.height())
+        }
+    };
+
+    Ok(RecognizeOut {
+        image: PickedImage {
+            data_url: to_data_url(&rgb)?,
+            width: rgb.width(),
+            height: rgb.height(),
+            path: path.to_string_lossy().into_owned(),
+        },
+        result,
+        regions,
+    })
+}
+
+/// 版面模型：编进二进制，保证离线可用且不依赖平台的文件访问方式。
+const LAYOUT_BUNDLED: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/pp_doclayout_v4_model_int8.onnx.zst"));
+
+/// 版面模型加载状态，给界面显示「准备中 / 就绪」。
+#[derive(serde::Serialize, Clone, Copy)]
+#[serde(rename_all = "lowercase")]
+pub enum LayoutPhase {
+    /// 后台正在复制或加载
+    Loading,
+    /// 已就绪
+    Ready,
+    /// 不可用（资源缺失或加载失败）
+    Off,
+}
+
+/**
+ * 设置状态栏与导航栏颜色，让系统栏跟随应用主题。
+ *
+ * @param color 0xRRGGBB 颜色，透明度固定为不透明
+ * @param light 是否用深色图标（浅色背景时传 true）
+ */
+#[tauri::command]
+fn set_system_bars(color: u32, light: bool) -> Result<(), String> {
+    #[cfg(target_os = "android")]
+    {
+        let r = android::set_system_bars(color, light);
+        if let Err(e) = &r {
+            eprintln!("系统栏配色失败：{e}");
+        }
+        r
+    }
+    #[cfg(not(target_os = "android"))]
+    {
+        let _ = (color, light);
+        Ok(())
+    }
+}
+
+#[cfg(target_os = "android")]
+mod android {
+    use jni::objects::{JClass, JObject, JValue};
+    use jni::JNIEnv;
+
+    /**
+     * 调用主 Activity 暴露的静态方法改系统栏配色。
+     *
+     * @param color 0xRRGGBB
+     * @param light 是否使用深色图标
+     * @returns 调用失败时的错误描述
+     */
+    pub fn set_system_bars(color: u32, light: bool) -> Result<(), String> {
+        let ctx = ndk_context::android_context();
+        let vm = unsafe { jni::JavaVM::from_raw(ctx.vm().cast()) }.map_err(|e| e.to_string())?;
+        let mut env = vm.attach_current_thread().map_err(|e| e.to_string())?;
+        match call(&mut env, unsafe { JObject::from_raw(ctx.context().cast()) }, color, light) {
+            Ok(()) => Ok(()),
+            Err(e) => {
+                // 把 Java 侧异常栈打到 logcat，便于定位
+                env.exception_describe().ok();
+                Err(e)
+            }
+        }
+    }
+
+    fn call(env: &mut JNIEnv<'_>, context: JObject<'_>, color: u32, light: bool) -> Result<(), String> {
+        let loader = env
+            .call_method(&context, "getClassLoader", "()Ljava/lang/ClassLoader;", &[])
+            .and_then(|v| v.l())
+            .map_err(|e| format!("取 ClassLoader：{e}"))?;
+        let name = env
+            .new_string("com.ppocr.shell.MainActivity")
+            .map_err(|e| format!("构造类名：{e}"))?;
+        let class = env
+            .call_method(
+                &loader,
+                "loadClass",
+                "(Ljava/lang/String;)Ljava/lang/Class;",
+                &[JValue::Object(&name)],
+            )
+            .and_then(|v| v.l())
+            .map_err(|e| format!("加载类：{e}"))?;
+
+        let class = JClass::from(class);
+        let argb = (0xFF00_0000u32 | (color & 0x00FF_FFFF)) as i32;
+        env.call_static_method(
+            class,
+            "setSystemBars",
+            "(IZ)V",
+            &[JValue::Int(argb), JValue::Bool(u8::from(light))],
+        )
+        .map(|_| ())
+        .map_err(|e| format!("调用 setSystemBars：{e}"))
+    }
+}
+
+/// 一次识别的完整回包：原图、文字行、版面分段。
+#[derive(Serialize)]
+struct RecognizeOut {
+    image: PickedImage,
+    result: OcrResult,
+    /// 版面区域；空表表示没装版面模型
+    regions: Vec<Region>,
+}
+
+/// 相邻且同类的正文区域合并成段落：上下间距小于行高的一半、横向有明显重叠。
+///
+/// @param regions 按阅读顺序排好的区域
+/// @returns 合并后的区域，顺序沿用第一个成员
+pub fn merge_paragraphs(regions: &[layout::Detection]) -> Vec<layout::Detection> {
+    fn is_body(name: &str) -> bool {
+        matches!(name, "text" | "content" | "reference_content" | "vertical_text")
+    }
+
+    let mut out: Vec<layout::Detection> = Vec::with_capacity(regions.len());
+    for r in regions {
+        let merged = out.last_mut().and_then(|prev| {
+            if !is_body(prev.class_name) || !is_body(r.class_name) {
+                return None;
+            }
+            let [px1, py1, px2, py2] = prev.bbox;
+            let [cx1, cy1, cx2, cy2] = r.bbox;
+            let line_h = (py2 - py1).min(cy2 - cy1).max(1) as f32;
+            let gap = (cy1 - py2) as f32;
+            let overlap = (px2.min(cx2) - px1.max(cx1)).max(0) as f32;
+            let width = (px2 - px1).min(cx2 - cx1).max(1) as f32;
+            // 行距小于一个字高就算同一段；再大通常是换段或换栏
+            if gap >= 0.0 && gap < line_h && overlap > width * 0.5 {
+                prev.bbox = [px1.min(cx1), py1.min(cy1), px2.max(cx2), py2.max(cy2)];
+                Some(())
+            } else {
+                None
+            }
+        });
+        if merged.is_none() {
+            out.push(r.clone());
+        }
+    }
+    out
+}
+
+/// 把文字行挂到版面区域上：按行中心点落在哪个区域，取面积最小的那个。
+fn attach_regions(
+    regions: &[layout::Detection],
+    lines: &[ocr::Line],
+    width: u32,
+    height: u32,
+) -> Vec<Region> {
+    let paras = merge_paragraphs(regions);
+    let mut out: Vec<Region> = paras
+        .iter()
+        .map(|d| Region {
+            order: d.read_index,
+            class: d.class_name.to_string(),
+            x: d.bbox[0] as f32 / width.max(1) as f32,
+            y: d.bbox[1] as f32 / height.max(1) as f32,
+            w: (d.bbox[2] - d.bbox[0]) as f32 / width.max(1) as f32,
+            h: (d.bbox[3] - d.bbox[1]) as f32 / height.max(1) as f32,
+            lines: Vec::new(),
+        })
+        .collect();
+
+    for (idx, line) in lines.iter().enumerate() {
+        let cx = (line.x + line.w / 2.0) * width as f32;
+        let cy = (line.y + line.h / 2.0) * height as f32;
+        let mut best: Option<(usize, f32)> = None;
+        for (ri, d) in paras.iter().enumerate() {
+            let [x1, y1, x2, y2] = d.bbox;
+            if cx >= x1 as f32 && cx <= x2 as f32 && cy >= y1 as f32 && cy <= y2 as f32 {
+                let area = (x2 - x1) as f32 * (y2 - y1) as f32;
+                if best.map_or(true, |(_, a)| area < a) {
+                    best = Some((ri, area));
+                }
+            }
+        }
+        if let Some((ri, _)) = best {
+            out[ri].lines.push(idx);
+        }
+    }
+
+    out.retain(|r| !r.lines.is_empty());
+    out.sort_by_key(|r| r.order);
+    out
+}
+
+/// 启动 Tauri 应用。
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
+pub fn run() {
+    tauri::Builder::default()
+        .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_fs::init())
+        .plugin(tauri_plugin_clipboard_manager::init())
+        .manage(OcrState::default())
+        .manage(LayoutState::default())
+        .setup(|app| {
+            // 模型与引擎都在后台准备，第一次识别不必等加载
+            let for_layout = app.handle().clone();
+            std::thread::spawn(move || {
+                let state = for_layout.state::<LayoutState>();
+                state.warmup(&for_layout);
+            });
+            let for_ocr = app.handle().clone();
+            std::thread::spawn(move || {
+                let state = for_ocr.state::<OcrState>();
+                let data = app_data(&for_ocr);
+                state.warmup(ModelKind::Tiny, data.as_deref());
+            });
+            Ok(())
+        })
+        .invoke_handler(tauri::generate_handler![
+            pick_image,
+            recognize,
+            recognize_data_url,
+            app_phase,
+            set_system_bars
+        ])
+        .run(tauri::generate_context!())
+        .expect("Tauri 启动失败");
+}
