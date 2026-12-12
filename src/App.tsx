@@ -220,7 +220,11 @@ export default function App() {
         }
         if (phase.ocr !== "ready" || (layoutOn && phase.layout === "loading")) poll = window.setTimeout(tick, 600);
       } catch {
-        if (!stopped) setLayoutPhase("off");
+        // 问不到状态也要给出终止态：静默停轮询会让界面永远停在「加载中」
+        if (!stopped) {
+          setOcrPhase("failed");
+          setError("读取模型状态失败，请重试");
+        }
       }
     };
 
@@ -253,7 +257,9 @@ export default function App() {
   const layoutLoading = layoutOn && layoutPhase === "loading";
   /** 版面还在准备时顶栏仍说「加载模型中」，与状态点的呼吸保持一致（旧行为） */
   const statusPhase: ipc.OcrPhase = modelPhase === "failed" ? "failed" : layoutLoading ? "loading" : modelPhase;
-  const loading = modelPhase === "idle" || modelPhase === "loading" || layoutLoading;
+  // 失败是终态、轮询也停了：别让状态点还在呼吸（否则看起来像还在加载）
+  const loading =
+    modelPhase === "idle" || modelPhase === "loading" || (layoutLoading && modelPhase !== "failed");
   const running = screen === "running";
 
   /** 回选择器（T5）：清结果与选择态，图片保留 */

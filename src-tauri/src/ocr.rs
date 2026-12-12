@@ -227,6 +227,19 @@ impl OcrState {
         }
     }
 
+    /// 当前的目标档位（界面要的那一档）。
+    fn target_kind(&self) -> Option<ModelKind> {
+        self.status.lock().ok().map(|status| status.kind)
+    }
+
+    /// 把这次尝试记成失败，让界面有话说（锁坏了就只能靠 phase() 兜底）。
+    fn mark_failed(&self, kind: ModelKind, reason: &str) {
+        if let Ok(mut status) = self.status.lock() {
+            let generation = status.begin(kind);
+            status.fail(generation, reason.to_string());
+        }
+    }
+
     /// 手上这个引擎的档位。
     fn engine_kind(&self) -> Option<ModelKind> {
         self.engine.lock().ok().and_then(|guard| guard.as_ref().map(|e| e.kind))
@@ -268,7 +281,14 @@ impl OcrState {
                 return Ok(());
             }
 
-            let _serial = self.loading.lock().map_err(|_| "模型加载锁已损坏".to_string())?;
+            let _serial = match self.loading.lock() {
+                Ok(guard) => guard,
+                Err(_) => {
+                    // 锁中毒也要给出终止态，不能把界面晾在「加载中」
+                    self.mark_failed(kind, "模型加载锁已损坏");
+                    return Err("模型加载锁已损坏".to_string());
+                }
+            };
 
             // 等锁期间可能已经被别的调用建好了
             if self.adopt_engine(kind) {
@@ -282,21 +302,34 @@ impl OcrState {
 
             match load_engine(kind, app_data) {
                 Ok(engine) => {
-                    // 代数过期说明期间又换了档：这个引擎丢掉，重来
-                    let fresh = match self.status.lock() {
-                        Ok(status) => status.generation == generation,
-                        Err(_) => false,
-                    };
-                    if !fresh {
-                        continue;
+                    let current = self.status.lock().ok().map(|status| status.generation);
+                    match current {
+                        Some(seen) if seen == generation => {
+                            match self.engine.lock() {
+                                Ok(mut guard) => *guard = Some(engine),
+                                Err(_) => {
+                                    self.mark_failed(kind, "引擎锁已损坏");
+                                    return Err("引擎锁已损坏".to_string());
+                                }
+                            }
+                            if let Ok(mut status) = self.status.lock() {
+                                status.commit(generation);
+                            }
+                            return Ok(());
+                        }
+                        Some(_) => {
+                            // 代数过期：目标档位已经换走就让路，别按旧档位重来把新状态覆盖回去
+                            if self.target_kind() != Some(kind) {
+                                return Ok(());
+                            }
+                            // 同一档位被别人重开过，再来一次
+                            continue;
+                        }
+                        None => {
+                            self.mark_failed(kind, "模型状态锁已损坏");
+                            return Err("模型状态锁已损坏".to_string());
+                        }
                     }
-                    let mut guard = self.engine.lock().map_err(|_| "引擎锁已损坏".to_string())?;
-                    *guard = Some(engine);
-                    drop(guard);
-                    if let Ok(mut status) = self.status.lock() {
-                        status.commit(generation);
-                    }
-                    return Ok(());
                 }
                 Err(reason) => {
                     let fresh = match self.status.lock() {
@@ -304,6 +337,9 @@ impl OcrState {
                         Err(_) => false,
                     };
                     if !fresh {
+                        if self.target_kind() != Some(kind) {
+                            return Ok(());
+                        }
                         continue;
                     }
                     return Err(reason);

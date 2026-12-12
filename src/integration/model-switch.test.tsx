@@ -133,6 +133,18 @@ describe("失败后重试不能停在失败态（真机 F1 的竞争）", () => 
   });
 });
 
+describe("状态查询失败也要有终止态（审核 F-R2-3）", () => {
+  it("app_phase 拒绝时给出可读失败，不是一直「加载中」", async () => {
+    getBackend().tauri = true;
+    getBackend().warmupModel.mockResolvedValue(undefined);
+    getBackend().appPhase.mockRejectedValue("IPC 断了");
+    renderApp();
+
+    await waitFor(() => expect(screen.getByTestId("topbar-status")).toHaveTextContent("模型加载失败"));
+    expect(screen.getByTestId("errorbar")).toHaveTextContent("读取模型状态失败，请重试");
+  });
+});
+
 describe("默认档与手动切换（用户 2026-12-12T22:2x 拍板）", () => {
   it("没有已存值时默认轻量：挂载就请求 tiny，且不请求 small", async () => {
     getBackend().tauri = true;

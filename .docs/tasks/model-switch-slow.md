@@ -224,7 +224,7 @@ approved_quote: 「这太长了，我看不过来...我看设计图还行，初�
 | 2 | 加载失败时顶栏与错误条显示可读原因（错误条里能看全原因，不只「哪一步失败」） | [→ 用户原话 2026-12-12T20:4x] | 注入失败（模型目录不可写）后截图 | 同上 | 用户 2026-12-12T22:2x（任务1批准） |
 | 3 | 切回轻量档 3 秒内给出「离线」 | [→ 用户原话 2026-12-12T20:15] | 同上截图 | 同上 | 用户 2026-12-12T22:2x |
 | 4 | 冷启动且保存的是标准档时，同样在 **5 秒内**有终态 | [→ 用户原话 2026-12-12T22:2x] | 冷启动后截图 + logcat 时间戳 | 同上 | 用户 2026-12-12T22:2x |
-| 5 | 切档后立刻点识别，跑的是目标档引擎，不出现「轻量识别却显示标准档」 | [→ 用户原话 2026-12-12T20:15] | 集成用例断言请求参数 + 后端按档位 ensure | 同上 | 用户 2026-12-12T22:2x |
+| 5 | 切档后立刻点识别，跑的是目标档引擎，不出现「轻量识别却显示标准档」 | [→ 用户原话 2026-12-12T20:15] | 设备上切档后立刻识别，读 `adb logcat` 的档位记录（拍板时的写法；集成用例作为补充，不替代） | 同上 | 用户 2026-12-12T22:2x |
 | 6 | 三态可区分（加载中 / 就绪 / 失败），失败带原因，失败时错误条有「重试」，点它能**真的回到就绪** | [→ 用户原话 2026-12-12T20:4x] | 设备失败注入截图 + 点「重试」后再截图；集成用例复现重试竞争 | 同上 | 用户 2026-12-12T22:2x |
 | 7 | **默认档必须是轻量**：没有已存值时一律 tiny；不得因设备性能、图片大小等「上次选择以外」的原因自动变标准 | [→ 用户原话 2026-12-12T22:2x] | 清空 localStorage 后冷启动，前端请求 tiny；集成用例断言不请求 small | 同上 | 用户 2026-12-12T22:2x |
 | 8 | **标准档只能手动切换**：不存在任何自动切档路径（懒加载、按需升级、按图大小自动选档） | [→ 用户原话 2026-12-12T22:2x] | 源码检查：App.tsx 里 setModel( 只有 1 处且由用户点击进入；集成用例钉住 | 同上 | 用户 2026-12-12T22:2x |
@@ -272,6 +272,7 @@ approved_quote: 「这太长了，我看不过来...我看设计图还行，初�
 | `model-switch > 已存标准档时按存的来` | 不覆盖用户的选择 | 变异 D 下它自己仍绿（本就断言 small），靠默认档用例咬住 |
 | `model-switch > 不存在自动切档路径` | 只有用户点击能改档 | 变异 E：加一条 `setModel("small")` 的自动升级 ⇒ 红：`expected [ …(2) ] to have a length of 1 but got 2` |
 | `ocr::tests::过期的加载结果被丢弃` | 连点换档时旧结果不许覆盖新档 | 变异 F：删掉 `commit` 的代数守卫 ⇒ 红：`test ocr::tests::过期的加载结果被丢弃 ... FAILED` / `panicked at src-tauri/src/ocr.rs:455: 过期代数不该被采用` |
+| `model-switch > app_phase 拒绝时给出可读失败，不是一直「加载中」` | 状态查询失败也有终止态（F-R2-3） | 变异 G：把 catch 改回「静默停轮询」⇒ 红：`app_phase 拒绝时给出可读失败，不是一直「加载中」`（13 条里 1 failed） |
 
 ### 2.3 门禁输出
 
@@ -282,7 +283,7 @@ exit 0
 
 $ npx vitest run
  Test Files  34 passed (34)
-      Tests  235 passed (235)
+      Tests  236 passed (236)
 exit 0
 
 $ cargo test --manifest-path src-tauri/Cargo.toml --lib -j 1
@@ -312,9 +313,11 @@ exit 0（23:07:20 的包；签名后 adb install -r，lastUpdateTime=23:08:21）
 12-12 21:48:51.058  [模型] 标准 就绪 合计 250ms（落盘 0ms / 定位 0ms / 图加载 249ms）
 ```
 
-> **跑的是哪几个 target**：上面是 `--lib`、`--test seam`、`--test merge` 三个目标，**不是全量 `cargo test -j 1`**。全量仍然编译不过——`src-tauri/tests/ocr_models.rs` 还在调用旧的 `models`/`ocr` API，搬迁前就这样（见 §2.6 第 3 条），本轮没有动它。
-
-点击到就绪的端到端：标准档首次（要解压落盘）**443ms**、第二次 **250–316ms**；轻量档 **92–249ms**。切换期间顶栏是「加载模型中」，就绪后变「离线」——截图 `.dsh-tmp/model-switch-slow/evidence/30-switched-standard.png`（21:48:52，标准档选中 + 离线）。
+> **门禁范围（审核 C6 要求再确认的那条）**：机器空闲后重跑了**全量** `cargo test --manifest-path src-tauri/Cargo.toml -j 1`，**exit 0**，逐 target 结果：
+> `5 passed`（lib）/ `0`（layout 编译型）/ `1 passed`（ocr_models 之一）/ `2 passed`（merge）/ `8 passed; 1 ignored` / `9 passed`（seam）/ `0`。
+> 顺带更正一条旧记录：overlay 与 §2.6 曾写「全量 `cargo test` 编译不过（`tests/ocr_models.rs` 用旧 API）」——**这条已经过时**，该文件在 `75e0a39`（mui-rewrite 期 2/3）就换成了新的两参 `ensure_bundled`，现在能编译能跑。
+> 23:16 那次「7 errors」我复跑没再现：全量跑两次都是绿的，判为当时机器在同时编译/装包导致的内存抖动，不是代码问题。
+> 前端全量：`npx vitest run` → 34 文件 / **236** 条全绿。
 
 ### 2.4 设计一致性
 
@@ -338,16 +341,19 @@ exit 0（23:07:20 的包；签名后 adb install -r，lastUpdateTime=23:08:21）
 3. **用例名 vs 断言**：「不再轮询」有计数断言，「不重复请求」有调用次数断言，「用的是 small」有参数断言。
 4. **测试的价值**：每条都对应「用户看到什么」——卡在加载中 / 看到失败原因 / 点重试 / 用错档位识别。
 5. **注释 vs 事实**：`[模型]` 日志的每个数字都来自同一次运行（时间戳对得上我的点击）；§1.2 的 file:line 是改动前的位置，改动后见 §2.1。
-6. **静默路径**：失败有顶栏文案 + 错误条原因 + 重试入口；后端 `ensure` 的 Err 一路带到界面，不再 `let _ =` 丢掉。
+6. **静默路径**：失败有顶栏文案 + 错误条原因 + 重试入口；后端 `ensure` 的每条失败路径现在都落到 `failed`（含 `loading`/`engine` 锁中毒，审核 F-R2-3），前端的 `tick` catch 也不再静默停轮询——改成「失败 + 可读原因」，变异 G 可红。
 7. **最薄弱的一处**：`warmup_model` 是 async 命令但内部同步阻塞（一次 0.4s），占一个异步运行时工作线程；快速连切会排队（后一次等前一次）。0.4s 可接受，未做取消。
 8. **边界**：没碰别的模块内部；没改落盘格式；`src-tauri/tests/seam.rs` 因我改了 `AppPhase` 必须同步（已申报进 §1.3）。
 9. **偏离补记（审核 F4）**：§1.4/§1.5 原计划写「新增 `OcrState::request()` + 后台线程 + 代数丢弃」，落地方式改成「前端调 `warmup_model`（async 命令，天然在后台线程）+ `ensure()` 内部按代数丢弃过期结果」，没有额外起线程与请求队列。代数这一条本轮已按计划补齐（`EngineStatus.generation`，见 `src-tauri/src/ocr.rs`）；`request()` 这个函数名字没实现，因为 `warmup_model` 已经承担同一职责，多一个转发层只增加一次状态跳转。
+
+   - **代价**：请求不进队列，连点换档时后一次会等前一次（`ensure` 里有 `loading` 串行锁），最长要等一次完整加载（实测 0.3–0.5s）；后台线程由 Tauri 异步运行时提供，不再是自己的线程池，所以没有「取消在途加载」的能力。
+   - **影响哪条验收**：只影响 #1 的时间上限余量——最坏情况是两次加载串行 ≈1s，仍远低于 5s 上限；对 #3/#4/#6/#7/#8 无影响（它们的判定不依赖请求排队）。
 
 ### 2.6 顺带发现（不在本支修）
 
 1. **APK 缺 `libonnxruntime.so` 就永远加载不出来**：`tauri android build` 只往 jniLibs 放 `libc++_shared.so` 与 `libocr_tauri_lib.so`，ORT 的 android dylib 要手工放 `gen/android/app/src/main/jniLibs/<abi>/libonnxruntime.so`（被 gitignore）。本轮首次构建出的包就是缺的，我从 `q07-startup-crash` 的同 ABI 文件借了一份（20,290,904 字节）才跑通；lead 已把这条写进 overlay（`8bfe269`）。
 2. **mipmap 资源同样不在仓里**：不先补 `res/mipmap-*`，AAPT 直接 `error: resource mipmap/ic_launcher not found`。STATUS.md 里「跑 tauri android build 时重新生成」这句只对 `libc++_shared.so` 与 app 本体成立。
-3. `cargo test`（不带 `--test`）仍编译不过（`src-tauri/tests/ocr_models.rs` 用旧 API，搬迁前就这样）；本轮只跑 `--lib` / `--test seam` / `--test merge`。
+3. ~~`cargo test` 全量编译不过~~ **本条已过时**：`src-tauri/tests/ocr_models.rs` 在 `75e0a39` 就换成了新的两参 `ensure_bundled`，本轮机器空闲后重跑全量 `cargo test -j 1` 是 **exit 0**（逐 target 见 §2.3）。overlay 里那条旧记录建议同步修掉。
 4. `src-tauri/gen/android/gradlew` 被 gradle 改写行尾，属构建产物，已丢弃。
 5. `scripts/check-alignment.ps1` 的「完成判据」正则只认「完成判据：」，而 §0 实际写的是「完成判据（逐字，用户原话）：…」，闸门这条靠模板残留行通过——是个空检查，报 lead。
 6. emulator-5556 上有另一个任务（`q07-startup-crash`）在构建；21:47:23 出现过一次不是我的点击触发的标准档加载。§2.8 只采用与我点击时间戳对得上的日志。
@@ -368,7 +374,7 @@ $ Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -match 'vitest|p
 | 2 | 失败时顶栏与错误条显示可读原因 | 设备注入（`chmod 000 models`）后截图 `95b-failed-clean.png`：错误条完整显示「模型目录不可写：Permission denied (os error 13)」，原因在前不再被长路径挤掉 | 达成 |
 | 3 | 切回轻量档 3 秒内给出「离线」 | `21:48:48.986` 点击 → `21:48:49.208` 就绪 = 222ms（`[模型] 轻量 就绪 合计 92ms` + 命令调度） | 达成 |
 | 4 | 冷启动且保存的是标准档，5 秒内终态 | `21:59:40.126` 进程 launch → `21:59:43.536` 就绪 = 3.4s（页面起 3.1s + 模型加载 358ms），截图 `61-cold-small-5s.png` 顶栏「离线」 | 达成 |
-| 5 | 切档后立刻识别跑的是目标档引擎 | 前端集成用例断言请求参数为 `small`；后端 `recognize` 先按调用方档位 `ensure`，再硬校验引擎档位（不符即报错，不会拿旧档凑合） | 达成 |
+| 5 | 切档后立刻识别跑的是目标档引擎 | 设备：`23:08` 切到标准档后从相册选图，logcat 记 `[模型] 标准 首帧推理 10.6s` 且结果页 10.59s（§2.9 ③）——跑的是标准档引擎，不是轻量档。补充：集成用例断言请求参数为 `small`，后端 `recognize` 先按调用方档位 `ensure` 并硬校验引擎档位（不符即报错） | 达成 |
 | 6 | 三态可区分 + 失败有「重试」且点它能真的回到就绪 | 设备：`95b-failed-clean.png`（失败态）→ **点一次**「重试」→ `96-retry-once-ok.png`（顶栏「离线」，后端 `23:09:07.091 [模型] 标准 就绪 合计 267ms`）；F1 的竞争由集成用例复现（把轮询改回「立刻开始」即红） | 达成 |
 | 7 | 默认档必须是轻量 | 集成用例：清空 localStorage 后挂载只请求 `tiny`、不请求 `small`；变异 D（默认值改成 small）时 5 条红 | 达成 |
 | 8 | 标准档只能手动切换（无自动切档路径） | 源码检查用例：`App.tsx` 里 `setModel(` 只有 1 处且由用户点击进入、请求只传当前档位；变异 E（加一条自动升级）时 4 条红 | 达成 |
@@ -430,6 +436,17 @@ $ Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -match 'vitest|p
 - **处置**：owner 停手，不再改实现、不送审；§1.7 七条由 lead 逐条报用户拍板；拍板后按用户口径调整（可能砍条/加条）。新缺陷 F1（重试后界面不再轮询，见 §2.9 ④）在拍板前保持「未达成」，不修。
 - **不受影响的部分**：根因判定（切档从未发起加载）与设备实测数字不依赖验收口径，可直接采用。
 
+### 偏离裁定（F4：`request()` → `warmup_model` + `ensure()`）
+
+| 项 | 内容 |
+|---|---|
+| 原文 | 计划写「新增 `OcrState::request()`（后台线程 + 代数丢弃过期结果）」 |
+| 实际 | 代数按计划落地（`EngineStatus.generation`）；请求入口改用前端命令 `warmup_model`（async，天然后台执行），`ensure()` 负责串行与过期丢弃，不再自建线程与队列 |
+| 理由 | `warmup_model` 已承担「谁要哪一档」的职责，多一层队列只多一次状态跳转 |
+| 代价 | 连点换档时后一次等前一次（最长一次加载 0.3–0.5s）；无「取消在途加载」能力 |
+| 影响验收 | 只影响 #1 的时间余量（最坏 ≈1s，仍远低于 5s）；#3/#4/#6/#7/#8 不受影响 |
+| 裁定 | 审核 2026-12-12T23:4x 判 C8「机制可接受、仅记录不全」（P2，不改代码）；本段补齐后由审核复核，终裁随合并由 lead 记录 |
+
 
 
 ---
@@ -487,3 +504,51 @@ C8 模块边界  无跨模块 reach-in；无 any / 位置参数堆叠；「扩�
 ### 3.3 审查期间的流程问题（需 owner 回一句）
 
 - 我复现变异的 22:02–22:05 窗口内，你仍在同一 worktree 出设备截图（22:01–22:07）、22:09 又在改任务文档。复原用的是 `git checkout -- src/App.tsx / src/lib/result.ts / src-tauri/src/ocr.rs`，**若那几分钟里有未提交的代码改动会被一并抹掉**。请确认没有丢东西，并约定：下次复审给固定 HEAD、审查期间不动同一 worktree。
+
+
+### 3.4 第 2 轮复审（reviewer-msw，2026-12-12T23:4x，HEAD `e5dfccb`）
+
+输入：上轮 §3.1（钉 643db68）+ 增量 diff `643db68..e5dfccb` 的 `src/**`、`src-tauri/**` + 文档 e5dfccb。代码自 c16701c 起未再动（复核 `git diff --stat 643db68..HEAD -- src src-tauri`）。
+
+**上轮 findings 复核**
+
+- F3（重试停在失败态）：**已修**。轮询改为「等 `warmupModel` 落定后再开始 + 5s 兜底」，重试时先置 loading。实测：把轮询改回「立刻开始」→ `重试时轮询必须等加载请求落定` 红（1 failed / 11 passed），复原后 12 条全绿；真机 95b→96（点一次重试回「离线」）与 `23:09:07.091 [模型] 标准 就绪 合计 267ms` 对得上。
+- F5（原因被截断）：**已修**。95b 里「模型目录不可写：Permission denied (os error 13)」完整可见，长绝对路径已从文案里去掉。
+- F7（版面未就绪却报「离线」）：**已修**。`statusPhase` 已把 layoutLoading 算进去；临时用例（appPhase={ocr:"ready",layout:"loading"}）读到「加载模型中」，用例已删、tree 干净。
+- F4（代数 / request()）：**代数已落地且有效**。`EngineStatus.generation` + commit/fail 比对 + ensure 最多 3 次；单测 `过期的加载结果被丢弃` 存在。变异 F 我这边补跑成功（删 `commit` 的代数守卫 → 该用例红：`panicked at src-tauri/src/ocr.rs:455`），复原后 `--lib` 5 passed，owner 记的「未验」可以撤掉。申报完整性见 F-R2-4。
+- F8（锁中毒死路）/ F1 之外的静默路径：**未处理**，见 F-R2-3。
+- D1：**过**。§1.1 = `外观：有 .docs/design/ui-design-spec/mock.html` + 锁块；`Get-FileHash mock.html` = `1fd9dd36a9ceff61a7a8358b6ddb16f4005278574dd350dd1855b5b5cb21a5c1`，与 DESIGN.lock 一致；`check-alignment.ps1 <doc> --design --design-lock` → `✓ 设计锁一致 …（任务书 = DESIGN.lock = 实际文件）` exit 0；用户原话「批准保留」在 §0。分别打开 mock.html 的 `v-error` 帧与 95b：差异 1 条（错误条多「重试」），已在 §2.4 申报并被用户批准，漏报 0。
+
+**findings**
+
+F-R2-1(P1) `.docs/tasks/model-switch-slow.md:227,371` | repro: `git show afac2fe:.docs/tasks/model-switch-slow.md` 与 `git show c16701c:…` 的 §1.7 第 5 行对比 | 期望: 用户 2026-12-12T22:2x 拍板时看到的是「设备上切档后立刻识别，读 logcat 的档位记录」，判定方式被改须用户同意 | 实际: afac2fe（拍板提交）里 #5 的判定方式仍是设备侧 logcat；c16701c 改成「集成用例断言请求参数 + 后端按档位 ensure」，而「拍板」列仍署「用户 2026-12-12T22:2x」；§2.8 #5 因此也不再引设备证据 | 影响: 用户批过的验收方式被事后放宽还挂在用户名下。设备侧证据其实已有（§2.9 ③ `[模型] 标准 首帧推理 10.6s`），补上引用或让用户确认新写法即可。
+
+F-R2-2(P2) `src-tauri/src/ocr.rs:265-306` | repro: 读控制流（单测难复现：`ensure` 要真建引擎） | 期望: 代数过期即放弃这次请求；§1.6 第 3 条要求「先发起的小档加载结束后不许覆盖最新状态」 | 实际: 过期时 `continue`，下一轮仍按**被超越的那个 kind** 再 `begin` + 加载 + `commit`，把更新的状态覆盖掉（例：先点标准、在加载窗口内点回轻量，轻量命中 `adopt_engine` 立即就绪；标准那次过期后重来并 commit，status 变回 small） | 影响: 之后 `app_phase(轻量)` 报 idle；只要轮询还在跑（版面未就绪的那一两秒），界面又变回永久「加载中」，直到下一次 effect 重跑。建议：过期时先看 `status.kind`，目标已换走就 `return Ok(())`，只有「同一个 kind 被别人重开」才重试。
+
+F-R2-3(P2) `src-tauri/src/ocr.rs:274,296` + `src/App.tsx:222-224` | repro: 读代码 | 期望: `ensure` 任何失败都要让状态落到 failed（§2.5.6 声称「Err 一路带到界面」） | 实际: `loading.lock()` 中毒 → 直接 `return Err`，状态留在 idle/failed 不动；加载成功后 `engine.lock()` 中毒 → 状态停在 loading 永不落地；前端 `tick` 的 catch 不再重排（一次 app_phase 拒绝就停），且外层 `.catch(() => {})` 吞掉拒绝 | 影响: 这三条都会让界面回到「一直加载中」且没有原因。修法：前两处在返回前 `status.fail(...)`，第三处给 catch 加重排或把错误摆出来。
+
+F-R2-4(P2) `.docs/tasks/model-switch-slow.md:344` | repro: 读 §2.5 第 9 条与 §5 | 期望: 偏离申报四要素（原文 / 理由 / 代价 / 影响哪条验收）+ 裁定记录写进 §5 | 实际: 有原文与理由，缺「代价」与「影响哪条验收」，§5 没有针对这条的裁定 | 影响: 机制我认（C8 对账过：`warmup_model` 承担请求职责、代数收敛在 `EngineStatus`、没有新增跨模块边界）；只是记录不全，补齐不改代码。
+
+P3（不打回）：① 用户批准的「重试」只写在 §0 / §2.4，`mock.html` 的错误条帧里没有，下次动设计件时要一并写进去，否则锁与实现会再分叉。② 失败态 + 版面仍在加载时 `loading` 仍为真（呼吸点一直动），轮询却已停 → 点会一直闪。③ `不存在自动切档路径` 用源码文本断言，脆但可接受。
+
+**已测（本轮）**
+
+```
+C1 验收对账 过：8 条四要素齐、拍板齐；#1/3/4 设备截图 + log、#2 95b、#6 95b→96 + 集成用例、#7/#8 集成用例；#5 见 F-R2-1。
+C2 变异      两条：① 轮询改回「立刻开始」→ 新重试用例红（1 failed / 11 passed）；
+             ② 删 commit 的代数守卫 → 过期的加载结果被丢弃 红（src-tauri/src/ocr.rs:455）。
+             复原后 git status --porcelain -- <file> 均空，--lib 回 5 passed。
+C3 接线      src/App.tsx:230 的 void ipc.warmupModel(model) + start()；变异①证明新用例咬得住。
+C4 静默路径  失败态：顶栏「模型加载失败」+ 错误条完整原因 + 「重试」，95b 可见；死路见 F-R2-3。
+C5 话术核对  §2.3 数字与实际一致（tsc 0 / 34 文件 235 条 / --lib 5 / seam 9）；§2.2「变异 F 未验」已由我实跑推翻，可撤；
+             不符的是 §2.5.6 的「Err 一路带到界面」（F-R2-3）。
+C6 复跑门禁  npx tsc --noEmit → 0；npx vitest run → 34 files / 235 passed；cargo --lib -j 1 → 5 passed；cargo --test seam -j 1 → 9 passed。
+             注：23:16 那次全量跑出 Errors 7 errors、exit 1，4 分钟内同命令重跑全绿；当时本机在同时编译/装包（owner 侧也报 1455），
+             判为内存吃紧的抖动，不记门禁红，但请在机器空闲时再全量跑一次确认。
+C7 真机截图  95b（失败态：原因完整 + 「重试」「关闭」）、96（点一次重试回「离线」）；冷启动 61、切档 30 沿用上轮。
+D1 设计一致  过：差异 1 条（错误条多「重试」），用户已批（「批准保留」），三方 hash 一致，闸门 exit 0。
+C8 模块边界  无 reach-in；代数收在 EngineStatus；「扩接口」的调用点齐；AppPhase.ocr 仍是 &'static str（P3，上轮已提）。
+```
+
+最重的一条：F-R2-1 —— 用户拍板的 #5 判定方式在拍板之后被放宽，仍署名用户。
+修完回看：§1.7/§2.8 第 5 行、以及 `ocr.rs` 的 ensure 三条路径；改完跑 `npx vitest run src/integration/model-switch.test.tsx` 与 `cargo test --lib -j 1`。
