@@ -79,3 +79,18 @@ status_doc: .docs/STATUS.md
 ```
 ref_exts: ts tsx rs css json md ps1 html
 ```
+
+## 本机环境事实（2026-12-12 实测）
+
+| 变量 | 值 | 缺了会怎样 |
+|---|---|---|
+| `JAVA_HOME` | `C:\Program Files\Eclipse Adoptium\jdk-17.0.14.7-hotspot` | `tauri android build` 在 Gradle 一步失败：`JAVA_HOME is set to an invalid directory` |
+| `ANDROID_HOME` / `ANDROID_SDK_ROOT` | `D:\AndroidSDK` | 找不到 SDK |
+| `ANDROID_NDK_ROOT` / `NDK_HOME` | `D:\AndroidSDK\ndk\28.2.13676358` | 找不到 NDK，Rust 交叉编译失败 |
+
+以上已写入用户级环境变量；**已在运行的终端与 IDE 需要重开**才看得到。
+
+## 待补：设计基线
+
+`.docs/design/ui-design-spec/`（spec.md / mock.html / motion.html / edges.html / DESIGN.lock）在 `ui-design-spec` 任务合并后生效；
+此前本节写“本轮无外观改动”。
