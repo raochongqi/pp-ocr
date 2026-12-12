@@ -5,10 +5,18 @@
 .DESCRIPTION
   与冷启动探针（scripts/crash-probe.ps1）测的不是一件事：这里测的是「返回之后重新进入」。
 
-  两路判据，任一不成立都算重入失败：
-  1) 视图层级：重入后 android.R.id.content 下必须挂着 RustWebView（白屏时容器是空的）；
-  2) 画面：重入后截图在内容区内必须有足够多的颜色档（整屏纯底色 = 页面没画出来）。
-  崩溃另用 crash 缓冲判。WebView 出现的时间会一起打印，据此能看出是不是只是慢。
+  判据三条，任一不成立都算重入失败。三个量的含义固定（别按直觉猜）：
+  1) `RustWebView`：重入后 `dumpsys activity top` 的视图层级里必须有 com.ppocr.shell.RustWebView。
+     有 = WebView 被建出来了；没有 = Activity 是空壳（就是用户看到的白屏）。
+  2) 颜色档：截图的**内容区**（掐掉上下各 12%、左右各 5% 的系统栏与边缘）按 RGB 各 8 档量化，
+     数不重复的档位数。实测参考值：纯底色白屏 1–2 档（-MinColors 默认 6 就会判红）；
+     应用正常界面 6–9 档；系统启动器/应用抽屉 40 档以上。所以 41 档不是「更好」，
+     它说明取到的是启动器画面而不是本应用 —— 这类轮次会先被第 3 条判掉。
+  3) 顶层是不是本应用：`dumpsys activity top` 里必须有 `ACTIVITY com.ppocr.shell`。
+     没有就说明重入后顶层是别的界面（常见是启动器），无论颜色档多高都判 blank。
+  崩溃另用 crash 缓冲判（Fatal signal / FATAL EXCEPTION）。
+  每轮还会打印「返回后 pid」与「重入 pid」：两者相同说明进程被复用（旧包会走坏掉的热启动路径），
+  返回后 pid 为空说明进程已结束（本支修法下就是这样，重入即冷启动）。
 
 .PARAMETER Device
   adb 序列号。默认 emulator-5554（Android 8 / WebView 69，崩溃高发的那台）。

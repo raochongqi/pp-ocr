@@ -167,7 +167,7 @@ lead 已抓到的证据（供核对，不要当结论）：
 | 5 | 返回键语义不变：根界面按返回回到桌面（不是后台保活、不是无反应） | [→ 用户原话 2026-12-12T15:18] | `adb shell input keyevent BACK` 后 `dumpsys window` 的 `mCurrentFocus` 为 Launcher | 同上 | 用户 2026-12-12T22:1x「任务1批准」 |
 | 6 | 既有门禁不回归：前端单测 / 类型 / Rust 单测 | [→ 项目 overlay 门禁表] | `npm test`、`npx tsc --noEmit`、`cargo test --manifest-path src-tauri/Cargo.toml -j 1` 各自 exit 0 | 已 `npm ci` | 用户 2026-12-12T22:1x「任务1批准」 |
 
-**拍板说明（照抄用户原话，不改写）**：「任务1批准，任务2砍掉7，切换时间5s内，默认就是轻量级档，标准档必须手动切换」。本任务即「任务1」，六条整批批准、无逐条修改；原话后半句属另一个任务（模型切换）的口径，与本表无关。### 1.8 参考与交付
+**拍板说明（照抄用户原话，不改写）**：「任务1批准，任务2砍掉7，切换时间5s内，默认就是轻量级档，标准档必须手动切换」。本任务即「任务1」，六条整批批准、无逐条修改；原话后半句属另一个任务（模型切换）的口径，与本表无关。
 
 ### 1.8 参考与交付
 
@@ -185,7 +185,7 @@ lead 已抓到的证据（供核对，不要当结论）：
 |---|---|
 | `src-tauri/gen/android/app/src/main/java/com/ppocr/shell/MainActivity.kt:24` | 根界面返回改走 `exitApp()`（原来是 `finish()`） |
 | `src-tauri/gen/android/app/src/main/java/com/ppocr/shell/MainActivity.kt:29-39` | 新增 `exitApp()`：`finishAndRemoveTask()` + `Process.killProcess()`，让下次进入是干净冷启动 |
-| `scripts/reentry-probe.ps1`（新，167 行） | 按用户给的序列判重入是否白屏 / 崩溃；判据取视图层级 + 画面颜色档 + crash 缓冲 |
+| `scripts/reentry-probe.ps1`（新，175 行） | 按用户给的序列判重入是否白屏 / 崩溃；判据取视图层级 + 画面颜色档 + crash 缓冲 |
 | `.docs/tasks/q07-startup-crash.md` | 本文档 §1、§2 |
 
 未进库的本地件（都被 `.gitignore` 排除，只是为了让 Android 包能在本 worktree 编出来）：
@@ -284,11 +284,11 @@ $ Get-CimInstance Win32_Process | Where-Object CommandLine -match 'reentry-probe
 | 1 | 按「启动 → 返回 → 再进入」连续 10 轮，每轮重入后界面正常 | `pwsh scripts/reentry-probe.ps1 -Device emulator-5554 -Runs 10` → `RESULT device=emulator-5554 runs=10 ok=10 blank=0 crash=0 skip=0`，exit 0；逐轮「画面出来=3.0–4.9 s、颜色 6–7 档」，10 轮全部「返回后 pid 为空」 | 达成 |
 | 2 | 同一序列 10 轮无 `Fatal signal` / `FATAL EXCEPTION` | 同一脚本 `crash=0`；脚本每轮 `logcat -b crash -c` 后重查，10 轮均无 FATAL；另 `adb logcat -b crash -d` 抽查为空 | 达成 |
 | 3 | 冷启动 20 次进程存活 20/20、无崩溃 | `pwsh scripts/crash-probe.ps1 -Device emulator-5554 -Runs 20 -WaitSeconds 10` → `RESULT device=emulator-5554 runs=20 alive=20 crashed=0 wait=10s`，exit 0 | 达成 |
-
-> **样本量说明（审核者 F8）**：指标 2 与 3 只说明「按这个序列跑 10 次 / 冷启动 20 次没崩」，**不是**把用户报的「约 1/4 概率闪退」排除掉的概率结论。20 次的 0 命中只能把 1/4 的概率排除到很粗的程度；而且本修法把每次会话的冷启动次数从 1 次变成 N 次，冷启动路径的暴露面反而变大了。要真正排除随机闪退，需要 100+ 次量级或真机数据，留给后续（§2.6 与 §5 遗留）。
 | 4 | 同一序列在 Android 15 / WebView 124 上也 10/10 | `pwsh scripts/reentry-probe.ps1 -Device emulator-5556 -Runs 10` → `RESULT device=emulator-5556 runs=10 ok=10 blank=0 crash=0 skip=0`，exit 0；画面 2.5–5.7 s | 达成 |
 | 5 | 返回键语义不变：根界面返回回桌面；结果态 / 浮层不杀进程 | 根界面：按返回后 400 ms 内 `pidof` 为空、`mCurrentFocus`＝Launcher、crash 缓冲为空。结果态：`.dsh-tmp/q07-startup-crash/evidence/regress1-back-from-result.png`，pid 7765 前后不变、页签切回「导入」。浮层：`regress2-settings-open.png` → `regress2-settings-closed.png`，pid 7765 前后不变 | 达成 |
 | 6 | 既有门禁不回归 | `npm test` → `Test Files 33 passed (33)` / `Tests 220 passed (220)`，exit 0；`npx tsc --noEmit` → 无输出，exit 0；`cargo test --manifest-path src-tauri/Cargo.toml -j 1 --test merge` → `test result: ok. 2 passed; 0 failed`，exit 0 | 达成 |
+
+> **样本量说明（审核者 F8）**：指标 2 与 3 只说明「按这个序列跑 10 次 / 冷启动 20 次没崩」，**不是**把用户报的「约 1/4 概率闪退」排除掉的概率结论。20 次的 0 命中只能把 1/4 的概率排除到很粗的程度；而且本修法把每次会话的冷启动次数从 1 次变成 N 次，冷启动路径的暴露面反而变大了。要真正排除随机闪退，需要 100+ 次量级或真机数据，留给后续（§2.6 与 §5 遗留）。
 
 附注（指标 6 的 cargo 一项）：
 - 项目 overlay 定义的门禁第 4 行就是 `cargo test --test merge`（子集），本次实测 `test result: ok. 2 passed; 0 failed`，exit 0。
@@ -336,6 +336,37 @@ F9(P3，不打回) 同一根因的另一条路径没覆盖：Activity 被系统�
 
 回传：2026-12-12T23:2x 已用 send_message 发给 `crash-owner`，投递确认 `messageId=91634510-0cc4-4646-b76d-43a6266b0ae2`。
 
+### 3.2 第 2 轮（2026-12-13T00:0x）
+
+判定：需修
+P0：0　P1：1　P2：2　P3：1（不打回）
+
+
+已测（只测受影响的）：
+  C1 验收对账    §1.7 六行拍板列已填「用户 2026-12-12T22:1x『任务1批准』」，表下照抄了整句原话并注明后半句属另一任务。过。
+  C2 变异抽查（独立复跑，1 条）  装上 22:39 的 mutant debug 包（`src-tauri/gen/android/app/build/outputs/apk/universal/debug/app-universal-debug.apk`，`apksigner` 证书＝Android Debug），`-BackWaitSeconds 0 -Runs 4` → `RESULT … ok=0 blank=4 crash=0`，每轮「返回后 pid 不变（4116/4451/4806/5106）」→ **红**。换回修复版 release 包（`.dsh-tmp/q07-startup-crash/apk/ppocr-fixed-x86_64-release.apk`），同参数 10 轮 → `ok=10 blank=0 crash=0`（画面 2.2–2.9 s）→ **绿**。
+  C3 接线        `MainActivity.kt:24` 的 `if (!nativeBack()) exitApp()`；上面两组就是同一份探针、同一等待值下的红/绿。过。
+  C5 话术核对    §1.7 行 163–170、§2.1「167 行」、§2.5 第 8 条、`MainActivity.kt` 末两字节 `125,10` → 对上。但 §4 引用的 `evidence/f3-fixed-5556.txt` 与用途不符（G1）。
+  C6 复跑门禁    本轮只重跑了受影响的设备探针（上）；前端门禁与本增量无关（只改 Kotlin 换行与文档），未重跑。
+  C7 真机截图    本轮无新的用户可见画面（改动只有换行与文档），沿用第 1 轮看过的 `accept-release-5554/reentry-emulator-5554-1.png`。
+  D1 设计一致    N/A（§1 外观：无）。
+  C8 模块边界与抽象  §1.4 改成「已有接口吸收（Kotlin 生命周期）」并与 diff 一致；§1.3 所有权改成实际的三个文件；§1.4 末尾如实标「这条缝没有建立」。过。
+
+F3 的结论：上一轮 P1 已修——判据现在能把修复前后分开（同一脚本、同一 `-BackWaitSeconds 0`：mutant 0/4，修复版 10/10）。
+
+G1(P1) `evidence/f3-fixed-5556.txt`（被 §4 F3 当「修复版」证据引用） | repro: 该文件末行 `RESULT device=emulator-5556 runs=10 ok=5 blank=5`；同目录 `f3-fixed-5556b.txt` 为 `ok=7 blank=2 skip=1`、`EXIT=1` | 期望: 被当作修复版证据的文件应是 ok=10；若那几轮其实是 mutant，文件名与 §4 的引用都要改 | 实际: 该文件前 5 轮 blank，且每轮「返回后 pid 仍存活（2975/3302/3465/3628/3805）+ 41 档＝启动器」，这是 mutant（`finish()`）的特征，不是修复版（修复版按返回后 400 ms 内 pid 必空，我这次复跑的 10 轮全部为空）；§4 却把它列进修复版证据，同时又说「mutant 8 轮＝5554 4 轮＋5556 4 轮」 | 影响: 拿这份文件对账的人会以为修复版在 5556 只有 5/10；而「mutant 的 8 轮」有一半来自一个名叫 fixed 的文件——证据和用途对不上，F3 的结论与 §1.7 #4 的达成状态都没法复核。
+  说明：5556 这一侧我无法独立复跑——按 AVD 列表起 `Medium_Phone_2`（android-35）后一直是 `offline`（与 owner 说的「被模拟器掉线打断」一致）；已把两台模拟器停回原状（`qemu-system-x86_64` 进程 0 个、`adb devices` 为空）。
+
+G2(P2) `.docs/tasks/q07-startup-crash.md:170` | repro: 读 170–172 行 | 期望: 拍板说明独立成段，`### 1.8 参考与交付` 只出现一次 | 实际: 段落末尾粘成「与本表无关。### 1.8 参考与交付」，第 172 行又是一个同名标题 | 影响: §1.7 的拍板记录渲染进正文、1.8 出现两个同名标题（其中一个进了正文行），导航与 diff 都对不上。
+
+
+G4(P3，不打回) §1.7 的「任务1＝本任务六条」仍靠 §0 那句括注；用户原话里没有这层对应。建议 §5 附上 lead 当时给出的任务清单原文，让这条对应可核。
+
+最重的一条：代码侧已无可指摘（F3 我独立复现：mutant 4/4 红、修复版 10/10 绿）；文档层剩一处证据引用对不上（G1）与两处排版损坏（G2/G3）。
+修完回看：G1（文件名/引用改成各自真实构建，并补一次干净的 5556 对照）、G2/G3（表格与标题改回正常位置）。
+
+回传：2026-12-13T00:0x 已用 send_message 发给 `crash-owner`，投递确认 `messageId=ab29154c-6521-485d-8300-0264cc3d54d0`。
+
 
 ---
 
@@ -346,11 +377,23 @@ F9(P3，不打回) 同一根因的另一条路径没覆盖：Activity 被系统�
 | F1(P0) 偏离未申报 | 新增 §1.1.1「偏离建议（用户 2026-12-12T23:3x 裁定：暂定接受）」：原文/理由/代价/影响哪条验收/裁定记录，并写明「上游修好 #15671 应回正解」 | 文档；用户原话已进 §0 | 不适用（文档项） |
 | F1 后半：§1.4/§1.5 与 diff 不符 | §1.3 改成实际所有权（MainActivity.kt + probe + 文档）、热区「先改后申报」如实写；§1.4 改成「已有接口吸收（Kotlin 生命周期）」，并把原计划标为「试过又回退」；§1.5 步骤表改成实际 6 步 | 文档与 `git diff --name-status 0978a3c..HEAD` 对齐 | 不适用（文档项） |
 | F2(P0) 拍板列 | §1.7 六行「拍板」列全部填 `用户 2026-12-12T22:1x「任务1批准」`；表下加「拍板说明」照抄用户整句原话，注明后半句属另一任务 | 文档；C1 对账 | 不适用（文档项） |
-| F3(P1) 探针分不出修复前后 | 用 `-BackWaitSeconds 0`（当年 11/12 白屏的时序）做对照：**修复版 10 轮 ok=10 blank=0（5554，画面 0.9–4.4 s）**；**mutant（finish 版）8 轮 blank=8 ok=0**（5554 4 轮 + 5556 4 轮，两次都是「返回后 pid 不变、重入后顶层不是本应用 / 0–41 档」，随后进程消失） | `evidence/f3-fixed.txt`、`evidence/f3-mutant.txt`、`evidence/f3-fixed-5556.txt` | 这正是变异证据：把 `exitApp()` 改回 `finish()` 后，同名脚本 + 同一等待值由 ok=10 变成 blank=8 |
+| F3(P1) 探针分不出修复前后（含第 2 轮 G1 更正） | 改用 `-BackWaitSeconds 0`（当年 11/12 白屏的时序）做对照；证据与限定见本节表后的「F3 明细」 | `evidence/f3-fixed.txt` / `f3-mutant.txt` / `f3-mutant-5556.txt` | 把 `exitApp()` 改回 `finish()` 后，同一脚本同一等待值由 ok=10 变 blank=8 |
+| F3 附 | 默认 `-BackWaitSeconds 2` 下 mutant 也是 3/3 ok —— 这就是旧证据无效的原因（参数，不是实现） | `evidence/mutant-5554.txt` | 改坏 + 默认参数 = 不红 |
 | F4(P1) 别声称根治 | §2.6 新增 1b：只修「按返回」这一条症状；根因（wry 不再建 WebView）仍在；「Activity 被系统销毁而进程还在」那条路径未覆盖，如实标出（并采纳 F9 建议另立项） | 文档 | 不适用（文档项） |
 | F5(P1) 热区措辞矛盾 | §2.5 第 8 条改成「先改后申报」+ lead 追认可改 + 偏离另走 §1.1.1 裁定；删掉「已在 §1.3 申报」 | 文档 | 不适用（文档项） |
-| F6(P2) 行数 | §2.1 改成 167 行（`(Get-Content scripts/reentry-probe.ps1).Count` = 167） | 文档与实物一致 | 不适用 |
+| F6(P2) 行数 | §2.1 改成脚本真实行数（第 1 轮 167；第 3 轮补注释后 175，已同步） | 文档与实物一致 | 不适用 |
 | F7(P2) 末尾换行 | `MainActivity.kt` 末尾补回 `\n`（实测末两字节 125,10） | `git diff` 不再出现 `\ No newline at end of file` | 不适用 |
 | F8(P2) 样本量 | §2.8 指标 2/3 的判定列补一句：10 轮序列 + 20 次冷启动**不足以**把「1/4 概率」这类随机故障排除干净；这条只证明「按该序列跑 10 次没崩」，不是概率结论 | 文档 | 不适用 |
+
+**F3 明细（第 2 轮 G1 更正后）**
+
+- 等待值两个组都是 `-BackWaitSeconds 0`。
+- **修复版**（`ppocr-fixed-x86_64-release.apk`，含 `exitApp`）：5554 10 轮 **ok=10 / blank=0**（画面 0.9–4.4 s，每轮「返回后 pid 为空」）——`evidence/f3-fixed.txt`。
+- **mutant**（22:39 的 `app-universal-debug.apk`，`MainActivity.kt:24` 改回 `finish()`）：8 轮 **blank=8 / ok=0**（5554 4 轮 + 5556 4 轮）——`evidence/f3-mutant.txt`、`evidence/f3-mutant-5556.txt`（原名 `f3-fixed-5556.txt`，名不副实，已改名）。
+- **三个必须说清的限定**：
+  1. mutant 只有 8 轮不是 10 轮：会话中途两个 AVD 被清掉、`adb devices` 为空（环境事实，不是选择）。
+  2. **mutant 是 debug 包、修复版是 release 包**——不是同类对比，只说明「同一脚本、同一等待值能把这两种实现分开」。
+  3. 判据含义以脚本注释为准（`RustWebView` 是否存在 / 内容区颜色档数 / 顶层是不是本应用）。
+- **5556 侧没有干净的修复版 @0s 对照**：那次跑发生在 `adb install` 之前，5 条被记成 blank 的轮次其实是 mutant 特征（返回后 pid 存活 + 41 档启动器）；随后 `Medium_Phone_2` 一直 offline，补不了。`evidence/f3-5556-unstable-run-after-install.txt` 原样留着，别当对照用。
 
 ---
