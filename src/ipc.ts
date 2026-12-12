@@ -112,8 +112,12 @@ export function setBackConsumable(consumable: boolean): Promise<void> {
   return tauriInvoke<void>(COMMANDS.setBackConsumable, { consumable });
 }
 
-/** 系统栏此刻压住内容的高度（CSS px）；系统已让位时两项都是 0 */
-export type SystemInsets = { top: number; bottom: number };
+/**
+ * 系统栏此刻压住内容的四边高度（CSS px）；系统已让位时全是 0。
+ *
+ * 四边都要：三键导航在横屏会挪到右侧，那是系统栏（与「刘海/挖孔不做」是两件事）。
+ */
+export type SystemInsets = { top: number; bottom: number; left: number; right: number };
 
 /**
  * 读系统栏压住内容的高度（仅 Android；其它平台恒 0）。

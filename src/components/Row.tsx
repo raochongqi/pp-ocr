@@ -63,8 +63,8 @@ export function Row(props: RowProps) {
       </Typography>
       <IconButton size="small" aria-label="复制这一行" title="复制这一行" data-testid="row-copy" onClick={props.onCopy}>
         <Box sx={{ position: "relative", width: 16, height: 16 }}>
-          <ContentCopyIcon fontSize="inherit" sx={{ position: "absolute", inset: 0, opacity: props.copied ? 0 : 0.6, transition: `opacity ${duration} ease-out` }} />
-          <CheckIcon fontSize="inherit" color="success" sx={{ position: "absolute", inset: 0, opacity: props.copied ? 1 : 0, transition: `opacity ${duration} ease-out` }} />
+          <ContentCopyIcon fontSize="inherit" sx={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0, opacity: props.copied ? 0 : 0.6, transition: `opacity ${duration} ease-out` }} />
+          <CheckIcon fontSize="inherit" color="success" sx={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0, opacity: props.copied ? 1 : 0, transition: `opacity ${duration} ease-out` }} />
         </Box>
       </IconButton>
       <Checkbox

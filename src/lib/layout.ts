@@ -32,6 +32,8 @@ export type Layout = {
   topBarContentH: number;
   /** 内容区高（三等分的基数） */
   contentH: number;
+  /** 内容区宽 = 视口宽 − 左右系统栏 */
+  contentW: number;
   /** 顶栏以下的内容区高 */
   bodyH: number;
   /** 右栏宽；抽屉形态为 0 */
@@ -67,7 +69,7 @@ export type LayoutInput = {
    * 系统让位时是 0 / 0（Android ≤ 14）；Android 15 起被强制 edge-to-edge 时才有非 0 值
    * （用户 2026-12-12 裁决：值 > 0 才让位）。
    */
-  insets?: { top: number; bottom: number };
+  insets?: { top: number; bottom: number; left: number; right: number };
 };
 
 /**
@@ -85,14 +87,21 @@ export type LayoutInput = {
  * @returns 各块尺寸与形态
  */
 export function computeLayout(env: LayoutEnv, input: LayoutInput = {}): Layout {
+  // 形态只看未减 insets 的视口宽高（insets 不该影响横竖判定）
   const mode: LayoutMode = env.android && !env.landscape ? "drawer" : "panes";
   // 系统栏高度只在「比半屏还小」时采信：单位写错（物理像素）或读数异常时整页会塌成一条，
   // 宁可顶栏被系统栏压住，也不能让内容区没有高度
   const rawTop = Math.max(0, input.insets?.top ?? 0);
   const rawBottom = Math.max(0, input.insets?.bottom ?? 0);
-  const insetsSane = rawTop + rawBottom < env.height / 2;
+  const rawLeft = Math.max(0, input.insets?.left ?? 0);
+  const rawRight = Math.max(0, input.insets?.right ?? 0);
+  // 单位写错（物理像素）或读数异常时整组不采信：宁可顶栏被压，也不能整页塌
+  const insetsSane = rawTop + rawBottom < env.height / 2 && rawLeft + rawRight < env.width / 2;
   const insetsTop = insetsSane ? rawTop : 0;
   const insetsBottom = insetsSane ? rawBottom : 0;
+  const insetsLeft = insetsSane ? rawLeft : 0;
+  const insetsRight = insetsSane ? rawRight : 0;
+  const contentW = Math.max(0, env.width - insetsLeft - insetsRight);
   const contentH = Math.max(MIN_BODY, env.height - insetsTop - insetsBottom);
   // 顶栏内容高按方向取（S1 裁决），系统栏的高度由顶栏自己吸收
   const topBarContentH = env.landscape ? TOP_BAR_LANDSCAPE : TOP_BAR_PORTRAIT;
@@ -105,9 +114,10 @@ export function computeLayout(env: LayoutEnv, input: LayoutInput = {}): Layout {
   const basePad = drawer ? Math.max(0, drawerH - importPanelH) : 0;
   const pickerStageH = Math.max(0, bodyH - importPanelH);
   const importMaxH = (contentH * 2) / 3;
-  const sideW = Math.round(Math.min(MU * 70, Math.max(MU * 40, env.width * 0.4)));
+  // 右栏宽按「让位之后的内容宽」算，侧边导航栏不该把它挤窄到放不下
+  const sideW = Math.round(Math.min(MU * 70, Math.max(MU * 40, contentW * 0.4)));
 
-  return { mode, topBarH, topBarContentH, contentH, bodyH, sideW, drawerH, stageH, basePad, pickerStageH, importMaxH };
+  return { mode, topBarH, topBarContentH, contentH, contentW, bodyH, sideW, drawerH, stageH, basePad, pickerStageH, importMaxH };
 }
 
 /**

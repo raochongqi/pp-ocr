@@ -44,7 +44,7 @@ const EMPTY_META: Meta = { rows: 0, seconds: 0, width: 1200, height: 1700 };
 export default function App() {
   const [viewport, setViewport] = useState({ width: window.innerWidth, height: window.innerHeight });
   /** 系统栏压住内容的高度（Android 由原生报；浏览器 / 桌面恒 0） */
-  const [insets, setInsets] = useState<ipc.SystemInsets>({ top: 0, bottom: 0 });
+  const [insets, setInsets] = useState<ipc.SystemInsets>({ top: 0, bottom: 0, left: 0, right: 0 });
   const [storedMode, setStoredMode] = useState(() => readStoredMode(window.localStorage));
   const [systemDark, setSystemDark] = useState(false);
   const [mqSupported, setMqSupported] = useState(false);
@@ -111,13 +111,27 @@ export default function App() {
       void ipc
         .systemInsets()
         .then((next) => {
-          setInsets((current) => (current.top === next.top && current.bottom === next.bottom ? current : next));
+          setInsets((current) =>
+            current.top === next.top && current.bottom === next.bottom && current.left === next.left && current.right === next.right
+              ? current
+              : next,
+          );
         })
         .catch(() => {});
     };
     read();
+    // 首次读可能早于 Activity 的窗口 inset 就绪（平板竖屏撞过：读回 0/0，顶栏就一直被状态栏压着），
+    // 首帧后再补读一次
+    const raf = window.requestAnimationFrame(() => window.requestAnimationFrame(read));
+    const timer = window.setTimeout(read, 600);
     window.addEventListener("resize", read);
-    return () => window.removeEventListener("resize", read);
+    window.addEventListener("orientationchange", read);
+    return () => {
+      window.cancelAnimationFrame(raf);
+      window.clearTimeout(timer);
+      window.removeEventListener("resize", read);
+      window.removeEventListener("orientationchange", read);
+    };
   }, []);
 
   // 系统深浅色：能力检测 + 监听，手动覆盖过就不再跟随
@@ -132,14 +146,33 @@ export default function App() {
   }, []);
 
   // 主题落到系统栏（仅 Android 生效，失败不影响界面）
+  //
+  // 首次调用要等首帧之后再发：改状态栏 / 导航栏颜色与 systemUiVisibility 会让窗口标志变化、
+  // 触发 Surface 重建，与 WebView 的 RenderThread 正在 eglCreateWindowSurface 撞上就是启动期闪退
+  // （真机与模拟器都撞过，栈是 Surface::connect → eglCreateWindowSurface）。启动期不改窗口标志。
   useEffect(() => {
     if (!ipc.isTauri()) return;
-    ipc
-      .setSystemBars(
-        // 状态栏与顶栏同色（否则顶部会横着一条色差）；导航栏跟随页面底色
-        systemBars({ topBar: topBarColor(theme), page: theme.palette.background.default }),
-      )
-      .catch(() => {});
+    let cancelled = false;
+    let timer: number | undefined;
+    const apply = () => {
+      if (cancelled) return;
+      void ipc
+        .setSystemBars(
+          // 状态栏留透明（app bar 画到屏幕边）；导航栏跟随页面底色
+          systemBars({ topBar: topBarColor(theme), page: theme.palette.background.default }),
+        )
+        .catch(() => {});
+    };
+    const raf = window.requestAnimationFrame(() => {
+      window.requestAnimationFrame(() => {
+        timer = window.setTimeout(apply, 400);
+      });
+    });
+    return () => {
+      cancelled = true;
+      window.cancelAnimationFrame(raf);
+      if (timer !== undefined) window.clearTimeout(timer);
+    };
   }, [themeMode, theme]);
 
   // 记住两项设置
@@ -570,7 +603,18 @@ export default function App() {
           }}
         />
         <ErrorBar message={error} onClose={() => setError("")} topBarH={layout.topBarH} />
-        <Box sx={{ flex: 1, minHeight: 0, display: "flex", position: "relative", pb: `${insets.bottom}px` }}>
+        <Box
+          sx={{
+            flex: 1,
+            minHeight: 0,
+            display: "flex",
+            position: "relative",
+            // 四边让位：下边距是导航栏，左右是横屏时的侧边系统栏
+            pb: `${insets.bottom}px`,
+            pl: `${insets.left}px`,
+            pr: `${insets.right}px`,
+          }}
+        >
           {layout.mode === "panes" ? (
             <>
               <Stage

@@ -33,7 +33,7 @@ export function SettingsPopover(props: SettingsPopoverProps) {
         data-testid="settings"
         role="dialog"
         aria-label="设置"
-        sx={(theme) => ({ position: "absolute", top: theme.spacing(7), right: theme.spacing(1.5), width: theme.spacing(34), overflow: "hidden" })}
+        sx={(theme) => ({ position: "absolute", top: theme.spacing(7), right: theme.spacing(1.5), width: theme.spacing(36), overflow: "hidden" })}
       >
         <Box sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", px: 1.75, height: (theme) => theme.spacing(5) }}>
           <Typography variant="subtitle2">设置</Typography>
@@ -44,7 +44,7 @@ export function SettingsPopover(props: SettingsPopoverProps) {
         <Box sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", px: 1.75, py: 1.375, borderTop: 1, borderColor: "divider", gap: 2 }}>
           <Box>
             <Typography variant="body2">识别模型</Typography>
-            <Typography variant="caption" color="text.secondary">
+            <Typography variant="caption" color="text.secondary" sx={{ whiteSpace: "nowrap" }}>
               轻量快 2—3 倍，标准更准
             </Typography>
           </Box>

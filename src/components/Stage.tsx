@@ -35,16 +35,18 @@ export type StageProps = {
 };
 
 /** 空态：虚线取景框 + 十字 + 主副文案 + 四角角标 */
-function EmptyState(props: { android: boolean }) {
+function EmptyState(props: { android: boolean; availableW: number }) {
+  // Chrome 69 没有 CSS min() / aspect-ratio，宽度与高度都在 JS 里算好
+  const frameW = Math.min(Math.max(props.availableW * 0.7, 120), FRAME_MAX);
   return (
-    <Box sx={{ position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center" }}>
+    <Box sx={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0, display: "flex", alignItems: "center", justifyContent: "center" }}>
       <Box
         data-testid="stage-empty"
         sx={{
-          // 尺寸按文字规格（用户 2026-12-12：「这个按文字稿」）：宽 min(70%, 37.5μ)、高 = 宽 × 3/4
-          // mock 帧里画的 300×200 只是示意尺寸，不作数
-          width: `min(70%, ${FRAME_MAX}px)`,
-          aspectRatio: "4 / 3",
+          // 尺寸按文字规格（用户 2026-12-12：「这个按文字稿」）：宽 min(容器宽 × 70%, 37.5μ)、高 = 宽 × 3/4。
+          // 不能用 CSS min()：Chrome 69 不支持（平板 WebView 69 上整块塌成文本宽，真机截图见过）
+          width: frameW,
+          height: frameW * 0.75,
           border: 1,
           borderStyle: "dashed",
           borderColor: "divider",
@@ -57,7 +59,7 @@ function EmptyState(props: { android: boolean }) {
           px: 2,
         }}
       >
-        <Box sx={{ position: "relative", width: 44, height: 44 }}>
+        <Box sx={(theme) => ({ position: "relative", width: theme.spacing(1.75), height: theme.spacing(1.75) })}>
           <Box sx={{ position: "absolute", left: "50%", top: 0, bottom: 0, width: "1px", bgcolor: "primary.main" }} />
           <Box sx={{ position: "absolute", top: "50%", left: 0, right: 0, height: "1px", bgcolor: "primary.main" }} />
         </Box>
@@ -79,7 +81,7 @@ function Corners() {
     { x: "right", y: "bottom" },
   ];
   return (
-    <Box sx={{ position: "absolute", inset: 0, pointerEvents: "none" }}>
+    <Box sx={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0, pointerEvents: "none" }}>
       {corners.map(({ x, y }) => (
         <Box
           key={x + y}
@@ -129,7 +131,7 @@ export function Stage(props: StageProps) {
     return (
       <Box ref={wrapRef} data-testid="stage" sx={{ position: "relative", flex: 1, minHeight: 0, bgcolor: "background.default", overflow: "hidden" }}>
         <Corners />
-        <EmptyState android={props.android} />
+        <EmptyState android={props.android} availableW={box.w || window.innerWidth} />
       </Box>
     );
   }
@@ -147,7 +149,7 @@ export function Stage(props: StageProps) {
   return (
     <Box ref={wrapRef} data-testid="stage" sx={{ position: "relative", flex: 1, minHeight: 0, bgcolor: "background.default", overflow: "hidden" }}>
       <Corners />
-      <Box sx={{ position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center" }}>
+      <Box sx={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0, display: "flex", alignItems: "center", justifyContent: "center" }}>
         <Box data-testid="stage-image" sx={{ position: "relative", width: w, height: h, boxShadow: 3 }}>
           {props.image ? (
             <Box component="img" src={props.image} alt="" sx={{ display: "block", width: w, height: h, objectFit: "contain" }} />
@@ -155,7 +157,7 @@ export function Stage(props: StageProps) {
             <Box sx={{ width: w, height: h, bgcolor: "background.paper" }} />
           )}
           {props.screen === "result" && (
-            <Box sx={{ position: "absolute", inset: 0, pointerEvents: "none" }}>
+            <Box sx={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0, pointerEvents: "none" }}>
               {showsRegions
                 ? props.regions.map((r) => {
                     const hit =

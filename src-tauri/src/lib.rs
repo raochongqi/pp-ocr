@@ -345,12 +345,14 @@ mod android {
             .map_err(|e| format!("调用 systemInsetsCss：{e}"))?;
         let array = jni::objects::JIntArray::from(array);
         let len = env.get_array_length(&array).map_err(|e| e.to_string())? as usize;
-        let mut buf = vec![0i32; len.max(2)];
+        let mut buf = vec![0i32; len.max(4)];
         env.get_int_array_region(&array, 0, &mut buf[..len])
             .map_err(|e| e.to_string())?;
         Ok(super::SystemInsets {
             top: buf.first().copied().unwrap_or(0),
             bottom: buf.get(1).copied().unwrap_or(0),
+            left: buf.get(2).copied().unwrap_or(0),
+            right: buf.get(3).copied().unwrap_or(0),
         })
     }
 
@@ -496,6 +498,8 @@ pub fn attach_regions(
 pub struct SystemInsets {
     pub top: i32,
     pub bottom: i32,
+    pub left: i32,
+    pub right: i32,
 }
 
 /// 读系统栏压住内容的高度；非 Android 恒为 0。
@@ -507,13 +511,13 @@ fn system_insets() -> SystemInsets {
             Ok(insets) => insets,
             Err(e) => {
                 eprintln!("读系统栏高度失败：{e}");
-                SystemInsets { top: 0, bottom: 0 }
+                SystemInsets { top: 0, bottom: 0, left: 0, right: 0 }
             }
         }
     }
     #[cfg(not(target_os = "android"))]
     {
-        SystemInsets { top: 0, bottom: 0 }
+        SystemInsets { top: 0, bottom: 0, left: 0, right: 0 }
     }
 }
 

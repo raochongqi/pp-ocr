@@ -1,11 +1,11 @@
 package com.ppocr.shell
 
-import android.os.Build
 import android.os.Bundle
 import android.view.View
-import android.view.WindowInsets
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.enableEdgeToEdge
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 
 class MainActivity : TauriActivity() {
   override fun onCreate(savedInstanceState: Bundle?) {
@@ -69,21 +69,28 @@ class MainActivity : TauriActivity() {
      */
     @JvmStatic
     fun systemInsetsCss(): IntArray {
-      val activity = instance ?: return intArrayOf(0, 0)
-      val content = activity.findViewById<View>(android.R.id.content) ?: return intArrayOf(0, 0)
+      val activity = instance ?: return intArrayOf(0, 0, 0, 0)
+      val content = activity.findViewById<View>(android.R.id.content) ?: return intArrayOf(0, 0, 0, 0)
       val decor = activity.window.decorView
-      val bars = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-        decor.rootWindowInsets?.getInsets(WindowInsets.Type.systemBars())
-      } else {
-        @Suppress("DEPRECATION")
-        decor.rootWindowInsets?.systemWindowInsets
-      } ?: return intArrayOf(0, 0)
+      // 用 androidx 的兼容层：直接读 WindowInsets 的 getSystemWindowInsets() 在 API 26 上抛
+      // NoSuchMethodError（模拟器日志实测），WindowInsetsCompat 会自己按版本降级
+      val compat = ViewCompat.getRootWindowInsets(decor) ?: return intArrayOf(0, 0, 0, 0)
+      val bars = compat.getInsets(WindowInsetsCompat.Type.systemBars())
       val loc = IntArray(2)
       content.getLocationInWindow(loc)
       val density = activity.resources.displayMetrics.density
+      val decorW = decor.width
       val top = maxOf(0, bars.top - loc[1])
       val bottom = maxOf(0, bars.bottom - (decor.height - (loc[1] + content.height)))
-      return intArrayOf(Math.round(top / density), Math.round(bottom / density))
+      // 三键导航在横屏会挪到右侧，那是系统栏、必须让位（与「刘海/挖孔不做」是两件事）
+      val left = maxOf(0, bars.left - loc[0])
+      val right = maxOf(0, bars.right - (decorW - (loc[0] + content.width)))
+      return intArrayOf(
+        Math.round(top / density),
+        Math.round(bottom / density),
+        Math.round(left / density),
+        Math.round(right / density)
+      )
     }
   }
 }

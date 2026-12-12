@@ -38,7 +38,7 @@ describe("computeLayout 竖屏算式（设计稿 §5.4 + S1 顶栏）", () => {
   });
 
   it("真机 360×800、系统栏 24 / 48：内容高 728，顶栏 72，抽屉 485.33，取景区 194.67", () => {
-    const l = computeLayout(portrait(), { insets: { top: 24, bottom: 48 } });
+    const l = computeLayout(portrait(), { insets: { top: 24, bottom: 48, left: 0, right: 0 } });
     expect(l.contentH).toBe(728);
     expect(l.topBarH).toBe(72);
     expect(l.topBarContentH).toBe(48);
@@ -49,7 +49,7 @@ describe("computeLayout 竖屏算式（设计稿 §5.4 + S1 顶栏）", () => {
   });
 
   it("横屏顶栏内容高 40：800×360 真机（24 / 48）顶栏 64，内容区被 320 的下限顶住", () => {
-    const l = computeLayout(portrait({ width: 800, height: 360, landscape: true }), { insets: { top: 24, bottom: 48 } });
+    const l = computeLayout(portrait({ width: 800, height: 360, landscape: true }), { insets: { top: 24, bottom: 48, left: 0, right: 0 } });
     expect(l.topBarContentH).toBe(TOP_BAR_LANDSCAPE);
     expect(l.topBarH).toBe(64);
     // 360 − 24 − 48 = 288 < MIN_BODY(320)，按 §5.4 的下限取 320（矮屏靠滚动，不再塌成负数）
@@ -59,7 +59,7 @@ describe("computeLayout 竖屏算式（设计稿 §5.4 + S1 顶栏）", () => {
   });
 
   it("导入面板是内容撑开的：面板高进算式，取景区与底层垫高跟着变", () => {
-    const l = computeLayout(portrait(), { importPanelH: 367, insets: { top: 24, bottom: 48 } });
+    const l = computeLayout(portrait(), { importPanelH: 367, insets: { top: 24, bottom: 48, left: 0, right: 0 } });
     expect(l.pickerStageH).toBe(728 - 48 - 367);
     expect(l.basePad).toBeCloseTo(485.33 - 367, 1);
     expect(l.importMaxH).toBeCloseTo((728 * 2) / 3, 1);
@@ -78,16 +78,29 @@ describe("computeLayout 竖屏算式（设计稿 §5.4 + S1 顶栏）", () => {
   });
 
   it("insets 不合理（比半屏还大）时整组不采信，退回没有系统栏", () => {
-    const l = computeLayout(portrait(), { insets: { top: 900, bottom: 900 } });
+    const l = computeLayout(portrait(), { insets: { top: 900, bottom: 900, left: 0, right: 0 } });
     expect(l.topBarH).toBe(48);
     expect(l.contentH).toBe(800);
     expect(l.bodyH).toBe(800 - 48);
   });
 
   it("insets 恰好等于半屏时不采信（边界：>= 一半即降级）", () => {
-    const l = computeLayout(portrait(), { insets: { top: 200, bottom: 200 } });
+    const l = computeLayout(portrait(), { insets: { top: 200, bottom: 200, left: 0, right: 0 } });
     expect(l.topBarH).toBe(48);
     expect(l.contentH).toBe(800);
+  });
+
+  it("侧边系统栏（横屏三键导航在右侧）：内容宽减掉右侧，右栏按内容宽算", () => {
+    const l = computeLayout(portrait({ width: 800, height: 360, landscape: true }), {
+      insets: { top: 24, bottom: 0, left: 0, right: 48 },
+    });
+    expect(l.contentW).toBe(800 - 48);
+    expect(l.sideW).toBe(320);
+  });
+
+  it("左右 insets 超过半屏时同样整组不采信", () => {
+    const l = computeLayout(portrait(), { insets: { top: 0, bottom: 0, left: 500, right: 500 } });
+    expect(l.contentW).toBe(360);
   });
 
   it("矮窗：内容区有下限，不会算成负数", () => {

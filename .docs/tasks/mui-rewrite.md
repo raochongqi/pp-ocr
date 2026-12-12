@@ -174,6 +174,8 @@ worktree：`F:/programing/ocr2_wt/mui-rewrite`
 - D5 撤回「关掉 edge-to-edge」，改成**全平台 edge-to-edge + 原生报 insets**：顶栏总高 = 系统栏上边距 + 内容高，内容高竖屏 48、横屏 40 [→ 用户原话 2026-12-12T16:3x（「试试s1」）]
 - D6 结果页签的「没识别过」空态：一句提示 + 一个「去导入」按钮；三种「空」分开判（没识别过 / 识别完 0 行 / 抽屉收起） [→ 用户原话 2026-12-12T16:36（「a可以」）]
 - D7 逐帧视觉审计：按设计件九帧（v-picker / v-running / v-result / v-landscape / v-desk-import / v-desk-result / v-settings / v-camera / v-error）与实现逐帧比对，差多少像素都要给出来 [→ 用户原话 2026-12-12T16:2x（「难道没有过视觉审计吗」）+ lead 的落地要求]
+- D8 **系统栏四边让位**：insets 要含左右两维——手机横屏时三键导航在右侧，那是系统栏，必须让位；「刘海 / 挖孔不做」是另一条，两者不混 [→ 用户原话 2026-12-12T17:5x（「手机的横屏缺安全区，这次先把按键导航安全区做上再说」）]
+- D9 平板横竖屏都要正确（顶栏不被状态栏压、占位区居中、该有的右栏在） [→ 同一句原话 + lead 的截图判读]
 
 外观：有 .docs/design/ui-design-spec/mock.html
 
@@ -673,6 +675,11 @@ $ check-alignment.ps1 … --design-lock … --verify-refs → 25 条要求全部
 - **已修**：浅色主题下导航栏被涂成亮蓝——`background.default` 是 `#fff`，旧 `colorToInt` 把 `fff` 当六位解析成 `0x000fff`。
 - **已修**：深色主题下状态栏是浅蓝 `#90caf9`、顶栏是 `#121212`，中间横一条色差；现在两条栏同源。
 - **未修（Tauri 注入）**：`index.html` 里 Tauri 注入的内联脚本用了 `?.` / `??`，Chrome 69 解析失败，控制台有两条 `SyntaxError: Unexpected token .`，不影响功能（那段只管外链点击）。属 CLI 产物，不是本支代码。
+- **移交给独立任务（Q-07）**：启动期闪退是既有缺陷（用户 2026-12-12T17:4x：「迁移之前的旧版本发给同事测试……第一次使用就卡退了」），本次不修。证据与复现：
+  - tombstone A（`dumpsys dropbox --print`，5556 旧包）：`signal 6 (SIGABRT)`、`Abort message: FORTIFY: pthread_mutex_lock called on a destroyed mutex`，backtrace 落在 `libonnxruntime.so`，线程名 `Thread-2`，进程存活 86s、`Foreground: No` —— ONNX Runtime 会话在进程收尾时被销毁而仍有线程在用。
+  - tombstone B（lead 提供，5554）：`SIGSEGV` in `RenderThread`，`RefBase::incStrong → Surface::connect → eglCreateWindowSurface`，WebView 建表面时空指针。
+  - 我的复现数字：`scripts/crash-probe.ps1`（冷启动 20 次、`pm clear`、12s 查 pid）在 5554 上 **20/20 存活、0 崩溃**；5556 无清数据 20/20 存活。这两类崩溃在当前两台模拟器上不能稳定复现，必须按 Q-07 的 A/B 方案在真机与更多模拟器上做。
+  - 已做的预防（保留）：`setSystemBars` 首次调用推迟到首帧之后（改窗口标志会触发 Surface 重建，与 RenderThread 建表面竞争是合理嫌疑）；insets 采信门槛。
 - **未修（平台）**：Android 15 强制 edge-to-edge，见 §1.1.3。
 - **未修（旧）**：`src/App.css` 死文件、`vite.config.ts` 的 esbuild target 在 Vite 8 被忽略——沿用上轮记录。
 - **已解决（上一轮的 TODO）**：相机层 / 设置浮层开着时按返回，按 D4 先关浮层，不再挂待裁定。
@@ -746,6 +753,38 @@ $ check-alignment.ps1 … --design-lock … --verify-refs → 25 条要求全部
 
 **还没做的**：v-error 的浏览器截图没拍成（demo 模式不会报错，复制失败也没触发），错误条目前只有 jsdom 用例 + 真机「剪贴板里没有图片」的证据；下次用真机拍这一帧。
 
+## 2.11 第 6 轮（系统栏四边让位 + 平板两种形态）
+
+用户 2026-12-12T17:5x：「让它感觉继续做ui，现在平板的横竖屏全都不对，手机的横屏缺安全区。这次先把按键导航安全区做上再说」。
+
+### 2.11.1 四边 insets
+
+| 位置 | 改动 | 测试 |
+|---|---|---|
+| `MainActivity.kt` | `systemInsetsCss()` 返回 `[上,下,左,右]`；改走 `ViewCompat.getRootWindowInsets` + `WindowInsetsCompat.Type.systemBars()` | — |
+| `src-tauri/src/lib.rs` | `SystemInsets { top, bottom, left, right }`，JNI 取 4 个 int | — |
+| `src/ipc.ts` / `App.tsx` | 类型四字段；容器 `pb/pl/pr` 让位；挂载后首帧与 600ms 各补读一次 | — |
+| `src/lib/layout.ts` | `contentW = 视口宽 − 左右`；右栏宽按 `contentW` 的 40% 算；左右越界（≥ 半屏）同样整组不采信 | `layout.test.ts` 21 条（侧边栏与左右越界各一条） |
+
+### 2.11.2 平板的三个真因（都是 Chrome 69 缺的 CSS/API）
+
+1. **`WindowInsets.getSystemWindowInsets()` 在 API 26 抛 `NoSuchMethodError`**（真机日志实测）→ insets 一直读成 0，顶栏被状态栏压住。改走 androidx 兼容层。
+2. **CSS `min()` 不认**（Chrome 79 起才有）→ 空态取景框宽度失效、塌成文本宽 → 占位区贴左上角。改成在 JS 里算 `min(容器宽 × 70%, 300)`。
+3. **CSS `aspect-ratio` 不认**（Chrome 88 起）→ 取景框高度塌陷。改成 JS 算 `宽 × 3/4`。
+4. 附带：`inset: 0` 是 Chrome 87 起的语法，Chrome 69 上整块不定位——把 6 处 `inset: 0` 全部展开成 `top/left/right/bottom: 0`。
+
+### 2.11.3 四种组合的实测（v9 APK，全部 `user_rotation` 转屏，未用 `wm size`）
+
+| 组合 | 视口（CSS）/ dpr | insets 上/下/左/右 | 顶栏总高 | 其余 |
+|---|---|---|---|---|
+| 手机竖屏（5556，1080×2400） | 412 × 915 / 2.625 | 24 / 48 / 0 / 0 | **72** | drawer；取景区 522；导入面板 272.96 |
+| 手机横屏（5556，同一台） | 915 × 412 / 2.625 | 24 / 0 / 0 / **48** | **64** | panes；右栏 x=520 w=347（= (915−48) × 40%）；内容高 348 |
+| 平板竖屏（5554，1600×2560） | 800 × 1280 / 2 | 24 / 48 / 0 / 0 | **72** | drawer；取景区 887 |
+| 平板横屏（5554，2560×1600） | 1280 × 800 / 2 | 24 / 48 / 0 / 0 | **64** | panes；右栏 x=768 w=512；内容高 688 |
+
+截图（全尺寸，均在 `.dsh-tmp/mui-rewrite/audit3/`）：`ev-phone-portrait.png`、`ev-phone-landscape.png`、`ev-tablet-portrait.png`、`ev-tablet-landscape.png`。
+
+**已知遗留**：① Chrome 69 不认 flex/grid 的 `gap`（Chrome 84 起），10 处 `gap:` 在平板上是 0 间距，属视觉细节，下一轮统一改 margin；② 侧边导航栏让位后右栏是否还要按 `contentW` 取 40% 已在 §2.11.1 改好；③ 视觉审计那 5 条仍挂着。
 ### 2.10.5 门禁输出（第 5 轮）
 
 ```

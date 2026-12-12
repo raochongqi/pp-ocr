@@ -18,7 +18,8 @@ export function RunningBlock(props: RunningBlockProps) {
   return (
     <Box
       data-testid="running-block"
-      sx={{ display: "flex", flexDirection: "column", flex: 1, minHeight: 0 }}
+      // 外层容器不一定有高度（抽屉 / 分栏都可能是 auto），用 100% 让它吃掉给定高度，按钮才会贴底
+      sx={{ display: "flex", flexDirection: "column", flex: 1, minHeight: 0, height: "100%" }}
     >
       <Box sx={{ display: "flex", alignItems: "baseline", gap: 1, px: 2.5, pt: 2 }}>
         <Typography variant="h6" component="span" data-testid="running-title">
