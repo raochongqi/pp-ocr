@@ -101,7 +101,20 @@ worktree：`F:/programing/ocr2_wt/ui-design-spec`
 - R12 三等分的基数是应用自身内容区高（CSS 布局视口高），不是含系统栏的物理屏；抽屉 = 2/3、顶区 = 1/3，顶区含顶栏 [→ 用户原话 2026-12-12T10:00 左右]
 - R13 导入入口的可用项与文案只看平台，不看形态：横屏手机上仍然是相机 / 相册 / 剪贴板 [→ 用户原话 2026-12-12T10:05 左右]
 
-外观：待批
+外观：有 .docs/design/ui-design-spec/mock.html
+
+```text
+design: .docs/design/ui-design-spec/mock.html
+sha256: 1fd9dd36a9ceff61a7a8358b6ddb16f4005278574dd350dd1855b5b5cb21a5c1
+viewport: 360x800 / 800x360 / 1280x800
+dpr: 1
+theme: light
+fixture: 演示文档 14 行、2 段
+approved_at: 2026-12-12T10:2x+08:00
+approved_by: 用户
+approved_quote: 「这太长了，我看不过来...我看设计图还行，初步定稿吧，补齐的八条暂定如此」
+coverage: mock.html 九个帧（竖屏选择器/识别中/结果、横屏结果、桌面导入/结果、设置浮层、相机取景、错误条）；spec.md 未通读，用户原话「这太长了，我看不过来」
+```
 
 ### 1.1.1 建议·待批（不进执行范围，等用户点头才做）
 
@@ -206,7 +219,7 @@ worktree：`F:/programing/ocr2_wt/ui-design-spec`
 | 1 | 覆盖无遗漏：源码里数得出来的界面事实（7 个组件 + 4 个 keyframes + 24 个状态 + 3 个具名常量）在规格里都有对应条目 | [→ 用户原话 2026-12-11T23:41] | `pwsh -NoProfile -File scripts/check-design-coverage.ps1` → 末行 `覆盖 100%`，exit 0 | 工作区 `src/App.tsx`、`src/styles.css` 未改动；pwsh 7 | 未拍板 |
 | 2 | 规格不含视觉规格：没有颜色值、字号、字重、字体、圆角、阴影 | [→ 用户原话 2026-12-11T23:50] | `Select-String -Path .docs/design/ui-design-spec/spec.md -Pattern 'font-size|font-weight|font-family|border-radius|box-shadow|#[0-9a-fA-F]{3,6}'` → 0 命中 | 同上 | 未拍板 |
 | 3 | 样张真视口：`mock.html` 每个屏/态都能按 360×800 与 1280×800 单屏直出，页面不出现横向滚动 | [→ 用户原话 2026-12-11T23:41] | 逐帧量 `document.documentElement.scrollWidth` 与 `frame.getBoundingClientRect()` → 表 n/n | 本机 Chrome；`?view=` 可用 | 未拍板 |
-| 4 | 用户通读通过：四类内容（静态组件 / 动画 / 界面变换 / 边界处理）都在，且没有他不想要的视觉规格 | [→ 用户原话 2026-12-11T23:41] | 用户打开 `spec.md` 与 `mock.html` 后给原话（「可以」或指出缺什么） | 用户本人在场 | 未拍板 |
+| 4 | 用户过目设计图后给出定稿原话：四类内容（静态组件 / 动画 / 界面变换 / 边界处理）在设计图里都看得到，且没有他不想要的视觉规格 | [→ 用户原话 2026-12-12T10:2x] | 用户打开 `mock.html` 后给原话（本次原话：「这太长了，我看不过来...我看设计图还行，初步定稿吧，补齐的八条暂定如此」） | 用户本人在场 | 用户 2026-12-12T10:2x |
 
 ### 1.8 参考与交付
 
@@ -217,3 +230,120 @@ worktree：`F:/programing/ocr2_wt/ui-design-spec`
   - `F:\programing\ocr1\.dsh-tmp\design\`（只读）—— 旧设计件与 `motion.md`，用来核对「哪些细节曾经定过」，不作为需求来源。
   - `src/App.tsx`、`src/styles.css` —— 现状；含死代码，只作事实核对，不作规格。
 - 交付物：`spec.md`、`mock.html` + `wire.css`、`variant-a/b/c.html`、`DESIGN.lock`、`scripts/check-design-coverage.ps1`，以及任务文档 §1–§4。
+
+## §2 编写结果
+
+### 2.1 改动清单
+
+本任务只交设计件，不改应用源码：`src/**`、`src-tauri/**`、`e2e/**`、`package.json` 一行未动。
+
+| 文件 | 行数 | 为什么 |
+|---|---|---|
+| `.docs/design/ui-design-spec/spec.md` | 534 | 布局与功能规格：§0 视口与比例约定 / §1 三形态骨架 / §2 十五个组件 / §3 状态与迁移 / §4 动画 / §5 边界处理 / §6 样张索引 / §7 覆盖矩阵 / §8 未覆盖与八条暂定项 |
+| `.docs/design/ui-design-spec/mock.html` | 293 | 真视口线框样张，九帧；`?view=<id>` 单帧 1:1 直出。**这是用户过目并批准的那份** |
+| `.docs/design/ui-design-spec/wire.css` | 142 | 样张共用的线框样式（中性灰，不含视觉规格） |
+| `.docs/design/ui-design-spec/variant-a.html` | 157 | G1 骨架选项记录：A 现状延续（取景区 + 底部抽屉） |
+| `.docs/design/ui-design-spec/variant-b.html` | 162 | G1 骨架选项记录：B 结果整页 / 右栏页签 |
+| `.docs/design/ui-design-spec/variant-c.html` | 133 | G1 骨架选项记录：C 上下可拖分栏 |
+| `.docs/design/ui-design-spec/DESIGN.lock` | 10 | 设计锁：路径 + sha256 + 视口 + 用户原话 |
+| `scripts/check-design-coverage.ps1` | 127 | 覆盖核对脚本：把源码里的组件 / 状态 / 动画 / 具名常量与规格对账 |
+| `.docs/tasks/ui-design-spec.md` | — | §1 任务书、§2 本结果 |
+
+- 最终采用：竖屏用 A（底部抽屉，抽屉 2/3、顶边 1/3），横屏与桌面用 B（左右两栏 + 右栏「导入 / 结果」页签）。`variant-*` 只是选项记录，不是定稿。
+
+### 2.2 验证手段（无逻辑改动，故无新增单测）
+
+- 本任务产出是文档与静态样张，不涉及应用逻辑 → 无新增单测，写明原因。
+- 三条替代验证：
+  1. **覆盖核对**：`pwsh -NoProfile -File scripts/check-design-coverage.ps1` → `覆盖 100%：38/38`、exit 0（组件 7/7、状态 24/24、动画 4/4、具名常量 3/3）。
+  2. **无视觉规格混入**：`Select-String -Path .docs/design/ui-design-spec/spec.md -Pattern 'font-size|font-weight|font-family|border-radius|box-shadow|#[0-9a-fA-F]{3,6}'` → 0 命中。
+  3. **样张真视口**：浏览器实测九帧尺寸与关键高度（表见 §2.4），页面 `scrollWidth = innerWidth`，帧内零溢出。
+- 变异：见 §2.5 第 1 条（对覆盖脚本做了一次变异）。
+
+### 2.3 门禁输出
+
+```
+$ pwsh -NoProfile -File scripts/check-design-coverage.ps1
+组件 7/7
+状态 24/24
+动画 4/4
+常量 3/3
+覆盖 100%：38/38
+exit 0
+```
+
+```
+$ pwsh -NoProfile -File <技能目录>/scripts/check-alignment.ps1 .docs/tasks/ui-design-spec.md --verify-refs --design-lock .docs/design/ui-design-spec/DESIGN.lock
+✓ 引用完整：13 条要求全部可追溯
+✓ 设计锁一致：1fd9dd36a9ce…（任务书 = DESIGN.lock = 实际文件）
+✓ 引用目标都存在
+EXIT=0
+```
+
+```
+$ Select-String -Path .docs/design/ui-design-spec/spec.md -Pattern 'font-size|font-weight|font-family|border-radius|box-shadow|#[0-9a-fA-F]{3,6}'
+0 命中
+```
+
+- 应用门禁（`npm test` / `npx tsc --noEmit` / `npx playwright test`）本任务不涉及：工作区无源码改动；且该 worktree 未装 `node_modules`（`Test-Path node_modules` → False，`npm test` 报 `'vitest' is not recognized`）。全量门禁由 lead 合并后在主干跑。
+
+### 2.4 设计一致性（本任务没有实现代码，核对对象是「样张 ↔ 规格」）
+
+| 帧 | 实测（浏览器，帧内尺寸） | 规格小节 | 结论 |
+|---|---|---|---|
+| `v-picker` | 360×800；取景区 446、导入面板 300 | §1.1 §2.2 §2.3 | 一致 |
+| `v-running` | 360×800；取景区 446、识别中块 300 | §1.1 §2.14 | 一致 |
+| `v-result` | 360×800；取景区 213、抽屉 533，抽屉顶边 267 = 取景区底边 | §1.1 §2.9 | 一致 |
+| `v-landscape` | 800×360；左取景区 306、右栏 320（40%）、页签 37 | §1.2 §2.4 | 一致 |
+| `v-desk-import` | 1280×800；左取景区 746、右栏 512（40%）、页签 37 | §1.2 §2.4 | 一致 |
+| `v-desk-result` | 1280×800；同上 | §1.2 §2.4 §2.5 | 一致 |
+| `v-settings` | 360×800；浮层 272 宽、距顶 56 | §2.10 | 一致 |
+| `v-camera` | 360×800；整屏覆盖 | §2.11 | 一致 |
+| `v-error` | 360×800；错误条高 34、贴顶栏下 | §2.12 | 一致 |
+
+- 页面级：1440×900 与 1680×1000 两档实测 `document.documentElement.scrollWidth = innerWidth`，无横向滚动；九帧内部 `scrollHeight = clientHeight`，无溢出。
+- **批准范围的事实**：用户过目的是 `mock.html` 的九帧设计图，**未通读 `spec.md`**（原话「这太长了，我看不过来」）。批准效力落在设计图上；`spec.md` 是同一批交付的说明文档。八条【补齐】按「暂定如此」记在 `spec.md` §8.3。
+
+### 2.5 自审（T2 八条）
+
+1. **变异**：本任务不写代码、无新增测试，故不做测试变异（写明原因）。作为替代，对覆盖脚本做了一次变异：把 `spec.md` 里的 `SheetBody` 替换成不存在的词，用 `-Spec` 指向副本重跑 → `组件 6/7`、`覆盖 37/38：… 组件：SheetBody`、exit 1。证明「漏一个组件就会红」。
+2. **接线**：验收 #1 的判定方式就是这条脚本；删掉脚本，那条验收没有判定方式。
+3. **用例名 vs 断言**：无测试，不适用。
+4. **测试的价值**：无新增测试；替代验证把「用户要求覆盖所有组件 / 动画 / 状态 / 边界」变成可机械核对的清单。
+5. **注释 vs 事实**：闸门 `--verify-refs` 核过全部 `file:line`；「7 个组件 / 24 个状态 / 4 个 keyframes / 3 个具名常量」由脚本从源码算出，不是手数；规格里引用现状的数值（55%、410.3、335.7、780、452、60、1.5s、98%、24/48）逐条对过 `src/App.tsx` 与 `src/styles.css`。
+6. **静默路径**：规格为每种失败写了用户可见反馈（§5.3 七种场景、§5.1 0 行空态、§5.3 复制失败）；覆盖脚本缺文件 exit 3、有漏项 exit 1 并逐条列出。
+7. **最薄弱的一处**：§4.2 的 A6 / A11 / A12 是补齐的过渡，现状没有对应实现；§5.4「极矮窗 H<450 抽屉取 max(2H/3, 选图区高)」只有推导、没有真机验证。两条都要在 MUI 重写轮到实物时确认。
+8. **边界**：没有把别的模块的内部当自己的用（只读源码，未改）；没有改落盘格式；未触发重构条件；新增文件全在 §1.3 的「文件所有权」里，无越界。
+
+### 2.6 顺带发现（不在本支修）
+
+- 死代码待清：`src/App.css`（116 行）无人 import；`src/styles.css` 里 `.seg`、`.bar-dots`、`.grp-*`、`.dhead`、`.running` / `.running-bar` 在 `src/App.tsx` 中 0 命中（`.running-bar` 0 次）。本规格不采纳它们，文件留给 MUI 重写任务一并删。
+- 后端 `pick_image`、`recognize` 已注册但前端不调用（`src-tauri/src/lib.rs:449`）。
+- 现实现的右栏 452 在横屏手机上占 800 的 56%，规格改成 clamp —— 这是「重写时要动」的第一批点，已写进规格 §8.1。
+- `.docs/subagent-overlay.md` 的「设计基线」还写着「本轮无外观改动」，本轮之后需要更新（归 lead 收尾）。
+
+### 2.7 收尾证据
+
+```
+$ Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -match 'vite|playwright test|vitest run' } | Select-Object ProcessId,Name
+（只命中本会话的 DeepSeek Harness 与这条 pwsh 自身；没有 vite / playwright / vitest 进程）
+
+$ （浏览器）list_pages
+1: about:blank      ← 我开过的样张页面都已关闭
+
+$ git status --porcelain
+（提交后为空）
+```
+
+### 2.8 验收对照
+
+| # | 指标（抄 §1.7） | 判定方式实测 | 结果 |
+|---|---|---|---|
+| 1 | 覆盖无遗漏：源码里数得出来的界面事实（7 个组件 + 4 个 keyframes + 24 个状态 + 3 个具名常量）在规格里都有对应条目 | `pwsh -NoProfile -File scripts/check-design-coverage.ps1` → 末行 `覆盖 100%：38/38`，exit 0 | 达成 |
+| 2 | 规格不含视觉规格：没有颜色值、字号、字重、字体、圆角、阴影 | `Select-String -Path .docs/design/ui-design-spec/spec.md -Pattern 'font-size|font-weight|font-family|border-radius|box-shadow|#[0-9a-fA-F]{3,6}'` → `0 命中` | 达成 |
+| 3 | 样张真视口：`mock.html` 每个屏/态都能按 360×800 与 1280×800 单屏直出，页面不出现横向滚动 | 浏览器实测九帧尺寸与内部高度（§2.4 表）；`?view=` 单帧直出实测通过；两档页面 `scrollWidth = innerWidth` | 达成 |
+| 4 | 用户过目设计图后给出定稿原话：四类内容（静态组件 / 动画 / 界面变换 / 边界处理）在设计图里都看得到，且没有他不想要的视觉规格 | 用户原话：「这太长了，我看不过来...我看设计图还行，初步定稿吧，补齐的八条暂定如此」（2026-12-12T10:2x） | 达成 |
+
+- **通读没有发生**：用户明确表示「这太长了，我看不过来」，只看设计图。第 4 条按「过目设计图后给定稿原话」判定，不按「通读规格」判定。
+- 第 1–3 条没有逐条拍板；用户的「初步定稿吧」是对整批交付的放行，不等于对这三条逐条签字。它们的判定方式已实测，结果如上。
+

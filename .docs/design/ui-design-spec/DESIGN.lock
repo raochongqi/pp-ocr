@@ -1,0 +1,10 @@
+design: .docs/design/ui-design-spec/mock.html
+sha256: 1fd9dd36a9ceff61a7a8358b6ddb16f4005278574dd350dd1855b5b5cb21a5c1
+viewport: 360x800 / 800x360 / 1280x800
+dpr: 1
+theme: light
+fixture: 演示文档 14 行、2 段
+approved_at: 2026-12-12T10:2x+08:00
+approved_by: 用户
+approved_quote: 「这太长了，我看不过来...我看设计图还行，初步定稿吧，补齐的八条暂定如此」
+coverage: mock.html 九个帧（竖屏选择器/识别中/结果、横屏结果、桌面导入/结果、设置浮层、相机取景、错误条）；spec.md 未通读，用户原话「这太长了，我看不过来」
