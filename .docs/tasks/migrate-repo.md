@@ -178,15 +178,15 @@ worktree：`F:/programing/ocr2_wt/migrate-repo`
 
 | # | 指标 | 来源 | 判定方式 | 前提 | 拍板 |
 |---|---|---|---|---|---|
-| 1 | 把「提交内容 + 不进 git 的模型与图标」导到**仓库外**的空目录里，能独立构建出 Windows exe——即构建输入全在 ocr2，ocr1 一个字节都不参与 | [→ 用户原话 2026-12-11「使得在新仓库中可以自己build（即使ocr1文件夹移除）」；机制按 2026-12-11 用户裁定改为「导到仓库外空目录」] | `$repo='F:\programing\ocr2_wt\migrate-repo'; $probe='F:\programing\ocr2_wt\build-probe'; Remove-Item -Recurse -Force $probe -EA SilentlyContinue; git clone -q $repo $probe; foreach($d in 'models','src-tauri\resources\models','src-tauri\icons','src-tauri\gen\android\app\src\main\res'){ robocopy "$repo\$d" "$probe\$d" /E /NFL /NDL /NJH /NJS /NP | Out-Null }; Set-Location $probe; npm ci; npm run tauri build -- --no-bundle` → exit 0，且 `Test-Path "$probe\src-tauri\target\release\ocr-tauri.exe"` 为 True | Windows x64、Node 26、Rust 1.100；首次要网络（npm 镜像 / crates.io / ORT 缓存 `%LOCALAPPDATA%\ort.pyke.io`）；全新 target 实测 6 分 03 秒；probe 目录验证完要删掉 | 未拍板 |
-| 2 | 仓库里没有任何指向 ocr1 的路径或名字 | [→ 用户原话 2026-12-11「即使ocr1文件夹移除」] | `git grep -n -E "ocr1" -- . ":(exclude).docs"` → 无输出 | 需先提交（`git grep` 只查已跟踪文件） | 未拍板 |
-| 3 | Cargo 解析出的 path 依赖全部落在本仓库内 | [→ 用户原话 2026-12-11「即使ocr1文件夹移除」] | `(cargo metadata --offline --filter-platform x86_64-pc-windows-msvc --format-version 1 --manifest-path src-tauri\Cargo.toml | ConvertFrom-Json).packages | Where-Object { [string]::IsNullOrEmpty($_.source) } | ForEach-Object { $_.manifest_path }` → 恰好 2 行，都以 `F:\programing\ocr2_wt\migrate-repo\` 开头 | cargo 1.100；必须带 `--filter-platform`（不加会连 Linux 侧的 `ashpd` 一起解析，需要联网下载）；约 7 秒 | 未拍板 |
-| 4 | 两处模型目录（不进 git，按 2026-12-11 裁定）在工作区里，字节与 ocr1 原件逐一相同 | [→ 用户原话 2026-12-11「你赶紧把源码和模型、脚本搬过去吧」] | `$a='F:\programing\ocr1'; $b='F:\programing\ocr2_wt\migrate-repo'; ((Get-ChildItem "$a\ocr-tauri\src-tauri\resources\models","$a\models" -Recurse -File | ForEach-Object { (Get-FileHash $_.FullName).Hash } | Sort-Object) -join ',') -eq ((Get-ChildItem "$b\src-tauri\resources\models","$b\models" -Recurse -File | ForEach-Object { (Get-FileHash $_.FullName).Hash } | Sort-Object) -join ',')` → True（12 个文件） | ocr1 仍在；ocr1 移除后改用 §1.2 的 12 条 sha256 逐行比对 | 未拍板 |
-| 5 | overlay 文档里没有「待核实」，门禁命令与实测一致 | [→ 用户原话 2026-12-11「根据技能建立overlay、status文档」] | `Select-String -Path .docs\subagent-overlay.md -Pattern '待核实'` → 无输出 | 无 | 未拍板 |
-| 6 | 状态文档存在，含门禁与本次搬迁 | [→ 用户原话 2026-12-11「根据技能建立overlay、status文档」] | `(Select-String -Path .docs\STATUS.md -Pattern '门禁' -Quiet) -and (Select-String -Path .docs\STATUS.md -Pattern 'migrate-repo' -Quiet)` → True | 无 | 未拍板 |
-| 7 | overlay 门禁表第 1、2 条在 ocr2 里跑得通 | [→ 用户原话 2026-12-11「根据技能建立overlay、status文档」] | `npx tsc --noEmit` → 无输出、exit 0；`npm test` → 末行 `Tests  13 passed (13)`、exit 0 | 已 `npm ci` | 未拍板 |
+| 1 | 把「提交内容 + 不进 git 的模型与图标」导到**仓库外**的空目录里，能独立构建出 Windows exe——即构建输入全在 ocr2，ocr1 一个字节都不参与 | [→ 用户原话 2026-12-11「使得在新仓库中可以自己build（即使ocr1文件夹移除）」；机制按 2026-12-11 用户裁定改为「导到仓库外空目录」] | `$repo='F:\programing\ocr2_wt\migrate-repo'; $probe='F:\programing\ocr2_wt\build-probe'; Remove-Item -Recurse -Force $probe -EA SilentlyContinue; git clone -q $repo $probe; foreach($d in 'models','src-tauri\resources\models','src-tauri\icons','src-tauri\gen\android\app\src\main\res'){ robocopy "$repo\$d" "$probe\$d" /E /NFL /NDL /NJH /NJS /NP | Out-Null }; Set-Location $probe; npm ci; npm run tauri build -- --no-bundle` → exit 0，且 `Test-Path "$probe\src-tauri\target\release\ocr-tauri.exe"` 为 True | Windows x64、Node 26、Rust 1.100；首次要网络（npm 镜像 / crates.io / ORT 缓存 `%LOCALAPPDATA%\ort.pyke.io`）；全新 target 实测 6 分 03 秒；probe 目录验证完要删掉 | 用户 2026-12-12T08:28「批准7条验收」 |
+| 2 | 仓库里没有任何指向 ocr1 的路径或名字 | [→ 用户原话 2026-12-11「即使ocr1文件夹移除」] | `git grep -n -E "ocr1" -- . ":(exclude).docs"` → 无输出 | 需先提交（`git grep` 只查已跟踪文件） | 用户 2026-12-12T08:28「批准7条验收」 |
+| 3 | Cargo 解析出的 path 依赖全部落在本仓库内 | [→ 用户原话 2026-12-11「即使ocr1文件夹移除」] | `(cargo metadata --offline --filter-platform x86_64-pc-windows-msvc --format-version 1 --manifest-path src-tauri\Cargo.toml | ConvertFrom-Json).packages | Where-Object { [string]::IsNullOrEmpty($_.source) } | ForEach-Object { $_.manifest_path }` → 恰好 2 行，都以 `F:\programing\ocr2_wt\migrate-repo\` 开头 | cargo 1.100；必须带 `--filter-platform`（不加会连 Linux 侧的 `ashpd` 一起解析，需要联网下载）；约 7 秒 | 用户 2026-12-12T08:28「批准7条验收」 |
+| 4 | 两处模型目录（不进 git，按 2026-12-11 裁定）在工作区里，字节与 ocr1 原件逐一相同 | [→ 用户原话 2026-12-11「你赶紧把源码和模型、脚本搬过去吧」] | `$a='F:\programing\ocr1'; $b='F:\programing\ocr2_wt\migrate-repo'; ((Get-ChildItem "$a\ocr-tauri\src-tauri\resources\models","$a\models" -Recurse -File | ForEach-Object { (Get-FileHash $_.FullName).Hash } | Sort-Object) -join ',') -eq ((Get-ChildItem "$b\src-tauri\resources\models","$b\models" -Recurse -File | ForEach-Object { (Get-FileHash $_.FullName).Hash } | Sort-Object) -join ',')` → True（12 个文件） | ocr1 仍在；ocr1 移除后改用 §1.2 的 12 条 sha256 逐行比对 | 用户 2026-12-12T08:28「批准7条验收」 |
+| 5 | overlay 文档里没有「待核实」，门禁命令与实测一致 | [→ 用户原话 2026-12-11「根据技能建立overlay、status文档」] | `Select-String -Path .docs\subagent-overlay.md -Pattern '待核实'` → 无输出 | 无 | 用户 2026-12-12T08:28「批准7条验收」 |
+| 6 | 状态文档存在，含门禁与本次搬迁 | [→ 用户原话 2026-12-11「根据技能建立overlay、status文档」] | `(Select-String -Path .docs\STATUS.md -Pattern '门禁' -Quiet) -and (Select-String -Path .docs\STATUS.md -Pattern 'migrate-repo' -Quiet)` → True | 无 | 用户 2026-12-12T08:28「批准7条验收」 |
+| 7 | overlay 门禁表第 1、2 条在 ocr2 里跑得通 | [→ 用户原话 2026-12-11「根据技能建立overlay、status文档」] | `npx tsc --noEmit` → 无输出、exit 0；`npm test` → 末行 `Tests  13 passed (13)`、exit 0 | 已 `npm ci` | 用户 2026-12-12T08:28「批准7条验收」 |
 
-拍板那一列只能由用户填：以上七条是按 lead 2026-12-11 转达的用户要求（「§1.7 的验收指标必须是能机械判定的命令，我按那张表验收」——这句只在派遣消息里，§0 无原文）写成可直接执行的命令；逐条拍板与 §5 的记录归用户与 lead，owner 不得代填（见 §4 F1）。
+**拍板记录**：用户 2026-12-12T08:28 对以上七条一并拍板，原话「批准7条验收」，逐条认可、无修改（经 lead 转达；§5 由 lead 记录）。
 
 ### 1.8 参考与交付
 
@@ -327,6 +327,8 @@ $ git status --porcelain
 | 5 | overlay 文档里没有「待核实」，门禁命令与实测一致 | `Select-String -Path .docs\subagent-overlay.md -Pattern '待核实'` → 0 命中 | 达成 |
 | 6 | 状态文档存在，含门禁与本次搬迁 | `(Select-String .docs\STATUS.md -Pattern '门禁' -Quiet) -and (Select-String .docs\STATUS.md -Pattern 'migrate-repo' -Quiet)` → True | 达成 |
 | 7 | overlay 门禁表第 1、2 条在 ocr2 里跑得通 | `npx tsc --noEmit` → 无输出 exit 0；`npm test` → `Tests  13 passed (13)` exit 0 | 达成 |
+
+**结论：七条全部达成。** 用户 2026-12-12T08:28 拍板原话「批准7条验收」（逐条认可、无修改，经 lead 转达）。
 
 ---
 
@@ -639,5 +641,7 @@ F19(P3) `.docs/tasks/migrate-repo.md:600`（§5 收尾）
 勿动：F:\programing\ocr1（只读）；F:\programing\ocr2 主仓（只由 lead 操作）；§0 归 lead
 文档：.docs/tasks/migrate-repo.md §0–§5；仓库现状见 .docs/STATUS.md
 ```
+
+**阻塞解除（2026-12-12T08:28）**：用户拍板原话「批准7条验收」，七行拍板列已填、§2.8 结论已对齐，等审核者第 4 轮给出「可合并」。
 
 **交付状态（截至本记录）**：验收 7/7 达成（§2.8）；分支 `task/migrate-repo`；改动 95 个文件（94 文本 + `gradle-wrapper.jar`），模型与图标按用户裁定留在工作区不进版本库；闸门 `npx tsc --noEmit` exit 0、`npm test` 13 passed、`npx playwright test` 6 passed、`cargo test --test merge` 2 passed、仓库外空目录构建 6m03s 出 exe。
