@@ -773,6 +773,19 @@ $ check-alignment.ps1 … --design-lock … --verify-refs → 25 条要求全部
 3. **CSS `aspect-ratio` 不认**（Chrome 88 起）→ 取景框高度塌陷。改成 JS 算 `宽 × 3/4`。
 4. 附带：`inset: 0` 是 Chrome 87 起的语法，Chrome 69 上整块不定位——把 6 处 `inset: 0` 全部展开成 `top/left/right/bottom: 0`。
 
+### 2.11.5 第 7 轮补充：insets 口径修正 + 平板状态栏仍未合并
+
+**insets 口径（已写进 `systemInsetsCss()` 的注释，§1.1 的判断规则）**：insets 表示「系统栏压住内容多少」——用**屏幕坐标 + `getRealSize()` 的真实屏幕尺寸**做基准，某方向上「内容外侧剩下的空间」已经 ≥ 系统栏高度，说明那条栏已被窗口让开，该方向返回 0，绝不重复让位。
+
+结果：平板竖屏 `bottom` 从 96 修回 **48**（等于不再多让一倍）。
+
+**平板状态栏仍未并入顶栏**：又加了显式 `WindowCompat.setDecorFitsSystemWindows(window, false)`（`enableEdgeToEdge()` 之后再要一次），平板竖屏量测仍是：状态栏 0–47 物理 = 24 CSS 的**黑条**、蓝顶栏 48–191 物理 = 72 CSS。即窗口确实画到了状态栏底下（内容从屏幕 y=0 起，所以 insets.top 正确地报 24），但那 24 CSS 被系统画成了不透明 scrim——这是 AndroidX `enableEdgeToEdge` 在 API 26–28 上给状态栏加的 scrim，我们的 `setSystemBars(status = 透明)` 没能盖掉它。
+
+**下一步两条（lead 已定，二选一交给用户）**：
+1. 给 `enableEdgeToEdge` 传显式的 `SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT)` 覆盖那个 scrim；成则手机平板一致（蓝顶栏里能看到状态栏图标）。
+2. 备选：`setSystemBars` 的状态栏颜色改成**顶栏同色**（现在传的是透明），视觉上也是一整块蓝，代价是状态栏区域不受应用布局控制。
+
+**手机横屏右侧让位实测**（`ev-phone-landscape.png` 行扫，y=540，dpr 2.625）：内容白色到 x=2314，之后是导航栏的 scrim（x 2316–2358 = 16 CSS）与页面底色。即「非内容带」86 px = **33 CSS**，而 `insets.right` 报 **48 CSS**——系统报的值比可见的导航条宽 15 CSS（手势导航下侧边条的实际可见宽度更窄）。要不要按「可见宽度」收窄，等用户看截图定。
 ### 2.11.4 平板的像素级量测与分支分析（v10，屏幕坐标口径）
 
 **平板竖屏（5554，1600×2560 物理，dpr 2）逐列色带**：

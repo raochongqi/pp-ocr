@@ -5,12 +5,16 @@ import android.view.View
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.enableEdgeToEdge
 import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 
 class MainActivity : TauriActivity() {
   override fun onCreate(savedInstanceState: Bundle?) {
     // 全平台 edge-to-edge（用户 2026-12-12 S1 裁决）：内容画到系统栏底下，让位高度由 systemInsetsCss 报给前端
     enableEdgeToEdge()
+    // enableEdgeToEdge 在 API 26–28 只改 systemUiVisibility，窗口仍被系统排在状态栏之下；
+    // 再显式要一次 decorFitsSystemWindows=false，让窗口自己画到系统栏底下
+    WindowCompat.setDecorFitsSystemWindows(window, false)
     super.onCreate(savedInstanceState)
     instance = this
     onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
@@ -76,19 +80,28 @@ class MainActivity : TauriActivity() {
       // NoSuchMethodError（模拟器日志实测），WindowInsetsCompat 会自己按版本降级
       val compat = ViewCompat.getRootWindowInsets(decor) ?: return intArrayOf(0, 0, 0, 0)
       val bars = compat.getInsets(WindowInsetsCompat.Type.systemBars())
-      // 必须在「屏幕坐标」里比：insets 是窗口坐标，窗口若已被系统排在状态栏之下（API 26 上
-      // enableEdgeToEdge 不生效，窗口直接是让位后的），用窗口内坐标会把状态栏算两遍
+      // 口径（§1.1 的判断规则）：insets 表示「系统栏压住内容多少」。
+      // 窗口若已被系统排在系统栏之下（API 26 上 enableEdgeToEdge 不生效就是这种情况），
+      // 那个方向上内容并没有被压住 → 返回 0，绝不重复让位。
+      // 基准一律用「屏幕坐标 + 真实屏幕尺寸」：window 内坐标在两种情况下含义不同。
       val loc = IntArray(2)
       content.getLocationOnScreen(loc)
-      val metrics = activity.resources.displayMetrics
-      val density = metrics.density
-      val screenW = metrics.widthPixels
-      val screenH = metrics.heightPixels
-      val top = maxOf(0, bars.top - loc[1])
-      val bottom = maxOf(0, bars.bottom - (screenH - (loc[1] + content.height)))
+      val realSize = android.graphics.Point()
+      @Suppress("DEPRECATION")
+      activity.windowManager.defaultDisplay.getRealSize(realSize)
+      val density = activity.resources.displayMetrics.density
+      val screenW = realSize.x
+      val screenH = realSize.y
+      // 内容视图外侧还剩多少空间；该方向剩下的空间已经 >= 系统栏高度，说明栏已被让开
+      val spareTop = loc[1]
+      val spareBottom = maxOf(0, screenH - (loc[1] + content.height))
+      val spareLeft = loc[0]
+      val spareRight = maxOf(0, screenW - (loc[0] + content.width))
+      val top = maxOf(0, bars.top - spareTop)
+      val bottom = maxOf(0, bars.bottom - spareBottom)
       // 三键导航在横屏会挪到右侧，那是系统栏、必须让位（与「刘海/挖孔不做」是两件事）
-      val left = maxOf(0, bars.left - loc[0])
-      val right = maxOf(0, bars.right - (screenW - (loc[0] + content.width)))
+      val left = maxOf(0, bars.left - spareLeft)
+      val right = maxOf(0, bars.right - spareRight)
       return intArrayOf(
         Math.round(top / density),
         Math.round(bottom / density),
