@@ -110,6 +110,11 @@ worktree：`F:/programing/ocr2_wt/mui-rewrite`
 
 （据此：结果页签在「没有识别结果」时显示空态——一句提示文案 + 一个「去导入」按钮，点击切到导入页签。不是禁用页签，也不是纯文字空态。该状态设计件未覆盖，属补设计，需回写 spec.md 并出样张。）
 
+用户原话（2026-12-12T16:5x，答「页签条 36 还是 48」）：
+「我觉得之前的设计就挺好啊」
+
+（据此：页签条维持设计件的 36，不采用 MUI 默认 48。实现走主题级 `MuiTabs`/`MuiTab` `styleOverrides` 的 `minHeight`，不用内联 sx。）
+
 ## §1 任务书与规划
 
 ### 1.0 定级与目标
@@ -156,6 +161,9 @@ worktree：`F:/programing/ocr2_wt/mui-rewrite`
 - D2 接 Android 系统返回键：竖屏结果态回选择器并留图；横屏 / 桌面切回「导入」页签；已在导入页签时交还系统 [→ 用户原话 2026-12-12T14:3x]
 - D3 关掉 edge-to-edge，由系统让位安全区；前端不读 `env()`、不写 inset 常量 [→ 用户原话 2026-12-12T14:3x（「你试试1吧」）]
 - D4 系统返回键与 Esc 同义，一套优先级：相机层 → 设置浮层 → 竖屏结果态回选择器 → 分栏结果页签切回「导入」→ 已经在导入页签且无浮层则交还系统 [→ 用户原话 2026-12-12T15:18（「a」）]
+- D5 撤回「关掉 edge-to-edge」，改成**全平台 edge-to-edge + 原生报 insets**：顶栏总高 = 系统栏上边距 + 内容高，内容高竖屏 48、横屏 40 [→ 用户原话 2026-12-12T16:3x（「试试s1」）]
+- D6 结果页签的「没识别过」空态：一句提示 + 一个「去导入」按钮；三种「空」分开判（没识别过 / 识别完 0 行 / 抽屉收起） [→ 用户原话 2026-12-12T16:36（「a可以」）]
+- D7 逐帧视觉审计：按设计件九帧（v-picker / v-running / v-result / v-landscape / v-desk-import / v-desk-result / v-settings / v-camera / v-error）与实现逐帧比对，差多少像素都要给出来 [→ 用户原话 2026-12-12T16:2x（「难道没有过视觉审计吗」）+ lead 的落地要求]
 
 外观：有 .docs/design/ui-design-spec/mock.html
 
@@ -467,6 +475,7 @@ $ npx playwright test
 - `vite.config.ts` 的 `esbuild: { target: "chrome69" }` 在 Vite 8 上被忽略（构建时打印「Both esbuild and oxc options were set…」）；实测产物里没有真 `?.` / `??`，说明 `build.target: ["chrome69"]` 仍在生效。可以另开任务把它改成 oxc 等价写法，本支不动。
 - **给下一支「真正的全路径 e2e」任务的交接清单**：本支证明到的边界是「jsdom 里模拟后端」；下面这些只有真 WebView / 真 Tauri 才测得到，请下一任务接手：① 真机 Android WebView（Chrome 69）上的白屏 / 布局 / 手势；② `pick_image` / 相册 SAF 取图；③ 剪贴板插件读写（真系统剪贴板）；④ `app_phase` 轮询与模型加载时序；⑤ 抽屉下拉手势在真触摸下的跟手与阈值；⑥ 系统深浅色偏好变化时的跟随与手动覆盖；⑦ `set_system_bars` 对 Android 系统栏的实际影响；⑧ 识别真实图片的端到端（含版面分析）。现有 Playwright 2 条只证明「浏览器里能起」。
 - spec §8.4 的 14 条【补齐】用户从未过目；本次实现了其中与「形态切换保留状态」「页签自动切换」「连点防护」「极窄不横滚」「0 行空态」等冲突面较小的条目，但没有逐条申报。用户看到实物后可改，改了不算违约（§8.3 的口径）。
+- **Chrome 69 缺 `queueMicrotask` → 切页签整屏白**（第 4 轮才在真机撞出来并修掉）：桌面浏览器测不出来、真机 Chrome 69 必现，详见 §2.9.6。
 - 演示模式（浏览器里跑）不覆盖真实识别路径：`isTauri()` 为假时走 `demoResult()`，这是既有行为（原实现同样如此），本支沿用。
 - **设计件按用户裁决改写过**（2026-12-12）：`spec.md` 17 处——删「换一张」（§2.5 §3.2）、导入面板高度自适应（§0.3 §1.1 §2.3 §5.3 §5.9）、安全区改成运行时读 `env()` 且三等分基数换成内容高（§0.2 §5.4 §5.9 §7.4）。来源是用户当天裁决，不是实现方发挥；`DESIGN.lock` 只锁 `mock.html`，未受影响。
 - **已批样张 `mock.html` 没有跟着改**：它还画着「换一张」。它是 `DESIGN.lock` 锁住的文件（sha256 已锁），改它等于换锁、需要用户重新批准，所以本支只改 `spec.md` 的文字，图留到下次重批。
@@ -592,7 +601,7 @@ $ npm run test:cov                    → All files 90.28 | 84.52 | 87.03 | 93.3
 $ npm run build                       → 543 modules，dist/assets/index-CXdfgyLq.js 479.76 kB（gzip 150.20 kB），exit 0
 $ npx playwright test                 → 2 passed (3.3s)
 $ cargo test -j 1 --manifest-path src-tauri/Cargo.toml → layout 1 / merge 2 / ocr_models 8+1 ignored / seam 8，全 test result: ok，exit 0（并行跑会撞 cargo 的产物竞态，见 2.9.3.1）
-$ npm run tauri android build -- --target x86_64 → 出 app-universal-release-unsigned.apk；pack-android.ps1 签名出 87.1 MB APK
+$ npm run tauri android build -- --target x86_64 → 出 app-universal-release-unsigned.apk；pack-android.ps1 签名出 **x86_64 证据 APK（非交付包）**：87.1 MB，包内只有 lib/x86_64/ 三个 so —— libocr_tauri_lib.so 63.4 MB、libonnxruntime.so 20.9 MB、libc++_shared.so 1.2 MB。体积大头是 5 个模型被 include_bytes! 压进 so；真机交付包走 --target aarch64 + 同一脚本，体积不以此为准
 $ check-alignment.ps1 … --design-lock … --verify-refs → 25 条要求全部可追溯 / 设计锁一致 / exit 0
 ```
 
