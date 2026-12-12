@@ -4,8 +4,8 @@
  * 组件只管摆，不再自己算数字：所有「几分之几 H」「clamp(40μ, 40%, 70μ)」
  * 这类式子的唯一住处在 {@link computeLayout}。
  *
- * 这里没有安全区：Android 侧关掉 edge-to-edge 之后系统把 WebView 让到系统栏之下
- * （用户 2026-12-12），`window.innerHeight` 本身就是内容区高，前端不读也不写任何 inset。
+ * 系统栏由原生上报（`system_insets`，四边 CSS px），前端不读 `env()`、不写任何 inset 常量；
+ * 上报值越界（单位错 / 读数异常）时整组不采信，宁可顶栏被压也不让整页塌。
  */
 
 /** 形态：Android 竖屏用底部抽屉，其余用左右分栏 */
@@ -48,6 +48,8 @@ export type Layout = {
   pickerStageH: number;
   /** 导入面板矮屏上限 = 内容区 2/3（超过就滚动） */
   importMaxH: number;
+  /** 真正采信的 insets（越界时全 0）；容器的 padding 只能用它，不能直接用原生回包 */
+  insets: { top: number; bottom: number; left: number; right: number };
 };
 
 /** 顶栏内容高（竖屏）：48（用户 2026-12-12 S1 裁决） */
@@ -117,7 +119,21 @@ export function computeLayout(env: LayoutEnv, input: LayoutInput = {}): Layout {
   // 右栏宽按「让位之后的内容宽」算，侧边导航栏不该把它挤窄到放不下
   const sideW = Math.round(Math.min(MU * 70, Math.max(MU * 40, contentW * 0.4)));
 
-  return { mode, topBarH, topBarContentH, contentH, contentW, bodyH, sideW, drawerH, stageH, basePad, pickerStageH, importMaxH };
+  return {
+    mode,
+    topBarH,
+    topBarContentH,
+    contentH,
+    contentW,
+    bodyH,
+    sideW,
+    drawerH,
+    stageH,
+    basePad,
+    pickerStageH,
+    importMaxH,
+    insets: { top: insetsTop, bottom: insetsBottom, left: insetsLeft, right: insetsRight },
+  };
 }
 
 /**

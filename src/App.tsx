@@ -158,7 +158,7 @@ export default function App() {
       if (cancelled) return;
       void ipc
         .setSystemBars(
-          // 状态栏留透明（app bar 画到屏幕边）；导航栏跟随页面底色
+          // 状态栏刷顶栏同色（API 26 上窗口不让 edge-to-edge，透明的状态栏会露出系统不透明底）；导航栏跟随页面底色
           systemBars({ topBar: topBarColor(theme), page: theme.palette.background.default }),
         )
         .catch(() => {});
@@ -595,7 +595,7 @@ export default function App() {
           running={running}
           dark={themeMode === "dark"}
           contentH={layout.topBarContentH}
-          topInset={insets.top}
+          topInset={layout.insets.top}
           onToggleTheme={toggleTheme}
           onOpenSettings={() => {
             setCameraOpen(false);
@@ -604,15 +604,16 @@ export default function App() {
         />
         <ErrorBar message={error} onClose={() => setError("")} topBarH={layout.topBarH} />
         <Box
+          data-testid="content"
           sx={{
             flex: 1,
             minHeight: 0,
             display: "flex",
             position: "relative",
-            // 四边让位：下边距是导航栏，左右是横屏时的侧边系统栏
-            pb: `${insets.bottom}px`,
-            pl: `${insets.left}px`,
-            pr: `${insets.right}px`,
+            // 四边让位：只认算式采信后的 insets（越界时是 0），原生回包不能直接进 padding
+            pb: `${layout.insets.bottom}px`,
+            pl: `${layout.insets.left}px`,
+            pr: `${layout.insets.right}px`,
           }}
         >
           {layout.mode === "panes" ? (

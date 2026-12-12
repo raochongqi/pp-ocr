@@ -30,6 +30,30 @@ describe("三种视口的布局算式（设计稿 §5.4 / §1.2）", () => {
     expect(screen.getByTestId("stage-slot")).toHaveAttribute("data-stage-h", "219");
   });
 
+  it("四边让位：内容容器的 padding 用实测 insets（删任一条都会红）", async () => {
+    setEnv(360, 800, ANDROID_UA);
+    getBackend().tauri = true;
+    getBackend().systemInsets.mockResolvedValue({ top: 24, bottom: 48, left: 12, right: 16 });
+    renderApp();
+    const slot = await screen.findByTestId("stage-slot");
+    const content = slot.closest("[data-testid='content']") as HTMLElement | null;
+    const box = content ?? (slot.parentElement as HTMLElement);
+    const style = getComputedStyle(box);
+    expect(style.paddingBottom).toBe("48px");
+    expect(style.paddingLeft).toBe("12px");
+    expect(style.paddingRight).toBe("16px");
+  });
+
+  it("insets 越界时容器 padding 也不采信（不回 4000px）", async () => {
+    setEnv(360, 800, ANDROID_UA);
+    getBackend().tauri = true;
+    getBackend().systemInsets.mockResolvedValue({ top: 0, bottom: 4000, left: 0, right: 0 });
+    renderApp();
+    const slot = await screen.findByTestId("stage-slot");
+    const box = slot.parentElement as HTMLElement;
+    expect(getComputedStyle(box).paddingBottom).not.toBe("4000px");
+  });
+
   it("Android 报来 24 / 48 时：内容区 728，抽屉 485、取景区 195，顶栏被上边距撑到 72", async () => {
     const click = user();
     setEnv(360, 800, ANDROID_UA);

@@ -3,7 +3,6 @@ package com.ppocr.shell
 import android.os.Bundle
 import android.view.View
 import androidx.activity.OnBackPressedCallback
-import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
@@ -12,11 +11,9 @@ import androidx.core.view.WindowInsetsCompat
 class MainActivity : TauriActivity() {
   override fun onCreate(savedInstanceState: Bundle?) {
     // 全平台 edge-to-edge（用户 2026-12-12 S1 裁决）：内容画到系统栏底下，让位高度由 systemInsetsCss 报给前端
-    // 状态栏两个 scrim 都给全透明：API 26–28 上 enableEdgeToEdge 默认会画一层不透明 scrim，
-    // 把 app bar 画到状态栏底下的效果盖掉（平板实测：顶部永远是一条 24 CSS 黑条）
-    enableEdgeToEdge(
-      statusBarStyle = SystemBarStyle.auto(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT)
-    )
+    // 只保留默认的 edge-to-edge；API 26–28 上窗口不让位，状态栏那条由 set_system_bars 刷成顶栏同色
+    // （用户/lead 裁定：A 不成就退回 B，B 不作为与 A 并行的选项）
+    enableEdgeToEdge()
     // enableEdgeToEdge 在 API 26–28 只改 systemUiVisibility，窗口仍被系统排在状态栏之下；
     // 再显式要一次 decorFitsSystemWindows=false，让窗口自己画到系统栏底下
     WindowCompat.setDecorFitsSystemWindows(window, false)
@@ -42,8 +39,8 @@ class MainActivity : TauriActivity() {
     /**
      * 设置状态栏与导航栏的颜色与图标亮度。
      *
-     * 关掉 edge-to-edge 后两条栏由系统绘制、不再被 WebView 盖住，
-     * 所以各自跟自己旁边那一块对齐：状态栏贴顶栏，导航栏贴页面底色。
+     * 状态栏刷成顶栏同色（API 26 上窗口不让 edge-to-edge，透明的状态栏会露出系统不透明底），
+     * 导航栏刷成页面底色。两条栏的图标亮度各自按底色算。
      *
      * @param status 状态栏颜色 0xAARRGGBB
      * @param nav 导航栏颜色 0xAARRGGBB
@@ -70,11 +67,10 @@ class MainActivity : TauriActivity() {
     /**
      * 系统栏此刻实际压住内容的高度（CSS px）。
      *
-     * 系统让位时（Android ≤ 14、没开 edge-to-edge），内容视图本来就落在两条栏之间，返回 0 / 0；
-     * Android 15 起 targetSdk ≥ 35 的应用被强制 edge-to-edge，WebView 铺满整屏，这里按
-     * 「窗口 inset − 内容视图在窗口里的偏移」算出真正还要让出的高度。
+     * 口径：insets 表示「系统栏压住内容多少」——某方向上内容外侧剩下的空间已 ≥ 系统栏高度，
+     * 说明那条栏已被窗口让开，该方向返回 0，绝不重复让位（API 26 上窗口通常已被系统排在状态栏之下）。
      *
-     * @return [上, 下]，单位 CSS px（已除以 density）
+     * @return [上, 下, 左, 右]，单位 CSS px（已除以 density）
      */
     @JvmStatic
     fun systemInsetsCss(): IntArray {
