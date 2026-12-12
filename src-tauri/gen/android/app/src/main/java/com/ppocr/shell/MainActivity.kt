@@ -21,9 +21,21 @@ class MainActivity : TauriActivity() {
     instance = this
     onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
       override fun handleOnBackPressed() {
-        if (!nativeBack()) finish()
+        if (!nativeBack()) exitApp()
       }
     })
+  }
+
+  /**
+   * 根界面的返回键：整支退出应用，而不是只 finish 掉 Activity。
+   *
+   * Tauri/wry 把 WebView 挂在 Activity 上，Activity 销毁时那条 WebView 配置一并被删；
+   * 进程若留在缓存里，下次点图标进来是个空 Activity（白屏），见 tauri-apps/tauri#15671。
+   * 结束进程让下次进入是一次干净的冷启动。
+   */
+  private fun exitApp() {
+    finishAndRemoveTask()
+    android.os.Process.killProcess(android.os.Process.myPid())
   }
 
   /**

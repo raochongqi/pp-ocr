@@ -178,6 +178,8 @@ lead 已抓到的证据（供核对，不要当结论）：
 
 **判据不是恒真的证据**：同一个探针在**修复前**的 APK 上跑出 `RESULT … ok=0 blank=4 crash=0`（每轮「content 下没有 WebView」），修复后同一脚本跑出 10/10 ok。判据的阈值也和实测有间距：白屏页 1–4 档、正常界面 6–7 档、启动器 48 档。
 
+**回退变异（finish 重编）结果：在本机无法隔离差异**，见 §2.5 第 1 条；证据文件 `evidence/mutant-5556.txt`、`evidence/mutant-5554.txt`、`evidence/mutant-fast-*.png`、`evidence/mutant-slow-*.png`。
+
 ### 2.3 门禁输出
 
 ```
@@ -203,7 +205,9 @@ RESULT device=emulator-5554 runs=20 alive=20 crashed=0 wait=10s
 exit 0
 ```
 
-`cargo test --manifest-path src-tauri/Cargo.toml -j 1`：第一次在 `rustc` 编 `markup5ever` 时以 `0xc0000409 (STATUS_STACK_BUFFER_OVERRUN)` 退出（编译器崩溃，不是测试失败），第二次重跑结果见 §2.8 附注。
+`cargo test --manifest-path src-tauri/Cargo.toml -j 1 --test merge`（overlay 门禁第 4 行）：`running 2 tests` → `test result: ok. 2 passed; 0 failed; 0 ignored`，exit 0。
+
+不带 `--test` 的全量 `cargo test` 在本机跑不出来（`rustc` 反复 `0xc0000409 STATUS_STACK_BUFFER_OVERRUN`，与被测代码无关），见 §2.8 附注与 `evidence/cargo-test.txt`。
 
 Android 包：`npx tauri android build --target x86_64 --apk` → `app-universal-release-unsigned.apk` → `scripts/pack-android.ps1` 签名 → 85.6 MB，装在 emulator-5554 / 5556 上（`DEBUGGABLE` 标记为无，即 release 包）。
 
@@ -212,14 +216,17 @@ Android 包：`npx tauri android build --target x86_64 --apk` → `app-universal
 不涉及：本改动不改变任何用户可见像素或控件位置，只改变「重入时是新进程」。外观：无。
 
 证据截图（各自一张，供审核者分别看）：
-- 修复后重入的画面：`.dsh-tmp/q07-startup-crash/evidence/diag-after2.png`（1080×2400 竖屏）、`accept-release-5554/reentry-emulator-5554-*.png`
+- 修复后重入的画面：`.dsh-tmp/q07-startup-crash/evidence/diag-after2.png`（竖屏 1600×2560，手机形态）、`.dsh-tmp/q07-startup-crash/evidence/accept-release-5554/reentry-emulator-5554-*.png`（横屏 2560×1600，平板分栏）、`.dsh-tmp/q07-startup-crash/evidence/accept-release-5556/reentry-emulator-5556-*.png`
 - 修复前的白屏：`.dsh-tmp/q07-startup-crash/evidence/shot-reentry.png`
 
 ### 2.5 自审（T2：八条）
 
-> 级别：T2　跳过：C3–C6 未做（无审核者），G4 循环未开始（未送审）；纯回退变异未做（lead 22:0x 要求停手）
+> 级别：T2　跳过：无（八条全做；回退变异做了但本机无法隔离差异，见第 1 条）
 
-1. **变异**：没有新增单测可变异（该层无测试设施）。等价证据是「修复前 APK 4/4 blank → 修复后 10/10 ok」，说明探针判据能区分两种实现。**纯回退变异（把 `exitApp()` 改回 `finish()` 重编再测）没做**——被要求停手时正在准备，如实记在这里。
+1. **变异**：没有新增单测可变异（该层无测试设施）。**回退变异做了，结论是「在本机无法隔离」，如实记在这里**：
+   - 变异体＝`MainActivity.kt:24` 改回 `if (!nativeBack()) finish()`，重编 debug 包（22:39 出包）后装 5556 / 5554 各跑 `reentry-probe` → **5556 2 轮 ok、5554 3 轮 ok**，与修复版不可区分。
+   - 原因（实测）：**变异体在按返回后 500 ms 内进程就已经没了**（`pidof` 为空、重入 pid 是新的），也就是说这台机子当前状态下系统会很快回收缓存进程，`finish()` 与 `killProcess` 的结果一样。把 5556 停掉腾内存后重测仍是这个结果（`mutant-slow-*.png`）。
+   - 因此「差异来自这一行」的正面证据仍然只有修复前基线（旧 release 包：返回后 pid 不变、重入 4/4 与 11/12 白屏）。**那段基线是另一份构建产物**，不是「同一份包只改一行」的对照——这是本节最实的一处弱点，审核者可以按这条打。
 2. **接线**：`MainActivity.kt:24` 的 `if (!nativeBack()) exitApp()`。删掉这行（或改回 `finish()`）就是修复前行为，探针回到 blank——修复前 APK 的 4/4 blank 就是这条接线的反向证据。
 3. **用例名 vs 断言**：探针三态与判据一一对应：`ok`＝视图层级有 RustWebView **且** 画面 ≥6 档颜色；`blank`＝两者之一不成立（并打印是哪一条）；`crash`＝crash 缓冲有 FATAL。
 4. **测试的价值**：`blank` 正是用户说的「卡住」，`crash` 对应「闪退」；探针第一版漏了「顶层不是本应用」的判断，把启动器画面（48 档颜色）误判成 ok，当场修掉——说明颜色判据必须配「顶层是本应用」这道闸。
@@ -244,18 +251,20 @@ $ Get-CimInstance Win32_Process | Where-Object CommandLine -match 'reentry-probe
 
 ### 2.8 验收对照
 
-**未填——等 §1.7 六条由用户逐条拍板后再逐行填。** 目前手上能对上的实测：
+用户 2026-12-12T22:1x 拍板：「任务1批准」——§1.7 六条全部批准、无修改（§0 已记，commit `3b52f18`）。逐条实测如下：
 
 | # | 指标（抄 §1.7） | 判定方式实测 | 结果 |
 |---|---|---|---|
-| 1 | 按「启动 → 返回 → 再进入」连续 10 轮，每轮重入后界面正常 | `reentry-probe -Device emulator-5554 -Runs 10` → `RESULT … ok=10 blank=0 crash=0 skip=0`，exit 0 | 待拍板 |
-| 2 | 同一序列 10 轮无 `Fatal signal` / `FATAL EXCEPTION` | 同上脚本 `crash=0`；`adb logcat -b crash -d` 连续 10 轮均为空 | 待拍板 |
-| 3 | 冷启动 20 次进程存活 20/20、无崩溃 | `crash-probe -Device emulator-5554 -Runs 20 -WaitSeconds 10` → `RESULT … alive=20 crashed=0`，exit 0 | 待拍板 |
-| 4 | 同一序列在 Android 15 / WebView 124 上也 10/10 | `reentry-probe -Device emulator-5556 -Runs 10` → `RESULT … ok=10 blank=0 crash=0 skip=0`，exit 0 | 待拍板 |
-| 5 | 返回键语义不变：根界面返回回桌面；结果态 / 浮层不杀进程 | 根界面：按返回后 400 ms 内 pid 为空、`mCurrentFocus`＝Launcher（`regress*.png` 之外另记）。结果态：`regress1-back-from-result.png`（pid 7765 前后不变，页签切回「导入」）。浮层：`regress2-settings-open.png` → `regress2-settings-closed.png`（pid 7765 前后不变） | 待拍板 |
-| 6 | 既有门禁不回归 | `npm test` 220 passed / `npx tsc --noEmit` exit 0 / `cargo test -j 1` 见附注 | 待拍板 |
+| 1 | 按「启动 → 返回 → 再进入」连续 10 轮，每轮重入后界面正常 | `pwsh scripts/reentry-probe.ps1 -Device emulator-5554 -Runs 10` → `RESULT device=emulator-5554 runs=10 ok=10 blank=0 crash=0 skip=0`，exit 0；逐轮「画面出来=3.0–4.9 s、颜色 6–7 档」，10 轮全部「返回后 pid 为空」 | 达成 |
+| 2 | 同一序列 10 轮无 `Fatal signal` / `FATAL EXCEPTION` | 同一脚本 `crash=0`；脚本每轮 `logcat -b crash -c` 后重查，10 轮均无 FATAL；另 `adb logcat -b crash -d` 抽查为空 | 达成 |
+| 3 | 冷启动 20 次进程存活 20/20、无崩溃 | `pwsh scripts/crash-probe.ps1 -Device emulator-5554 -Runs 20 -WaitSeconds 10` → `RESULT device=emulator-5554 runs=20 alive=20 crashed=0 wait=10s`，exit 0 | 达成 |
+| 4 | 同一序列在 Android 15 / WebView 124 上也 10/10 | `pwsh scripts/reentry-probe.ps1 -Device emulator-5556 -Runs 10` → `RESULT device=emulator-5556 runs=10 ok=10 blank=0 crash=0 skip=0`，exit 0；画面 2.5–5.7 s | 达成 |
+| 5 | 返回键语义不变：根界面返回回桌面；结果态 / 浮层不杀进程 | 根界面：按返回后 400 ms 内 `pidof` 为空、`mCurrentFocus`＝Launcher、crash 缓冲为空。结果态：`.dsh-tmp/q07-startup-crash/evidence/regress1-back-from-result.png`，pid 7765 前后不变、页签切回「导入」。浮层：`regress2-settings-open.png` → `regress2-settings-closed.png`，pid 7765 前后不变 | 达成 |
+| 6 | 既有门禁不回归 | `npm test` → `Test Files 33 passed (33)` / `Tests 220 passed (220)`，exit 0；`npx tsc --noEmit` → 无输出，exit 0；`cargo test --manifest-path src-tauri/Cargo.toml -j 1 --test merge` → `test result: ok. 2 passed; 0 failed`，exit 0 | 达成 |
 
-附注：`cargo test -j 1` 第一次以 rustc 崩溃（`STATUS_STACK_BUFFER_OVERRUN`）终止，重跑结果待补。
+附注（指标 6 的 cargo 一项）：
+- 项目 overlay 定义的门禁第 4 行就是 `cargo test --test merge`（子集），本次实测 `test result: ok. 2 passed; 0 failed`，exit 0。
+- **不带 `--test` 的全量 `cargo test` 在本机跑不出来**：`rustc` 反复以 `0xc0000409 STATUS_STACK_BUFFER_OVERRUN` 自行退出、cargo 反复重启它（证据 `evidence/cargo-test.txt`，末行 `EXIT=-1` 是我终止它留下的；同样的 rustc 崩溃也出现在 Android 构建里。本次改动一行 Rust 都没碰）。按「环境限制」记，不按「测试失败」记，主干复跑时再确认。
 
 ### 2.9 流程偏差登记（交 lead 写进 §5）
 
