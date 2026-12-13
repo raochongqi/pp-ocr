@@ -53,6 +53,7 @@ emulator-5556    product:sdk_gphone64_x86_64  model:sdk_gphone64_x86_64
 
 - 取景区支持双指捏合放大 [→ 用户原话 2026-12-13T20:20 第 6 条「为图片区提供双指或滚轮放大」]
 - 取景区支持滚轮放大 [→ 用户原话 2026-12-13T20:20 第 6 条「为图片区提供双指或滚轮放大」]
+- 放大后可以平移取景区内容：触屏用单指拖动，桌面用鼠标左键按住拖动 [→ 用户原话 2026-12-13T22:3x「这个确实忘了，扩范围，增加平移」]
 - 放大的用途是看清框线，放大后框线与图片仍按同一坐标系对齐（框线随图片一起放大，不出现错位） [→ 用户原话 2026-12-13T20:20 第 6 条「便于查看框线」+ 设计稿 §2.2]
 - 图片静止态仍按设计稿等比适配（缩放比 = min(可用宽/图宽, 可用高/图高, 1)），用户缩放叠在适配结果之上，不改变适配规则 [→ 设计稿 §2.2]
 - 页面本身不可缩放：手机上双指捏合不再放大整页，桌面 Ctrl+滚轮 / Ctrl+加号同样不放大 [→ 用户原话 2026-12-13T20:20 第 5 条 + 用户原话 2026-12-13T21:1x「手机上双指就能缩放页面，你看在api35这个模拟器上我就放大成功了」]
@@ -113,7 +114,7 @@ emulator-5556    product:sdk_gphone64_x86_64  model:sdk_gphone64_x86_64
 |---|---|---|---|
 | 1 | 新增 `src/lib/zoom.ts`：`ZoomView` 类型 + 2 常量 + 4 纯函数（夹紧倍数、以锚点缩放、平移、边界夹紧） | 新文件 | — |
 | 2 | 新增 `src/lib/zoom.test.ts`（先红）：锚点不动、倍数夹紧、平移不出界、1× 时不允许平移 | 新文件 | 1 |
-| 3 | 新增 `src/components/ImageZoom.tsx`：原生 `touchstart/touchmove/touchend`（双指捏合 + 单指拖动）+ 原生 `wheel`（`passive: false`）→ 设置内层 `transform: translate(...) scale(...)`；移动超过阈值后抑制随之而来的 click | 新文件 | 1 |
+| 3 | 新增 `src/components/ImageZoom.tsx`：原生 `touchstart/touchmove/touchend`（双指捏合 + 单指拖动）+ 原生 `wheel`（`passive: false`）+ 原生 `mousedown/mousemove/mouseup`（放大后鼠标左键按住拖动平移）→ 设置内层 `transform: translate(...) scale(...)`；移动超过阈值后抑制随之而来的 click | 新文件 | 1 |
 | 4 | `src/components/Stage.tsx`：把 `stage-image` 那层包进 `ImageZoom`（图片与框线一起缩放），props 不变 | `src/components/Stage.tsx:151` | 3 |
 | 5 | 新增 `src/components/ImageZoom.test.tsx`：双指张开使 scale 上升、滚轮使 scale 上升、放大后拖动不平移出界、拖动后不触发 click | 新文件 | 3 |
 | 6 | 页面级：新增 `src/lib/host-guards.ts` + `src/lib/host-guards.test.ts`（`contextmenu` 一律 `preventDefault`，重复安装不叠加）；`src/main.tsx` 安装；`index.html` 的 viewport meta 换成用户给的那一行（`width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no`），不增删参数 | 新文件、`src/main.tsx:5`、`index.html:6` | — |
@@ -129,6 +130,7 @@ emulator-5556    product:sdk_gphone64_x86_64  model:sdk_gphone64_x86_64
 - **换图 / 重新识别 / 回选择器要复位缩放**，否则上一张的 3× 会带到下一张。
 - **不要顺手加全局 `user-select: none`**：§2.8 要求 OCR 文本可选，`src/components/Row.tsx:52` 与 `src/integration/results.test.tsx:112` 都在守它。
 - **第二根手指中途抬起**：要停止捏合并定格在最后一帧，不能回落到 1×（否则画面突然跳）。
+- **平移的三条口径（owner 定，写死在这里）**：① 1× 时拖动是无动作——图片正好适配取景区，没有可移动的半幅；② 鼠标拖动与手指拖动共用同一个 `panBy` 与同一套边界，不各写一份位移规则；③ 平移一律夹在「图边不出取景区」的半幅内（`clampView`），所以拖不出留白，缩回 1× 时平移归零。
 - **别拿 emulator-5554 当「页面缩放已修好」的证据**：那台是 WebView 69，页面捏合本来就没开；判定只能在 API 35 或真机上做。meta 不生效时按用户原话停下报 lead，不许自己补 `touch-action` 或原生 WebSettings（§1.9 备选，等用户裁定）。
 - **meta 按用户原话逐字落地、不增删参数**：`viewport-fit=cover` 因此被去掉；本应用不读 `env(safe-area-inset-*)`——系统栏由原生 `systemInsetsCss` 上报、`src/lib/layout.ts:7` 明确写了「前端不读 env()」，所以去掉它不动让位逻辑。
 
@@ -142,6 +144,7 @@ emulator-5556    product:sdk_gphone64_x86_64  model:sdk_gphone64_x86_64
 | 4 | 页面本身不可缩放（手机双指不再放大整页；桌面 Ctrl+滚轮 / Ctrl+加号也不放大） | [→ 用户原话 2026-12-13T20:20 第 5 条 + 用户原话 2026-12-13T21:1x] | 手机上：API 35 模拟器装本支 debug 包，`/dev/input` 注入真实双指张开后读 `visualViewport.scale`，恒为 `1`（`emulator-5554` 上同一手势同样为 `1`，但那台改前就是 1，只算回归）；桌面：`Ctrl+滚轮`×5 与 `Ctrl+加号`×3 后 `devicePixelRatio` / `visualViewport.scale` 不变 | 手机侧：API 35（`emulator-5556`，theme-contrast 合完由 lead 交接）+ 本支 debug 包；桌面侧：Windows + WebView2 ≥ 130。**改动前同机双指能放大，证据是用户 2026-12-13T21:1x 的演示与原话** | 用户 2026-12-13T21:0x |
 | 5 | 右键不弹出浏览器菜单 | [→ 用户原话 2026-12-13T20:20 第 5 条] | 桌面包右键（CDP `Input.dispatchMouseEvent` button=right）→ `contextmenu` 事件 `defaultPrevented === true`，并截屏确认没有菜单 | Windows / WebView2 | 用户 2026-12-13T21:0x |
 | 6 | 缩放不破坏既有交互：放大后单击框线仍勾选、竖屏抽屉仍能下拉收起、识别中/换图后回到 1× | [→ 设计稿 §2.2 + §2.9] | `npm test` 相关用例 + 放大后点击一次行框的截图（该行变红） | 同 1 | 用户 2026-12-13T21:0x |
+| 8 | 桌面上放大后按住鼠标左键拖动可以平移图片；1× 时同样拖动无动作；平移不出图片边界 | [→ 用户原话 2026-12-13T22:3x「这个确实忘了，扩范围，增加平移」] | 桌面包（WebView2）+ CDP：先滚轮到约 2×，再在取景区内 `mousePressed → mouseMoved×8 → mouseReleased` 做一条约 120px 的水平拖动，读 `[data-testid="zoom-inner"]` 的 `data-zoom-x` 前后差值（期望与拖动距离同号、绝对值相等，误差 ≤2px）并截图；随后在 1× 上做同一条拖动，`data-zoom-x` 恒为 `0`；再把图片拖到边界外，`data-zoom-x` 停在 `(内容宽×倍数 − 取景区宽)/2` 不再增大 | 前提：Windows + WebView2 ≥ 130 的桌面包，鼠标即可（不要求触摸板 / 触摸屏）；结果态、行视图、有识别框 | 未拍板 |
 
 ### 1.8 参考与交付
 
