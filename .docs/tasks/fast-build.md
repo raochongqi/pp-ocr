@@ -210,13 +210,18 @@ lead 的提议（**未经用户逐条批准，需走 §1.7 拍板**）：
 
 | # | 指标 | 来源 | 判定方式 | 前提 | 拍板 |
 |---|---|---|---|---|---|
-| 1 | 干净 target 上 `cargo test --no-run -j 1` 总耗时 ≤ **1000 s** | [→ 用户原话 2026-12-13T11:0x] | 计时脚本（含进程检查），贴 `WALL_SECONDS` | 独占机器（`cargo\|rustc\|link\|java` 全空）；与基线同口径；`-j 1` | 用户 2026-12-13T11:0x |
+| 1 | 干净 target 上 `cargo test --no-run -j 4` 总耗时 ≤ **1000 s** | [→ 用户原话 2026-12-13T14:5x] | 计时脚本（含进程检查），贴 `WALL_SECONDS` | 独占机器（`cargo\|rustc\|link` 全空）；`-j 4`；`debug = 0` 已落地；`RUSTC_WRAPPER` 清空 | 用户 2026-12-13T14:5x |
 | 2 | 构建期不再压模型：`src-tauri/build.rs` 里没有 `encode_all` | [→ 用户原话 2026-12-13T11:0x] | `Select-String -Path src-tauri/build.rs -Pattern 'encode_all'` 无输出 | 无 | 用户 2026-12-13T11:0x |
-| 3 | `src-tauri/target/debug/ocr-tauri.exe` 由约 107 MB 降到 **约 53 MB** | [→ 用户原话 2026-12-13T11:0x] | `(Get-Item src-tauri/target/debug/ocr-tauri.exe).Length` | 需先构建 bin | 用户 2026-12-13T11:0x |
+| 3 | `src-tauri/target/debug/ocr-tauri.exe` 由约 107 MB 降到 **约 49 MB**（`debug = 0` 落地后；未关 debug 时 52.4 MB） | [→ 用户原话 2026-12-13T14:5x] | `(Get-Item src-tauri/target/debug/ocr-tauri.exe).Length` | 需先构建 bin；`debug = 0` 已落地 | 用户 2026-12-13T14:5x |
 | 4 | 运行时行为不回退：两档模型都能落盘并被定位 | [→ 用户原话 2026-12-13T10:3x] | `cargo test --manifest-path src-tauri/Cargo.toml --test ocr_models -j 1` → `test result: ok`，exit 0 | 模型已就位 | 未拍板（沿用原口径） |
 | 5 | 安卓装包后冷启动能识别成功 | [→ 用户原话 2026-12-13T10:3x]（经 lead 转达） | 装 APK → 冷启动 → 跑一次识别，附截图/日志 | 模拟器或真机；`jniLibs` 与 `mipmap` 已补 | 未拍板（沿用原口径） |
 
-附加（用户口头要求，不改验收）：dev profile 关掉 debug info 的收益**先只测不改**，给对照数字；有效再落地，无效写进 §2.6。
+口径的两条环境事实（2026-12-13T14:4x 实测，写的时候别写反）：
+
+- **`-j 16` 会撞竞态**：干净 target 上默认 16 线程，收尾报 `error[E0786]: found invalid metadata files for crate ocr_tauri_lib`（`merge`、`layout` 两个 test target 编不过，exit 101，墙钟 506.8 s），紧接着同一条命令重跑就 exit 0 / 30.3 s。所以**不是「并行都能跑」，`-j 4` 才是又快又稳的档**。
+- **瓶颈不是 CPU**：`-j 4` 全程平均 CPU 26.7%，收尾时是 4 个 `link.exe` 在等磁盘（`%DiskTime` 210、队列 6）。`debug = 0` 之所以快这么多，是因为 target 从 5.5 GB 压到 3.4 GB，省的是 I/O。
+
+`debug = 0` 已按用户裁定落地（`src-tauri/Cargo.toml` 的 `[profile.dev]`）。代价：调试时看不到变量值。
 
 ### 1.8 参考与交付
 
@@ -251,7 +256,8 @@ lead 的提议（**未经用户逐条批准，需走 §1.7 拍板**）：
 A 基线（改动前）         WALL 1355 s   ocr-tauri 单元 859.5 s   依赖 ~490 s
 B 改动后 · debug=1       WALL 1087 s   ocr-tauri 单元 378.8 s   依赖 ~705 s
 B 改动后 · debug=1 复测  WALL 1089 s   （同上，重复性确认）
-C 改动后 · debug=0       WALL  747 s   ocr-tauri 单元 117.4 s   依赖 ~625 s
+C 改动后 · debug=0 · -j1  WALL  747 s   ocr-tauri 单元 117.4 s   依赖 ~625 s
+D 改动后 · debug=0 · -j4  WALL  293 s   （本次；lead 同一配置单次 333.3 s）  target 3.4 GB
 ```
 
 - **sccache 一律绕开**：基线那轮统计是 887 次 Rust miss / 7 次 hit，等于没缓存；不绕开会拿热缓存比冷基线，我第一次跑出的 685 s 就是这个假象，已作废。
@@ -283,7 +289,8 @@ exit 0
 
 ### 2.6 顺带发现（不在本支修）
 
-- **安卓真机验证未做**：验收第 5 条仍是「没法验」，不是「达成」。要先补 `jniLibs/<abi>/libonnxruntime.so` 与 `res/mipmap-*`（都在 .gitignore 里），再装包、冷启动、跑一次识别。
+- **安卓已验（Android 15 模拟器 emulator-5556）**，证据见 §2.8 第 5 条与 §2.4 的截图路径。要点：`pm clear` 之后冷启动，logcat 出现 `[模型] 轻量 落盘：det.onnx 1.7MB / rec.onnx 4.3MB / dict.bin 0.0MB，用时 213ms`（说明 det/rec/dict 是从 APK assets 读出来再落盘的），`[版面] 就绪 用时 1.8s`（37 MB 版面模型同样来自 assets），随后识别成功。
+- **打包日志里有 Kotlin 增量缓存告警**：首次 `tauri android build` 报 `Could not close incremental caches ...`（Gradle 的 Kotlin daemon 缓存抖动），同一条命令重跑即成功（exit 0）。不是本改动引入的，但会误导人。
 - **debug=0 的对照数字**已拿到（§2.3 的 C 行），**没有落地**——按用户要求「先只测不改」。落地代价：调试时看不到变量值。
 - **依赖耗时两次都比基线高 40% 以上**，逐 crate 波动 0.29–3.42 倍。这台机器的吞吐不稳定，以后任何计时结论都建议取两次以上的中位数。
 - **任务文档被截断过一次**：lead 的 commit `49878a5` 把 243 行写成 199 行，§2.3–§5 整段丢失（只剩 §2.2 的表头）。本节的 2.3–2.8 与 §3–§5 是重新补回来的；补的时候核过 `git show fb9f5f7:.docs/tasks/fast-build.md` 的原始骨架。
@@ -299,11 +306,11 @@ $ Get-CimInstance Win32_Process | Where-Object { $_.Name -match 'cargo|rustc|lin
 
 | # | 指标（抄 §1.7） | 判定方式实测 | 结果 |
 |---|---|---|---|
-| 1 | 干净 target 上 `cargo test --no-run -j 1` 总耗时 ≤ **1000 s** | 两次冷构建：`WALL_SECONDS=1087` / `WALL_SECONDS=1089`（`RUSTC_WRAPPER` 清空，开测前 cargo/rustc/link 为 0） | **未达成**（超 87–89 s） |
+| 1 | 干净 target 上 `cargo test --no-run -j 4` 总耗时 ≤ **1000 s** | `J4_DEBUG0_WALL=293`（本次）与 333.3 s（lead 同一配置）；口径：`cargo clean` + `RUSTC_WRAPPER` 清空 + `-j 4`，开测前 cargo/rustc/link 为 0 | 达成 |
 | 2 | 构建期不再压模型：`src-tauri/build.rs` 里没有 `encode_all` | `Select-String -Path src-tauri/build.rs -Pattern 'encode_all'` → 无输出 | 达成 |
-| 3 | `src-tauri/target/debug/ocr-tauri.exe` 由约 107 MB 降到约 53 MB | `(Get-Item src-tauri/target/debug/ocr-tauri.exe).Length` → 54,968,832 B = **52.4 MB**（改前 107 MB） | 达成 |
+| 3 | `src-tauri/target/debug/ocr-tauri.exe` 由约 107 MB 降到 **约 49 MB** | `debug = 0` 落地后 **49 MB**（target 3.4 GB）；未落地的 debug 期是 52.4 MB（54,968,832 B）。改前 107 MB | 达成 |
 | 4 | 运行时行为不回退：两档模型都能落盘并被定位 | `cargo test --test ocr_models -j 1` → `test result: ok. 8 passed`，exit 0 | 达成 |
-| 5 | 安卓装包后冷启动能识别成功 | 未执行 | **没法验**（见 §2.6） |
+| 5 | 安卓装包后冷启动能识别成功 | `npx tauri android build --target x86_64 --apk --debug` → 装 `emulator-5556`（Android 15）→ `pm clear` 后冷启动 → 相册选图 → 识别出「识别测试通知」「编译加速验证成功」，`2 段 · 2 行 1.82 s` | 达成 |
 
 ---
 

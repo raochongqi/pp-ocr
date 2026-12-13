@@ -38,6 +38,9 @@ ndk-context = "0.1"
 [target.'cfg(all(target_os = "linux", not(target_os = "android")))'.dependencies]
 ppocr-rs = { path = "../ppocr-rs-local", features = ["fetch-models", "example-dynamic"] }
 
+[profile.dev]
+debug = 0
+
 [profile.release]
 codegen-units = 1
 lto = "fat"
