@@ -25,7 +25,7 @@
 只生成不安装：`.\scripts\gen-app-icon.ps1`，产物在 `.dsh-tmp/app-icon/gen/107CEE/raw`。
 要用无底板的旧源图：`.\scripts\gen-app-icon.ps1 -Source .docs\design\app-icon\icon.svg -Install`。
 
-脚本做的事：读源图 → 按 `-Ink` 换字形墨色（只动 `id="glyph"` 里的 `fill`，白底的 `id="plate"` 不换）→
+脚本做的事：读源图 → 按 `-Ink` 换墨色（除 `id="plate"` 那个元素以外，其余 `fill` 全换；当前 `mock.svg` 里剩下的就是字形）→
 调 `npx tauri icon` → 把 `icon.icns` 的容器条目排序（见「已知」）→
 只拷与工程同名的 16 个桌面文件与 15 个安卓文件（`tauri icon` 多产的 `64x64.png`、`mipmap-anydpi-v26/ic_launcher.xml`、
 `values/ic_launcher_background.xml` 一概不要，避免改动安卓资源结构与引入未忽略的文件）。
@@ -89,7 +89,7 @@ print("不一致:", [a.name for a, b in pairs if sha(a) != sha(b)], "共", len(p
 
 ## 已知
 
-- **`-Ink` 只换字形**。白墨 `#FFFFFF` 与白底零对比，脚本会发一条警告（不拦）——这个组合没有意义，别再用了。
+- **`-Ink` 换的是「除白底以外」的所有 fill**。白墨 `#FFFFFF` 与白底零对比，脚本会发一条警告（不拦）——这个组合没有意义，别再用了。
 - **`mock.svg` 必须保持单行（无换行）**：设计锁按工作区字节算 sha256，而 `.gitattributes` 只给 `*.html` / `*.md` 固定了 LF，
   `*.svg` 会被 `core.autocrlf` 在检出时转成 CRLF，hash 因此打偏、闸门 exit 2。单行且无结尾换行时两种检出逐字节相同。
 - **`mock.svg` 里的字形 `d` 是从 `icon.svg` 逐字复制来的**：改字形要同时改两份，否则分叉，白底版会留着旧字形。

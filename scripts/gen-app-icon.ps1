@@ -11,7 +11,7 @@
 #   .\gen-app-icon.ps1 -Source .docs\design\app-icon\icon.svg   # 用无底板的旧源图
 #   .\gen-app-icon.ps1 -Install                                # 生成并装到 src-tauri/icons 与安卓 res/mipmap-*
 #
-# -Ink 只替换字形（id="plate" 的白底不换色）；白底与墨色同色时发警告、不拦。
+# -Ink 替换源图里除 id="plate" 以外的所有 fill（当前 mock.svg 里那就是字形）；白底与墨色同色时发警告、不拦。
 #
 # 依赖：node_modules 里的 @tauri-apps/cli（调用 npx tauri icon）。
 
@@ -98,30 +98,41 @@ $srcSvg = $Source
 if (-not [System.IO.Path]::IsPathRooted($srcSvg)) { $srcSvg = Join-Path $repo $srcSvg }
 if (-not (Test-Path $srcSvg)) { throw "源图不存在：$srcSvg" }
 
-# 换墨：只替换字形，白底元素（id="plate"）原样保留。
+# 换墨：id="plate" 的白底原样保留，其余 fill 换成 $Ink。
 # resvg 按 viewBox 栅格化，源图里 width/height 的声明不影响输出（旧源图声明 128，实测与改成 1024 逐字节相同），
 # 所以这里不动尺寸声明。
 $text = [System.IO.File]::ReadAllText($srcSvg)
 if ($text -notmatch 'fill="') { throw "源图里没有 fill 属性，无法换色：$srcSvg" }
 $replInk = 'fill="' + $Ink + '"'
 
-# 先把白底元素整段摘出来，换色时跳过它，换完原样放回——否则白底也会变成墨色，字形与底同色就看不出字形。
+# 白底元素整段摘出来，换色时跳过它，换完原样放回——否则白底也会变成墨色，字形与底同色就看不出字形。
+# 注意换的是「除白底以外」的全部 fill：给源图再加带 fill 的元素，它也会跟着换，这里不做字形 id 白名单。
 $platePattern = '<[a-zA-Z]+[^>]*\bid="plate"[^>]*/>'
+$sourceHasPlate = [regex]::IsMatch($text, $platePattern)
 $plateMatch = [regex]::Match($text, $platePattern)
 $plate = ""
-if ($plateMatch.Success) {
+$plateFill = ""
+if ($sourceHasPlate) {
+    if (-not $plateMatch.Success) { throw "白底定位失败：$srcSvg" }
     $plate = $plateMatch.Value
     $pm = [regex]::Match($plate, 'fill="([^"]*)"')
-    if ($pm.Success -and $pm.Groups[1].Value -eq $Ink) {
+    if ($pm.Success) { $plateFill = $pm.Groups[1].Value }
+    if ($plateFill -ne "" -and $plateFill -eq $Ink) {
         Write-Warning "字形墨色与白底同色（$Ink）：生成的图标看不出字形"
     }
     $head = $text.Substring(0, $plateMatch.Index) -replace 'fill="[^"]*"', $replInk
     $tail = $text.Substring($plateMatch.Index + $plateMatch.Length) -replace 'fill="[^"]*"', $replInk
     $derived = $head + $plate + $tail
-    if (-not $derived.Contains($plate)) { throw "换墨改动了白底元素：$srcSvg" }
 }
 else {
     $derived = $text -replace 'fill="[^"]*"', $replInk
+}
+
+# 自检：源图本来有白底，产物里那个白底就必须还在、fill 没被换掉。
+# 这条能真的失败——把上面的保护逻辑改坏（M1 那种改法）会在这里抛错，而不是静默产出一块墨色底板。
+if ($sourceHasPlate -and $plateFill -ne "") {
+    $keep = 'id="plate"[^>]*fill="' + [regex]::Escape($plateFill) + '"'
+    if (-not [regex]::IsMatch($derived, $keep)) { throw "换墨改坏了白底元素：$srcSvg" }
 }
 if ($derived -notmatch [regex]::Escape($replInk)) { throw "换墨后源图里找不到 $Ink：$srcSvg" }
 
