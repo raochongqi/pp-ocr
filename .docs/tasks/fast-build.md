@@ -45,6 +45,12 @@ lead 的提议（**未经用户逐条批准，需走 §1.7 拍板**）：
 （据此：① 计时口径由 `-j 1` 改为 **`-j 4`**——同一棵树（`dfecffe`）实测：`-j 1` 1087 s、`-j 4` 626.9 s、`-j 16` 撞 `E0786 invalid metadata` 失败（exit 101，重跑即过，非确定性）。`-j 1` 的墙钟含大量排队，不能当「干净构建耗时」。平均 CPU 只有 27–30%，瓶颈是链接与磁盘 I/O，不是并行度。
  ② `debug = 0` **一并落地**。③ 两者叠加实测：**333.3 s**（干净 target、exit 0、平均 CPU 30.2%、target 3.4 GB、debug 期 `ocr-tauri.exe` 49.0 MB）。）
 
+用户原话（2026-12-13T16:2x，对 §1.7 第 4、5 条的拍板）：
+
+「批准那两条」
+
+（据此：§1.7 第 4 条「两档模型都能落盘并被定位」与第 5 条「安卓装包后冷启动能识别成功」正式拍板，来源与拍板列记为用户拍板；§2.8 两条计入达成。此前审核者 F1(P0) 指出这两条只有 lead 转述、没有用户原话，至此闭合。）
+
 ## §1 任务书与规划
 
 <!-- owner 写。这一节同时是任务书：需求带引用，闸门查的就是它。 -->
@@ -213,8 +219,8 @@ lead 的提议（**未经用户逐条批准，需走 §1.7 拍板**）：
 | 1 | 干净 target 上 `cargo test --no-run -j 4` 总耗时 ≤ **1000 s** | [→ 用户原话 2026-12-13T14:5x] | 计时脚本（含进程检查），贴 `WALL_SECONDS` | 独占机器（`cargo\|rustc\|link` 全空）；`-j 4`；`debug = 0` 已落地；`RUSTC_WRAPPER` 清空 | 用户 2026-12-13T14:5x |
 | 2 | 构建期不再压模型：`src-tauri/build.rs` 里没有 `encode_all` | [→ 用户原话 2026-12-13T11:0x] | `Select-String -Path src-tauri/build.rs -Pattern 'encode_all'` 无输出 | 无 | 用户 2026-12-13T11:0x |
 | 3 | `src-tauri/target/debug/ocr-tauri.exe` 由约 107 MB 降到 **约 49 MB**（`debug = 0` 落地后；未关 debug 时 52.4 MB） | [→ 用户原话 2026-12-13T14:5x] | `(Get-Item src-tauri/target/debug/ocr-tauri.exe).Length` | 需先构建 bin；`debug = 0` 已落地 | 用户 2026-12-13T14:5x |
-| 4 | 运行时行为不回退：两档模型都能落盘并被定位 | [→ 用户原话 2026-12-13T10:3x] | `cargo test --manifest-path src-tauri/Cargo.toml --test ocr_models -j 1` → `test result: ok`，exit 0 | 模型已就位 | 未拍板（沿用原口径） |
-| 5 | 安卓装包后冷启动能识别成功 | [→ 建议·待批]（lead 于 2026-12-13T10:3x 转达，**没有用户原话**；待用户拍板后补来源） | 装 APK → 冷启动 → 跑一次识别，附截图/日志 | 模拟器或真机；`jniLibs` 与 `mipmap` 已补 | 未拍板（沿用原口径） |
+| 4 | 运行时行为不回退：两档模型都能落盘并被定位 | [→ 用户拍板 2026-12-13T16:2x] | `cargo test --manifest-path src-tauri/Cargo.toml --test ocr_models --test wiring -j 4` → `test result: ok`，exit 0 | 模型已就位 | 用户 2026-12-13T16:2x |
+| 5 | 安卓装包后冷启动能识别成功 | [→ 用户拍板 2026-12-13T16:2x] | 装 APK → 冷启动 → 跑一次识别，附截图/日志 | 模拟器或真机；`jniLibs` 与 `mipmap` 已补 | 用户 2026-12-13T16:2x |
 
 口径的两条环境事实（2026-12-13T14:4x 实测，写的时候别写反）：
 
@@ -223,7 +229,9 @@ lead 的提议（**未经用户逐条批准，需走 §1.7 拍板**）：
 
 `debug = 0` 已按用户裁定落地（`src-tauri/Cargo.toml` 的 `[profile.dev]`）。代价：调试时看不到变量值。
 
-第 4、5 条至今**没有用户原话**（审核者 F1）：第 5 条的来源是 lead 转述，第 4 条只是「沿用原口径」的推定。两条都已实测，但在用户拍板前按「待拍板」处理，不计入达成。
+**体积口径别写反**：§1.7 第 3 条的「107 MB → 49 MB」是 **debug** 构建的对比（同口径）。release 侧改动前是 **77.2 MB**（`tauri build --no-bundle`，模型 zstd 在 exe 内，主仓实测），本任务没有重测 release，不能拿 107 MB 当 release 基线。
+
+第 4、5 条曾因**没有用户原话**被审核者记为 F1(P0)：第 5 条的来源一度只是 lead 转述。用户已于 2026-12-13T16:2x 以「批准那两条」拍板，两条来源与拍板列已改成用户拍板，§2.8 相应记「达成」。
 
 ### 1.8 参考与交付
 
@@ -317,11 +325,11 @@ $ Get-CimInstance Win32_Process | Where-Object { $_.Name -match 'cargo|rustc|lin
 |---|---|---|---|
 | 1 | 干净 target 上 `cargo test --no-run -j 4` 总耗时 ≤ **1000 s** | 收紧后重测：**WALL_SECONDS=321**（cargo 自报 `Finished ... in 5m 20s` = 320 s，两数一致），`CARGO_EXIT=0`，开测前 `BUILDERS_AT_START=0`；日志 `.dsh-tmp/fast-build/evidence/final-j4-debug0.log`。另：lead 同配置单次 333.3 s | 达成 |
 | 2 | 构建期不再压模型：`src-tauri/build.rs` 里没有 `encode_all` | `Select-String -Path src-tauri/build.rs -Pattern 'encode_all'` → 无输出 | 达成 |
-| 3 | `src-tauri/target/debug/ocr-tauri.exe` 由约 107 MB 降到 **约 49 MB** | `debug = 0` 落地后 **49 MB**（target 3.4 GB）；未落地的 debug 期是 52.4 MB（54,968,832 B）。改前 107 MB | 达成 |
-| 4 | 运行时行为不回退：两档模型都能落盘并被定位 | `cargo test --test ocr_models --test wiring --test merge -j 4` → `9 passed` / `1 passed` / `2 passed`，exit 0 | **已实测，指标未拍板**（F1） |
-| 5 | 安卓装包后冷启动能识别成功 | `npx tauri android build --target x86_64 --apk --debug` → 装 `emulator-5556`（Android 15）→ `pm clear` 后冷启动 → 相册选图 → 识别出「识别测试通知」「编译加速验证成功」，`2 段 · 2 行 1.82 s` | **已实测，指标未拍板**（F1：来源是 lead 转述） |
+| 3 | `src-tauri/target/debug/ocr-tauri.exe` 由约 107 MB 降到 **约 49 MB** | `debug = 0` 落地后 **51,378,688 B = 49.0 MB**；未关 debug 时 52.4 MB。改前 **debug** 107 MB（同口径）。release 侧改动前是 77.2 MB，本轮未重测 | 达成 |
+| 4 | 运行时行为不回退：两档模型都能落盘并被定位 | `cargo test --test ocr_models --test wiring --test merge -j 4` → `9 passed` / `1 passed` / `2 passed`，exit 0 | 达成 |
+| 5 | 安卓装包后冷启动能识别成功 | `npx tauri android build --target x86_64 --apk --debug` → 装 `emulator-5556`（Android 15）→ `pm clear` 后冷启动 → 相册选图 → 识别出「识别测试通知」「编译加速验证成功」，`2 段 · 2 行 1.82 s` | 达成 |
 
-第 4、5 条：实测通过，但指标本身没有用户原话（F1），因此在用户拍板前**不算达成**。已拍板且达成的是第 1、2、3 条。
+第 4、5 条曾因来源不是用户原话被记 F1(P0)；用户 2026-12-13T16:2x「批准那两条」后计入达成。5 条验收全部达成。
 
 ---
 
@@ -390,7 +398,7 @@ F8(P3) .docs/tasks/fast-build.md:292 | repro: `.dsh-tmp/fast-build/evidence/` �
 
 修完的回归：`cargo test --test ocr_models --test wiring --test merge -j 4` → `9 passed` / `1 passed` / `2 passed`，exit 0。
 
-**仍未闭合的**：F1 的第 4、5 条要等用户原话，我不能代填。
+**F1 已闭合**：用户 2026-12-13T16:2x「批准那两条」（原话见 §0），§1.7 第 4、5 条已改成用户拍板、§2.8 已记达成。
 
 （对 §3.1 的改动只有路径补全：审核者用简写引用了三处文件行号，我把它们补成可从仓库根解析的全路径，只为让 `check-alignment --verify-refs` 不误报；判定、行号与论证一字未改。）
 
