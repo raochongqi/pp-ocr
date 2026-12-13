@@ -55,8 +55,8 @@ emulator-5556    product:sdk_gphone64_x86_64  model:sdk_gphone64_x86_64
 - 取景区支持滚轮放大 [→ 用户原话 2026-12-13T20:20 第 6 条「为图片区提供双指或滚轮放大」]
 - 放大的用途是看清框线，放大后框线与图片仍按同一坐标系对齐（框线随图片一起放大，不出现错位） [→ 用户原话 2026-12-13T20:20 第 6 条「便于查看框线」+ 设计稿 §2.2]
 - 图片静止态仍按设计稿等比适配（缩放比 = min(可用宽/图宽, 可用高/图高, 1)），用户缩放叠在适配结果之上，不改变适配规则 [→ 设计稿 §2.2]
-- 页面本身不可缩放（双指捏合、双击、Ctrl+滚轮、Ctrl+加号都不放大整页） [→ 用户原话 2026-12-13T20:20 第 5 条「页面可以右键、可以缩放的问题」]
-- 右键（桌面）/长按（移动端）不弹出浏览器菜单 [→ 用户原话 2026-12-13T20:20 第 5 条]
+- 页面本身不可缩放：手机上双指捏合不再放大整页，桌面 Ctrl+滚轮 / Ctrl+加号同样不放大 [→ 用户原话 2026-12-13T20:20 第 5 条 + 用户原话 2026-12-13T21:1x「手机上双指就能缩放页面，你看在api35这个模拟器上我就放大成功了」]
+- 右键（桌面）/长按（移动端）不弹出浏览器菜单，OCR 文本仍可长按选中复制 [→ 用户原话 2026-12-13T20:20 第 5 条 + 用户原话 2026-12-13T21:1x「右键边界对的」]
 - 长按选中 OCR 文本、界面其它文字不可选，保持现状（不做全局 user-select: none） [→ 设计稿 §2.8]
 
 外观：无
@@ -74,7 +74,9 @@ emulator-5556    product:sdk_gphone64_x86_64  model:sdk_gphone64_x86_64
 - emulator-5554 实测（本支设备）：Android 8.0 / API 26，WebView `69.0.3497.100`。用 `/dev/input/event1` 注入**真实双指张开**手势后，页面收到触摸（`touchStart` 3→5、`touchMove` 12→22），`visualViewport.scale` 恒为 `1` → 该 WebView 上页面捏合缩放本来就不生效。
 - 桌面实测（本支 debug 包 + WebView2 159 / Chrome 159，CDP 直连）：真实 `Ctrl+=` ×3、`Ctrl+滚轮` ×5 之后 `devicePixelRatio` 恒为 `1.5`、`visualViewport.scale` 恒为 `1` → 桌面上页面缩放的既有通路也已被配置关掉。
 - 桌面右键实测：CDP `Input.dispatchMouseEvent(button=right)` 后 `contextmenu` 事件触发 3 次、`defaultPrevented` 全为 `0` → 今天没有任何人阻止它，浏览器菜单会照常弹出（与你看到的一致）。
-- 结论（写进 §1.9 与报告）：**「页面可以缩放」在我手上的两台设备上都复现不出来**，需要你指认是在哪台设备、哪个操作下看到的；页面级禁用我先按「三层都堵」（meta viewport + 全局 touch-action + 右键守卫）做，不动 Android 原生 WebSettings（那是热区文件，见 §1.9）。
+- 用户 2026-12-13T21:1x 实测（lead 原样转达）：「手机上双指就能缩放页面，你看在api35这个模拟器上我就放大成功了」→ **页面缩放确实存在，出现在 API 35 的现代 WebView 上**；与我在 WebView 69 上测到的「捏合不缩放」不矛盾，是 WebView 版本差异（老 WebView 的 `setBuiltInZoomControls` 缺省关，现代 WebView 缺省允许页面捏合）。
+- 由此定实现路线：页面级禁用要做**三层**——`index.html` 的 `maximum-scale=1, user-scalable=no` + 全局 `touch-action` + Android 原生 `WebSettings.setSupportZoom(false)` / `setBuiltInZoomControls(false)`（覆写 `src-tauri/gen/android/app/src/main/java/com/ppocr/shell/MainActivity.kt:11` 的 `onWebViewCreate`）。原生的那层是**热区文件**，已在 §1.3 申报。
+- emulator-5554 的「本来就不缩放」不能当作修好了的证据：它只能证明改动没把老 WebView 弄坏；真正的判定要在 API 35（`emulator-5556`，theme-contrast 合完交接）或真机上做。
 
 ### 1.3 范围
 
@@ -85,7 +87,9 @@ emulator-5556    product:sdk_gphone64_x86_64  model:sdk_gphone64_x86_64
   - `src/lib/zoom.ts`、`src/lib/zoom.test.ts`（新增）
   - `src/components/ImageZoom.tsx`、`src/components/ImageZoom.test.tsx`（新增）
   - `src/components/Stage.tsx`（图片容器外包一层 Zoom，1 处）
-- 禁止触碰：`src/App.tsx`（三支共用，本支一行都不改）、`src/lib/layout.ts` 与 `src/components/Sheet.tsx`（stage-geometry 所有权）、`src/theme.ts` / `src/components/TopBar.tsx` / `src/lib/system-bars.ts`（theme-contrast 所有权）、`src-tauri/src/**`、`src-tauri/gen/android/**`（热区，本轮不改）、`.docs/subagent-overlay.md`
+  - `src-tauri/gen/android/app/src/main/java/com/ppocr/shell/MainActivity.kt`（覆写 `onWebViewCreate`，关掉 WebView 自身的页面缩放 —— **热区文件，见下**）
+- 禁止触碰：`src/App.tsx`（三支共用，本支一行都不改）、`src/lib/layout.ts` 与 `src/components/Sheet.tsx`（stage-geometry 所有权）、`src/theme.ts` / `src/components/TopBar.tsx` / `src/lib/system-bars.ts`（theme-contrast 所有权）、`src-tauri/src/**`、`src-tauri/gen/android/**` 里除 `MainActivity.kt` 之外的任何文件、`src-tauri/Cargo.toml`、`.docs/subagent-overlay.md`
+- **热区申报**：`src-tauri/gen/android/**` 是 overlay §热区 里点名的目录（「其中的 MainActivity.kt / proguard 规则 / ndkVersion 是手改的，只有 `tauri android init` 会重生成，重跑即丢改动」）。本支只在 `MainActivity.kt` 里**新增一个覆写方法**（`onWebViewCreate`），不碰 proguard / ndkVersion / 依赖，也不重跑 `tauri android init`；改动面 = 1 个文件、+8 行左右、无构建配置变化。依据：用户 2026-12-13T21:1x 确认页面缩放存在，而现代 WebView 的页面捏合只有 WebSettings 能可靠关掉（`user-scalable=no` 在 WebView 上不保证生效）。
 - 预计时长：4 小时（含两端证据；Android debug 包构建约 15 分钟）
 - 影响面：新增导出 1 个类型 + 2 个常量 + 4 个纯函数（`src/lib/zoom.ts`）、1 个组件（`ImageZoom`）、1 个安装函数（`installContextMenuGuard`）；`Stage` 的 props 签名不变；无落盘格式变化。
 - 越界申报：新增净行预算估计 ~520 行（实现 ~270 / 测试 ~250），越过默认 +150 行，理由是新旧两块纯逻辑都要单测，且本项目的门禁是 `npm test` 全量跑；文件数 8，未越过 8 文件阈值。
@@ -98,6 +102,7 @@ emulator-5556    product:sdk_gphone64_x86_64  model:sdk_gphone64_x86_64
    - 数值规则 → `src/lib/zoom.ts`（`clampScale` / `zoomAround` / `panBy` / `clampView`）
    - 手势与变换的应用 → `src/components/ImageZoom.tsx`（`Stage` 只负责把图片与框线包进去）
    - 页面级禁用（右键菜单）→ `src/lib/host-guards.ts` 的 `installContextMenuGuard(window)`，由 `src/main.tsx` 一次性安装
+   - 页面级禁用（手机双指缩放整页）→ 两层：web 层是 `index.html` 的 meta 与全局 `touch-action`；Android 层是 `MainActivity.kt` 的 `onWebViewCreate` 里 `setSupportZoom(false)` / `setBuiltInZoomControls(false)`（现代 WebView 的页面捏合只有这一层可靠）
 2. **公开符号怎么变**：新增 `ZoomView` 类型、`ZOOM_MIN` / `ZOOM_MAX` 常量、`clampScale` / `zoomAround` / `panBy` / `clampView` 四个函数、`installContextMenuGuard` 一个函数、`ImageZoom` 一个组件；改签名 0 个、删调用点 0 个（`Stage` 的 props 不变）。
 3. **不建的话**：数值规则 inline 在组件里，只能挂 DOM 才验得了「捏合锚点对不对」「平移会不会出界」；下一次调倍数上限或锚点算法，得改组件并重跑整屏交互用例。
 
@@ -110,9 +115,9 @@ emulator-5556    product:sdk_gphone64_x86_64  model:sdk_gphone64_x86_64
 | 3 | 新增 `src/components/ImageZoom.tsx`：原生 `touchstart/touchmove/touchend`（双指捏合 + 单指拖动）+ 原生 `wheel`（`passive: false`）→ 设置内层 `transform: translate(...) scale(...)`；移动超过阈值后抑制随之而来的 click | 新文件 | 1 |
 | 4 | `src/components/Stage.tsx`：把 `stage-image` 那层包进 `ImageZoom`（图片与框线一起缩放），props 不变 | `src/components/Stage.tsx:151` | 3 |
 | 5 | 新增 `src/components/ImageZoom.test.tsx`：双指张开使 scale 上升、滚轮使 scale 上升、放大后拖动不平移出界、拖动后不触发 click | 新文件 | 3 |
-| 6 | 新增 `src/lib/host-guards.ts` + `src/lib/host-guards.test.ts`：`contextmenu` 一律 `preventDefault`，重复安装不叠加 | 新文件 | — |
-| 7 | `src/main.tsx` 安装守卫；`index.html` 加 `maximum-scale=1, user-scalable=no` 与 `html, body { touch-action: pan-x pan-y; overscroll-behavior: none; }` | `src/main.tsx:5`、`index.html:6` | 6 |
-| 8 | 两端证据：Android debug 包 + emulator-5554 真实双指注入；桌面包 + CDP 滚轮/右键 | `.dsh-tmp/zoom-input/**` | 4、7 |
+| 6 | 页面级禁用（web 两层 + 右键）：新增 `src/lib/host-guards.ts` + `src/lib/host-guards.test.ts`（`contextmenu` 一律 `preventDefault`，重复安装不叠加）；`src/main.tsx` 安装；`index.html` 加 `maximum-scale=1, user-scalable=no` 与 `html, body { touch-action: pan-x pan-y; overscroll-behavior: none; }` | 新文件、`src/main.tsx:5`、`index.html:6` | — |
+| 7 | 页面级禁用（Android 原生层）：`MainActivity.kt` 覆写 `onWebViewCreate(webView)`，`settings.setSupportZoom(false)` / `setBuiltInZoomControls(false)` / `setDisplayZoomControls(false)`（热区，已申报） | `src-tauri/gen/android/app/src/main/java/com/ppocr/shell/MainActivity.kt:11` | — |
+| 8 | 两端证据：Android debug 包（含原生层）装 emulator-5554 做双指注入；API 35（`emulator-5556`，theme 合完交接）复验「双指不再放大整页」；桌面包 + CDP 滚轮/右键 | `.dsh-tmp/zoom-input/**` | 4、6、7 |
 
 ### 1.6 容易错忘漏的地方（≥3）
 
@@ -124,6 +129,8 @@ emulator-5556    product:sdk_gphone64_x86_64  model:sdk_gphone64_x86_64
 - **换图 / 重新识别 / 回选择器要复位缩放**，否则上一张的 3× 会带到下一张。
 - **不要顺手加全局 `user-select: none`**：§2.8 要求 OCR 文本可选，`src/components/Row.tsx:52` 与 `src/integration/results.test.tsx:112` 都在守它。
 - **第二根手指中途抬起**：要停止捏合并定格在最后一帧，不能回落到 1×（否则画面突然跳）。
+- **别拿 emulator-5554 当「页面缩放已修好」的证据**：那台是 WebView 69，页面捏合本来就没开；现代 WebView（API 35 / 真机）缺省允许整页捏合，只有 `setSupportZoom(false)` 布得可靠，meta 的 `user-scalable=no` 在 WebView 上不保证生效。
+- **原生层不能把取景区手势一起关掉**：`setSupportZoom(false)` 关的是 WebView 自己的页面缩放，DOM 的 touch 事件照收；若改成 `setOnTouchListener` 拦触摸，图片双指与抽屉下拉会一起死。
 
 ### 1.7 验收指标
 
@@ -132,20 +139,20 @@ emulator-5556    product:sdk_gphone64_x86_64  model:sdk_gphone64_x86_64
 | 1 | 手机上在取景区双指捏合，图片被放大（框线跟着一起放大） | [→ 用户原话 2026-12-13T20:20 第 6 条] | emulator-5554 + CDP：`/dev/input/event1` 注入真实双指张开后读 `[data-testid="stage-image"]` 的 `transform`，含 `scale(>1)`；另存放大前后截图各一张 | 模拟器 API 26 / WebView 69 / 已装本支 debug 包 / 竖屏结果态 | 未拍板 |
 | 2 | 桌面上在取景区滚轮，图片被放大 | [→ 用户原话 2026-12-13T20:20 第 6 条] | 桌面包 + CDP `Input.dispatchMouseEvent(mouseWheel)` → `transform` 含 `scale(>1)` | Windows / WebView2 ≥ 130 / 结果态 | 未拍板 |
 | 3 | 放大后框线与图片仍对齐（同一坐标系） | [→ 设计稿 §2.2] | 放大 2× 后读 `box-line` 与 `stage-image` 的 `getBoundingClientRect`，两者比例 = 2×（误差 ≤1px） | 同 1 | 未拍板 |
-| 4 | 页面本身不可缩放 | [→ 用户原话 2026-12-13T20:20 第 5 条] | emulator-5554 注入双指 / 桌面 `Ctrl+滚轮` 与 `Ctrl+加号` 后 `visualViewport.scale` 与 `devicePixelRatio` 不变；并断言通路：`document.querySelector('meta[name=viewport]')` 含 `user-scalable=no, maximum-scale=1`、`getComputedStyle(document.body).touchAction === 'pan-x pan-y'` | 同 1、2。**注意：两台设备改动前就是 1，本条只能验「不会变成 >1」，验不出改前改后差异** | 未拍板 |
+| 4 | 页面本身不可缩放（手机双指不再放大整页；桌面 Ctrl+滚轮 / Ctrl+加号也不放大） | [→ 用户原话 2026-12-13T20:20 第 5 条 + 用户原话 2026-12-13T21:1x] | 手机上：API 35 模拟器装本支 debug 包，`/dev/input` 注入真实双指张开后读 `visualViewport.scale`，恒为 `1`（`emulator-5554` 上同一手势同样为 `1`，但那台改前就是 1，只算回归）；桌面：`Ctrl+滚轮`×5 与 `Ctrl+加号`×3 后 `devicePixelRatio` / `visualViewport.scale` 不变 | 手机侧：API 35（`emulator-5556`，theme-contrast 合完由 lead 交接）+ 本支 debug 包；桌面侧：Windows + WebView2 ≥ 130。**改动前同机双指能放大，证据是用户 2026-12-13T21:1x 的演示与原话** | 未拍板 |
 | 5 | 右键不弹出浏览器菜单 | [→ 用户原话 2026-12-13T20:20 第 5 条] | 桌面包右键（CDP `Input.dispatchMouseEvent` button=right）→ `contextmenu` 事件 `defaultPrevented === true`，并截屏确认没有菜单 | Windows / WebView2 | 未拍板 |
 | 6 | 缩放不破坏既有交互：放大后单击框线仍勾选、竖屏抽屉仍能下拉收起、识别中/换图后回到 1× | [→ 设计稿 §2.2 + §2.9] | `npm test` 相关用例 + 放大后点击一次行框的截图（该行变红） | 同 1 | 未拍板 |
 
 ### 1.8 参考与交付
 
 - 参考文档：`.docs/design/ui-design-spec/spec.md` §2.2（取景区与框线坐标系）、§2.8（文本可选）、§2.9（抽屉手势）；`.docs/subagent-overlay.md` 的热区与门禁表。
-- 交付物：代码（`src/lib/zoom.ts`、`src/lib/host-guards.ts`、`src/components/ImageZoom.tsx`、`Stage.tsx`、`main.tsx`、`index.html`）；测试（`zoom.test.ts`、`host-guards.test.ts`、`ImageZoom.test.tsx`）；证据（`.dsh-tmp/zoom-input/evidence/` 下放大前后截图、CDP 输出、桌面右键截图）。
+- 交付物：代码（`src/lib/zoom.ts`、`src/lib/host-guards.ts`、`src/components/ImageZoom.tsx`、`src/components/Stage.tsx`、`src/main.tsx`、`index.html`、`src-tauri/gen/android/app/src/main/java/com/ppocr/shell/MainActivity.kt`）；测试（`zoom.test.ts`、`host-guards.test.ts`、`ImageZoom.test.tsx`）；证据（`.dsh-tmp/zoom-input/evidence/` 下放大前后截图、CDP 输出、桌面右键截图）。
 
 ### 1.9 建议·待批（不进执行范围）
 
 - **双击复位**：现在只接双指与滚轮，双击不接。要我加「双击在 1× / 2× 之间切换」请说一句。
 - **倍数指示**：放大后没有倍数读数。加它等于新增控件，要走设计件，本轮不做。
-- **Android 原生 WebSettings**：若你的真机（现代 WebView）双指仍能把整页放大，需要覆写 `MainActivity.kt` 的 `onWebViewCreate` 设 `setSupportZoom(false)`——那是 overlay 列的**热区**文件（`src-tauri/gen/android/**`），要先经你/lead 申报，本轮没动。
+- **Android 原生 WebSettings**：已按用户 2026-12-13T21:1x 的原话提进执行范围（§1.3 热区申报、§1.5 第 7 步），不再是建议。
 - **框线不随缩放变粗**：可选做法是把框线宽按 1/scale 反向补偿，让放大后线仍是 1 个屏幕像素；与「框线跟随图片」的直觉冲突，等你定。
 
 ---
