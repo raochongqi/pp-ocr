@@ -530,7 +530,7 @@ Row 111 的新措辞没有覆盖「已展开」这一档：代码里 `src/compon
 4. 松手回弹时抽屉与取景区走同一条 220ms 曲线，不再先缩一下。
 
 - 裁定记录：块框 1px（样张同步改、`DESIGN.lock` 重算为 `a23ebe26…`、守卫白名单不放宽）；`spec.md` 110/111/177 三行按实现改述；「已展开」档保留。
-- **过程事故**：`0effa38` 那笔提交把 `src/App.tsx` 的 6 行 F2 修复一起退了（owner `git add -A` 未察觉），回归用例 `drawer-drag.test.tsx:52` 由绿转红后被 owner 发现，`f43d3a9` 恢复。lead 核过 `git diff 3bfdb6b..HEAD -- src/` 为空，净影响为零。根因是审核者与 owner 在**同一 worktree** 交叉操作；lead 提议「审核者用独立副本」，用户 19:3x 裁定**不采纳**（第 3 项「不」），保持现状并记录在案。
+- **过程事故**：`0effa38` 那笔提交把 `src/App.tsx` 的 6 行 F2 修复一起退了（owner `git add -A` 未察觉），回归用例 `drawer-drag.test.tsx:52` 由绿转红后被 owner 发现，`f43d3a9` 恢复。lead 核过 `git diff 3bfdb6b..HEAD -- src/` 为空，净影响为零。机制查清了：第 1 轮审核者做变异是**原地改**生产代码再用 `git checkout` 还原，变异还留在工作区时 owner 为提交 §0 用了 `git add -A`，把变异一并提交；第 2 轮审核者已改成「先备份到 `.dsh-tmp/reviewer-mobile/` 再还原」。lead 提议「审核者用独立副本」，用户 19:3x 裁定**不采纳**（第 3 项「不」），保持现状。
 - 遗留（不在本支修）：
   1. 拖动的每一帧都走一次 React 状态，整棵 App 重算布局并重渲染结果列表——演示 14 行没问题，真机几百行时可能掉帧（§2.5 第 6 条如实记录）。
   2. 写死 px 守卫的 `SIZE_PROPS` 不含 `border` / `borderWidth`，数字写法的边框宽度拦不住。
