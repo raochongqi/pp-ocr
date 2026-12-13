@@ -16,7 +16,7 @@ worktree_list:   git worktree list --porcelain
 worktree_remove: git worktree remove <dir>
 
 # 建 worktree 并挂 node_modules（Rust 的 target 不要共享，见下）
-worktree_create_ps1: git worktree add -b task/<slug> <dir> <base>; cmd /c mklink /J "<dir>\node_modules" "<主仓>\node_modules"
+worktree_create_ps1: git worktree add -b task/<slug> <dir> <base>; cmd /c mklink /J "<dir>\node_modules" "F:\programing\ocr2\node_modules"
 ```
 
 worktree 根固定 `F:\programing\ocr2_wt\<slug>`。删除分支另做 `git branch -d task/<slug>`。
