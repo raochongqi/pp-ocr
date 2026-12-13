@@ -314,7 +314,7 @@ P0：0　P1：1　P2：0　P3：3（不打回）
   C1 验收对账    通过（第 4 条的横屏相机半边除外，见 F1）。§1.7 四条都带来源/判定方式/前提/拍板，§0 有完成判据；1/2 由 check-safe-area.mjs 钉住，3 由四个测试文件钉住。反向多查：相机提示、四角标记、底部条、设置浮层都能追回用户 2026-12-13T10:3x 的批准，没有无批复的功能或测试。
   C2 变异抽查    5 条实跑后 git checkout 复原，`git status --porcelain -- <file>` 均为空：TopBar `pr`→"20px"（TopBar 与 layout 同时红，expected '20px' to be '68px'）；App `rightInset={0}`（layout 红，同断言）；SettingsPopover `right`→theme.spacing(1.5)（红，'12px' to be '60px'）；CameraView `pb`→"0px"（红，'0px' to be '48px'）；四角 x→theme.spacing(2.25)（红，'18px' to be '58px'）。
   C3 接线        唯一缝是 `src/App.tsx:660-661`；把 `rightInset` 改成 0，`src/integration/layout.test.tsx` 横屏那条红。
-  C4 静默路径    insets 越界时 computeLayout 整组丢弃，顶栏回 20、内容回 0（`layout.test.tsx:67` 补的左右断言咬住）；没有新增吞错、弹窗或把 0 当成功。
+  C4 静默路径    insets 越界时 computeLayout 整组丢弃，顶栏回 20、内容回 0（`src/integration/layout.test.tsx:67` 补的左右断言咬住）；没有新增吞错、弹窗或把 0 当成功。
   C5 话术核对    §2.2 五条变异失败文案与实跑逐字一致；§2.1 的 file:line 逐条核过，除 F3 外都对；§2.5 #8 的行数与仓库不符（F2）。
   C6 复跑门禁    `npx vitest run`（四个测试文件）→ Tests 36 passed (36)，exit 0；`npx tsc --noEmit` 无输出，exit 0。
   C7 真机截图    主界面 5 张、设置浮层 5 张与 probe JSON 对得上（横屏 2400×1080；主题按钮 817–847 / 反向 865–895；浮层 855 / 903，均在安全区内）；相机 5 张全是竖屏，横屏相机没有截图（F1）。三个横屏相机组合我在设备上补测，数值见 F1。
@@ -398,5 +398,7 @@ $ Select-String -Path src/App.tsx -Pattern '<CameraView'
 - 改完跑 `--surface camera`：`gestural-portrait` PASS、`gestural-landscape` PASS、`threebutton-portrait` PASS，到第四组时 **emulator-5556 掉线**（`adb reconnect` 后为 `offline`，`adb shell echo ok` 卡死），这一轮没跑完，后三组没有机器可复跑。
 - 产品代码本轮零改动（`git diff f925215..HEAD -- src/` 为空），所以不影响 §2.8 的验收结论；F5 按你的判断记为工具问题——真实用户流程（HOME → 改导航形态 → 回应用）你已实测 `contentPad.right=48`、`toolbarPad.right=68`、主题按钮 817–847。
 - 遗留：设备从 13:00 起 offline，若还需要在机上复跑，要先把模拟器拉起来。
+
+**顺带订正（不改判定）**：§3.1 的 C4 行里 `layout.test.tsx:67` 是裸路径，闸门的引用检查会报「引用指向不存在的文件」；已补成 `src/integration/layout.test.tsx:67`，审核判定原文未动。
 
 **F6(P3) §2.8 时间不一致 —— 认，已改**：末尾改成两段时间（主界面/设置浮层 10:47–10:53；相机带方向断言重跑 12:37–12:38，主界面与设置浮层同版脚本复跑 12:40–12:41；单测 12:15）。
