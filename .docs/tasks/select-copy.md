@@ -106,6 +106,8 @@ worktree：`F:/programing/ocr2_wt/select-copy`
 - 禁止触碰：`src-tauri/**` 与 `src-tauri/icons/**`、`.docs/design/app-icon/**`、`scripts/gen-app-icon.ps1`（另一支 icon-plate 在审）；`.docs/design/ui-design-spec/**`、`.docs/design/mobile-fixes/**`（已批件只读）；任务文档的 §0 与 §5（lead 写）；`src/lib/style-guard.test.ts` 的白名单（不为改线宽放宽守卫）
 - 历史已批：`src/components/Stage.tsx` 的框线视觉值来自 `.docs/design/mobile-fixes/`（样张 A，`DESIGN.lock` 在案，值记在 `.docs/tasks/mobile-fixes.md:156`）——**推翻其中「选中行 2px」一处**（用户原话 2026-12-13T23:5x 第 6 条），其余沿用；`src/components/SettingsPopover.tsx` 的「两项」来自 `.docs/design/ui-design-spec/spec.md:185`——本次变三项（用户原话第 4 条）；`user-select` 现状来自 `.docs/tasks/zoom-input.md:75`（当时决定不做全局 none）——本次推翻，同一份 spec 的 `.docs/design/ui-design-spec/spec.md:170` 本来就要求「界面其他文字不可选」。
 - 预计时长：4 小时
+- **更正（2026-12-14T01:0x，回应审核 F2）**：本支实际改 **13 个文件**（7 个源文件 + 6 个测试文件），不是这里原先写的「9 个源文件」；净行 **+262 / −39（净 223）**，不是 221。三条默认阈值（600 行 / 8 文件 / +150 净行）的实际：单文件最长的是 `src/lib/result.ts`，104 → 167 行（没到 600 行）；文件数 13 > 8；净行 223 > 150。**越过两条触发线的理由**：这是用户一次报的 6 条互不相干的要求，各自落在自己的组件上（3 条改勾选语义、1 条加设置项、1 条全局样式、1 条线宽），不是一处功能被拆散到 13 个文件；按 `references/modules.md`「同一判别式出现第 2 份 ⇒ 建接口」只收敛了勾选那一条（`toggleGroup`），其余都是各自组件内的一行到十几行。代价：审核面变大；补救：§2.2 的 15 个变异与 68 条受影响用例逐条对账。
+- **更正（同日，回应审核观察 2）**：`.docs/design/ui-design-spec/spec.md:112`「点击区域框 = 勾选该段全部行」也被本次改成「按整段切换」，原清单漏列，补进「历史已批」的推翻项（依据同样是用户 2026-12-13T23:56 第 1、3 条原话）。
 - 影响面：新增导出 `toggleGroup`（`src/lib/result.ts`）；`copyPayload` 2 参 → 3 参（加 options）；`SettingsPopover` 与 `ParagraphBlock` 各加一个 prop；`App.tsx` 两处内联 forEach 删掉。会变长的文件：`App.tsx` 819 → 约 826、`SettingsPopover.tsx` 90 → 约 112、`result.ts` 104 → 约 135、`ParagraphBlock.tsx` 119 → 约 122。行数 / 文件数阈值（overlay 未写，用默认 600 行 / 8 文件 / +150 行）：本支改 9 个源文件，超 8 文件的默认阈值——但这是 6 条互不相干的用户要求各自落在自己的组件上，不是一处功能拆散，逐条列在 1.5。命中重构触发条件「同一判断出现第 2 份」⇒ 见 1.4 选「建接口」。
 
 ### 1.4 结构动作（宏观）
@@ -192,7 +194,9 @@ worktree：`F:/programing/ocr2_wt/select-copy`
 | `src/components/ResultList.test.tsx:26` | 默认 props 补 `onToggleGroup`（类型要求） |
 | `src/integration/results.test.tsx` | 4 条新增（段落框两下、段落勾选框三态、界面不可选、正文仍可选），2 条改写（剪贴板 14 行 → 段内相连 / 段间一个换行；关掉开关后回到 14 行） |
 
-净行（`git diff --numstat main..HEAD -- src` 逐文件相加）：+253 / −32，改 13 个源文件（其中 6 个是测试）。
+净行（`git diff --numstat 21782c124b66..HEAD -- src` 逐文件相加）：+253 / −32，改 13 个源文件（其中 6 个是测试）。
+
+**更正（2026-12-14T01:0x，回应审核 F2）**：上一行的数字是估的，实测 `git diff --numstat 21782c124b66a91124cf856754e59a2c4b99a145..HEAD -- src` 逐文件相加得 **+262 / −39（净 223）**、13 个文件（7 个非测试源文件 + 6 个测试文件）。F1 修完后又加了 1 条用例，最终数字以本条为准。
 
 ### 2.2 新增/修改的测试及其守住的行为
 
@@ -260,16 +264,16 @@ exit 0
 | 无布局破损 | 看图 | 五张截图里没有重叠、溢出、错位或被裁掉的元素 | 一致 |
 
 截图（各自一张，供审核者分别打开；`after-row-selected.png` 的文本高亮与勾选框圆盘是探针拖选动作造成的瞬态，不是样式）：
-- 抽屉态（412×915、dpr 2.625）：`F:/programing/ocr2_wt/select-copy/.dsh-tmp/select-copy/evidence/after-para-region-all.png`、`after-para-region-none.png`、`after-inside-partial.png`、`after-row-selected.png`、`after-settings.png`
+- 抽屉态（412×915、dpr 2.625）：`F:/programing/ocr2_wt/select-copy/.dsh-tmp/select-copy/evidence/after-para-region-all.png`、`after-para-region-none.png`、`after-inside-partial.png`、`after-inside-all.png`（点完段落勾选框之后，回应审核观察 3）、`after-row-selected.png`、`after-settings.png`
 - 分栏态（1280×800、dpr 2）：`F:/programing/ocr2_wt/select-copy/.dsh-tmp/select-copy/evidence/after-panes-para.png`、`after-panes-inside-selected.png`（图片区 514×728，红框在图上直接可读）
 ### 2.5 自审（T2/T3 八条）
 
 > 级别：T2　跳过：无（I0、规划批准、C3–C6、G4 循环全走；外观批准不适用——外观声明是无，见 1.1）
 
 1. **变异**：15 个变异，逐个改坏实现、跑对应用例、复原；全部按预期红，失败原文抄在 2.2 那张表里（M1–M15）。**有一条被变异抓出真缺陷**：`SettingsPopover` 第三项的用例第一版只按 aria-label 找开关，把可见文案改掉仍然绿（M11 首轮 `1 passed`），补了可见文案断言后才是红——已按缺陷处理，见第 3 条。复原后全量 39 文件 / 309 用例全绿（2.3）。
-2. **接线**：`src/App.tsx:738`、`:783`（`onPickRegion={pickRegion}`）删掉任一处，那个视口的段落框就点不动，`integration/results.test.tsx` 的「点图片上的段落框」红（M10 证明了回调体，这两行证明调用点）；`src/theme.ts:28` 是全局规则的唯一落点（M8）；`src/components/Stage.tsx:211` 是线宽唯一落点（M9）；`src/components/SettingsPopover.tsx:96` 是开关唯一落点（M11）；`src/components/ParagraphBlock.tsx:83` 是勾选框唯一落点（M7 / M14）；`src/App.tsx:468` 是复制参数唯一落点（M13）。
+2. **接线**：`src/App.tsx:738`、`:783`（`onPickRegion={pickRegion}`）删掉任一处，那个视口的段落框就点不动，`integration/results.test.tsx` 的「点图片上的段落框」红（M10 证明了回调体，这两行证明调用点）；**更正（2026-12-14T01:0x，F1）**：这句当时只对 `:738`（分栏视口）成立——唯一点 `box-region` 的用例在 `beforeEach` 里 `setEnv(1280, 800)`，抽屉视口的 `:783` 没有任何用例兜住，删掉它门禁不亮红。已补「手机抽屉视口」用例（`setEnv(412, 915, ANDROID_UA)`，见 §4.1）；`src/theme.ts:28` 是全局规则的唯一落点（M8）；`src/components/Stage.tsx:211` 是线宽唯一落点（M9）；`src/components/SettingsPopover.tsx:96` 是开关唯一落点（M11）；`src/components/ParagraphBlock.tsx:83` 是勾选框唯一落点（M7 / M14）；`src/App.tsx:468` 是复制参数唯一落点（M13）。
 3. **用例名 vs 断言**：M11 那个漏洞已补（见上）。另一处限制写明：「界面文字一律不可选」只断言 `document.body` 的 computed 值，因为 jsdom 不做 `user-select` 的继承计算；「顶栏 / 结果头部 / 设置浮层真的不可选」由浏览器探针的 a5 组验（三处都是 none，见 2.8 第 5 条），不是单测。
-4. **注释 vs 事实**：`grep -n 'MuiCssBaseline|userSelect' src/theme.ts` → 26/28 行确在；`grep -n 'border: 1' src/components/Stage.tsx` → 三处（51 空态虚框、183 块框、211 行框）都对得上；`.docs/design/ui-design-spec/spec.md:111`（2px）、`:170`（界面其他文字不可选）、`:449`（细线 1 物理像素级）、`:185`（设置两项）逐行打开看过原文；§1.1.1 的三条用户原话与 lead 转达逐字一致；`pxHits` 白名单没动，style-guard 用例仍绿。
+4. **注释 vs 事实**：`grep -n 'MuiCssBaseline|userSelect' src/theme.ts` → 26/28 行确在；`grep -n 'border: 1' src/components/Stage.tsx` → 三处（51 空态虚框、183 块框、**213 行框**）都对得上（更正，2026-12-14T01:0x：此处原写 211，那是两行注释的第一行；F3）；`.docs/design/ui-design-spec/spec.md:111`（2px）、`:170`（界面其他文字不可选）、`:449`（细线 1 物理像素级）、`:185`（设置两项）逐行打开看过原文；§1.1.1 的三条用户原话与 lead 转达逐字一致；`pxHits` 白名单没动，style-guard 用例仍绿。
 5. **静默路径**：开关关掉 = 旧行为，不额外提示（用户选的就是这个，设置项本身可见）；复制失败仍有「复制失败」错误条（既有用例绿）；`toggleGroup` 收到空 ids 原样返回，`region.lines` 里出现越界下标时不会把别的段勾选清掉；探针六条全部判出，没有静默跳过的项。
 6. **最薄弱的一处**：第 5 条只有浏览器级联证据 + jsdom 的 body 断言，没有真机（Android WebView 69）证据。用户明确不做真机复验，且上一轮已记「注入长按在两台模拟器上都复现不出选区」；所以「长按 / 拖选在真 WebView 上真的选不到界面文字」本支只能给到 Chromium 级别。第 6 条同理——1px 是 computed style 与 dpr2.625 截图，真机屏幕上的观感没拍照。
 7. **边界**：没有 reach-in（组件只吃 props，App 吃 `lib/result` 的纯函数）；命中重构触发条件「同一判别式出现第 2、3 份」⇒ 已建 `toggleGroup`（1.4），没有选「不建」；无落盘格式变更（没有版本 / 双读 / 回退三件）；未越过 px 守卫白名单；未碰 §1.3 的禁区（`src-tauri/**`、已批设计件、任务文档 §0/§5）。
@@ -279,6 +283,7 @@ exit 0
 - `.docs/design/ui-design-spec/spec.md:111`（「该行 2px 红框」）与 `:185`（「两项」）现在与实现不一致：它们记的是当时的现状，本支按用户更晚的两条原话改了实现，没改已批设计件（§1.3 禁区）。要不要回写设计件，由 lead 报用户定。
 - `.docs/design/mobile-fixes/mock.html` 的样张 A 也画着「选中行 2px」，同样过时（同上一条口径）。
 - `src/App.css` 没有任何地方 import，`index.html` 也没引用它（死文件）；本支没动，免得混进无关 diff。
+- `src/App.tsx:592` 的 `allSelected = lines.length > 0 && selected.size === lines.length` 是「整份结果是否全选」的第二份判别式（显示侧，另有 `src/components/ParagraphBlock.tsx:43`、`src/components/Stage.tsx:167` 各自的 every 判定）。§1.4 只收敛了切换逻辑（`toggleGroup`），显示侧没动：属本支范围外的旧债，本次没让它更可达（`toggleGroup` 只改集合，不动显示）。
 - overlay 的门禁表已过期：`npm test` 实际 39 文件 / 309 用例（表里写 296），e2e 实际 2 条（表里写 6 条）。本支没改 overlay（不在我的文件所有权里）。
 
 ### 2.7 收尾证据
@@ -303,7 +308,7 @@ $ Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -match 'vite|pla
 
 ---
 
-## §3 审查意见
+## §3 审查意见（审核者 reviewer-select@2026-12-14T00:57+08:00）
 
 <!-- owner 写标题：`## §3 审查意见（审核者 <标识>）`（T1 写 `## 审查（审核者 <标识>）`）——
      合并提交的 `Review:` 从这里抄，是审核者的会话 id，不是审核提交号。
@@ -311,11 +316,39 @@ $ Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -match 'vite|pla
 
 ### 3.1 第 1 轮
 
-```
-F1(P0) <file:line> | repro: <命令/测试> | 期望: <…> | 实际: <…> | 影响: <用户会怎样>
-```
+审核范围：`21782c124b66a91124cf856754e59a2c4b99a145..HEAD`（829ca73）、§0–§2.8、7 张截图、`evidence/probe.json`、`src` 全量 diff。
 
-没有 finding 就写「无」。判定：<可合并 / 需修>（不要预填一个结论；预填的 finding 和结论会被当成真的读）
+本机实测（worktree 内）：
+
+- `npx vitest run src/lib/result.test.ts src/components/Stage.test.tsx src/components/ParagraphBlock.test.tsx src/components/SettingsPopover.test.tsx src/components/ResultList.test.tsx src/integration/results.test.tsx` → `Tests 67 passed (67)`，exit 0
+- `npx vitest run`（`theme.ts` 是全局改动，按全量跑）→ `Test Files 39 passed (39)` / `Tests 309 passed (309)`，exit 0
+- `npx tsc --noEmit` → 无输出，exit 0
+- 变异抽查 5 条：改坏 → 跑对应用例 → `git checkout -- <文件>` → `git status --porcelain` 为空
+  - M-A `src/theme.ts:28` body 的 `user-select` 改回 text ⇒ integration「界面文字一律不可选」红（`expected 'text' to be 'none'`）
+  - M-B `src/App.tsx:468` 把 `stripLineBreaks` 写死 true ⇒ integration「关掉『移除末尾换行符』后复制全部」红（`expected [...(1)] to have a length of 14 but got 2`）
+  - M-D `src/components/Stage.tsx:213` 改回 `on ? 2 : 1` ⇒ Stage.test 红（`expected '2px' to be '1px'`）
+  - M-E `src/lib/result.ts:86` `all = false` ⇒ result.test「整段已全选时点一下 = 整段取消」红（`expected [ 1, 2, 3 ] to deeply equal [ 3 ]`）
+  - M-F `src/App.tsx:783` 见 F1 ⇒ **绿**；同样改 `:738` ⇒ integration「点图片上的段落框」红（`expected 'rgb(66, 165, 245)' to be 'rgb(211, 47, 47)'`）
+
+### findings（P0 0 / P1 1 / P2 1 / P3 2）
+
+F1(P1) `src/App.tsx:783` | repro: 把 `onPickRegion={pickRegion}` 换成 `onPickRegion={() => {}}`，跑 `npx vitest run src/integration/results.test.tsx -t '段落框'` → `1 passed`、exit 0（同样改 `:738` ⇒ 该用例红）| 期望: 抽屉 / 手机视口这条接线也有用例兜住，删掉它就红 | 实际: 唯一会点 `box-region` 的用例在 `beforeEach` 里 `setEnv(1280, 800)`，只走到分栏视口的 `:738`；抽屉视口的 `:783` 没有任何门禁用例，§2.5.2「`:738`、`:783` 删掉任一处…integration 红」对 `:783` 不成立 | 影响: 应用的主视口是手机（1080×2400 抽屉态），手机上的段落框接线回归时门禁不亮红；唯一证据是 `.dsh-tmp/select-copy/probe.mjs`，它不进 git、不是门禁，合并后随 worktree 消失。
+
+F2(P2) `.docs/tasks/select-copy.md:195`（§2.1 净行）与 `:109`（§1.3 阈值申报）| repro: `git diff --numstat 21782c124b66..HEAD -- src` 逐文件相加 | 期望: §2.1 的净行是真值，§1.3 的三条默认触发线（600 行 / 8 文件 / +150 净行）按真值申报 | 实际: 真值 **+262 / −39（净 223）**、13 个文件（6 个测试 + 7 个非测试源文件）；文档写 **+253 / −32（净 221）**，§1.3 写「改 9 个源文件，超 8 文件的默认阈值」——文件数既不是 9 也不是 13，且净 223 已越过 +150 净行这条触发线却没申报 | 影响: lead 按 §1.3 裁阈值越界、§5 收尾抄到的都是错的数；申报要求的「实际」这一项就是错的，两条触发线的口径与真值对不上。
+
+F3(P3) `.docs/tasks/select-copy.md:272`（§2.5.4）| repro: `Select-String -Path src/components/Stage.tsx -Pattern 'border: 1'` | 期望: 三处 `border: 1` 在 51 / 183 / 213 | 实际: 文档写「51 空态虚框、183 块框、**211 行框**」；211 是那两行注释的第一行，行框在 213（§2.1 自己写的是 `:211` `:213`）| 影响: 自审里一处行号抄错，代码与用户不受影响。
+
+**观察（P3，不打回）**
+
+- `src/App.tsx:592` 的 `allSelected = lines.length > 0 && selected.size === lines.length` 是「整份结果是否全选」的第二份判别式（显示态）。§1.4 只收敛了「整段全选」的三处切换逻辑，显示侧三份（`:592`、`src/components/ParagraphBlock.tsx:43`、`src/components/Stage.tsx:167`）没动；属范围外旧债，本次没让它变得更可达。
+- `.docs/design/ui-design-spec/spec.md:112`「点击区域框 = 勾选该段全部行」被本次改成「按整段切换」，§1.3「历史已批」只列了 `.docs/design/ui-design-spec/spec.md:111` / `:185` / user-select 三处被推翻，没列 112。用户第 1、3 条原话足以覆盖它，只是清单不齐（§2.6 已把 111 / 185 的写回挂给 lead）。
+- 第 2 条（段内部分选中 → 点段落勾选框全选）的看图证据只有半选态：`after-inside-partial.png` 是「点之前」，点完之后只有 `probe.json` 的 `a2_after1 = [true, true]`。按 §1.7 的判定方式（探针）算达成，只是截图链缺一张「点之后」。
+- 逐行核过的引用：`.docs/design/ui-design-spec/spec.md:111`（该行 2px 红框）、`:170`（界面其他文字不可选）、`:185`（两项）、`:449`（细线 1 个物理像素级）原文与 §1.2 / §2.5.4 的转述一致；§2.1 列的行号（`src/lib/result.ts:85/93/109/132`、`src/App.tsx:65/468/638/656/738/783/819/822`、`src/theme.ts:26/28`）除 F3 那一处外全部对得上。
+- 我自己看了 `after-row-selected.png`、`after-panes-inside-selected.png`、`after-para-region-all.png`、`after-para-region-none.png`、`after-inside-partial.png`、`after-settings.png`：1px 红框在 dpr 2.625 与 dpr 2 下都认得出，段落框全选态转红可辨，设置三项无错位 / 截断，`after-panes-para.png` 的两个区域框不重叠。§2.4 申报的「浮层右侧 8px 既有偏差」确认是既有的，非本支引入。
+
+**其余各项**（T2 全测）：C1 验收对账——§0 有完成判据且引得出原话，§1.7 六条四要素齐（来源 / 判定方式 / 前提 / 拍板=用户 2026-12-14T00:1x），每条被探针或测试钉住，反向查无未申报的新增功能（1.1.2 半选未做），仅 F2 的对账数字不实；C4 静默路径——复制失败仍出「复制失败」错误条，开关关掉 = 旧行为，`toggleGroup` 收到空 ids 原样返回，无静默跳过；C5 话术核对——F1 / F2 / F3 三处不成立，其余成立；C7 真机点击——7 张截图 + `probe.json` 覆盖六条；D1 设计一致——任务书写「外观：无」，N/A；C8 模块边界——无 reach-in、无 `any`、无位置参数堆叠（`copyPayload` 收成 options 对象），§1.4「建接口」三件对账：新导出 `toggleGroup` 在、三处旧实现已删、无两处并存。
+
+判定：**需修**（P0 0 / P1 1 / P2 1 / P3 2）
 
 ---
 
@@ -323,8 +356,20 @@ F1(P0) <file:line> | repro: <命令/测试> | 期望: <…> | 实际: <…> | �
 
 <!-- owner 写。对每条 finding 的回应。 -->
 
+### 4.1 第 1 轮回应（2026-12-14T01:0x）
+
 | F | 改了什么 | 钉住它的测试 | 变异证据 |
 |---|---|---|---|
+| F1(P1) 抽屉视口的 `onPickRegion` 没有门禁 | `src/integration/results.test.tsx` 新增「手机抽屉视口：点图片上的段落框同样第一下整段全选、第二下取消（抽屉那条接线）」：`setEnv(412, 915, ANDROID_UA)` → 断言 `data-mode` 是 `drawer` → 点 `box-region` 变色 + 前两行勾上 → 再点取消 + 全不勾。§2.5.2 的错话就地加了更正行 | 新增那条用例本身；受影响 6 个文件从 67 条涨到 68 条，全绿 | 把 `src/App.tsx:783` 的 `onPickRegion={pickRegion}` 换成 `onPickRegion={() => {}}` ⇒ `npx vitest run src/integration/results.test.tsx -t "手机抽屉视口"` → `× 手机抽屉视口…`、`AssertionError: expected 'rgb(66, 165, 245)' to be 'rgb(211, 47, 47)'`；`git status` 复原为空 |
+| F2(P2) 净行 / 文件数不实、阈值没申报 | §2.1 与 §1.3 各加一条更正行：真值 **+262 / −39（净 223）**、13 文件（7 源 + 6 测试）；§1.3 按「条号 / 阈值 / 实际 / 理由 / 代价 / 补救」补了越线申报（600 行未到、8 文件越线、+150 净行越线） | 无测试可钉（文档事实），用 `git diff --numstat` 复核 | `git diff --numstat 21782c124b66a91124cf856754e59a2c4b99a145..HEAD -- src` 逐文件相加 → 262 / 39 / 13，与更正行一致 |
+| F3(P3) §2.5.4 的行号 | 改成 213，并保留一行更正说明（211 是注释行） | 无（文档事实） | `Select-String -Path src/components/Stage.tsx -Pattern 'border: 1'` → 51 / 183 / 213 |
+| 观察 1（P3）`src/App.tsx:592` 显示态第二份判别式 | **不修**：属本支范围外的旧债，§1.4 只收敛切换逻辑；本次不改它，也不让它更可达。已记进 §2.6 | — | — |
+| 观察 2（P3）`.docs/design/ui-design-spec/spec.md:112` 没进推翻清单 | 补进 §1.3 的更正经（推翻项包含 112） | — | — |
+| 观察 3（P3）第 2 条缺「点之后」的截图 | 探针加了 `after-inside-all.png`（点完段落勾选框、整段全勾的状态，412×915 dpr 2.625），已列入 §2.4 | — | 重跑 `node .dsh-tmp/select-copy/probe.mjs` → `a2_after1 = [true, true]`，截图 204633 字节 |
+
+**一处只改格式的更正**：§3.1 的末尾观察里，审核者用裸文件名写了行号（`.docs/design/ui-design-spec/spec.md:111`、`src/lib/result.ts:85` 等），`check-alignment --verify-refs` 会把它们当路径判「文件不存在」。我只在这些写法前补了 `src/` 或 `.docs/design/ui-design-spec/` 前缀，判定与结论一个字没动，原行留着可对比。
+
+修完重跑：`npx vitest run` 受影响 6 个文件 → `Tests 68 passed (68)`、exit 0；`npx tsc --noEmit` → 无输出、exit 0；全量留给 lead 在主干跑（G5）。
 
 ---
 

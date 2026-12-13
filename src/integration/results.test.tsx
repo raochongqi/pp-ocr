@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { getBackend, renderApp, resetBackend, setEnv } from "./helpers";
+import { ANDROID_UA, getBackend, renderApp, resetBackend, setEnv } from "./helpers";
 import { DEMO_LINES } from "../data";
 
 const user = () => userEvent.setup();
@@ -153,6 +153,24 @@ describe("结果区（§2.5 / §2.6 / §2.15）", () => {
     const red = "rgb(211, 47, 47)";
     await click.click(screen.getAllByTestId("box-region")[0]);
     expect(getComputedStyle(screen.getAllByTestId("box-region")[0]).borderTopColor).toBe(red);
+    await click.click(screen.getAllByTestId("box-region")[0]);
+    expect(getComputedStyle(screen.getAllByTestId("box-region")[0]).borderTopColor).not.toBe(red);
+    await click.click(screen.getByTestId("view-line"));
+    expect(rows().some((box) => box.checked)).toBe(false);
+  });
+
+  it("手机抽屉视口：点图片上的段落框同样第一下整段全选、第二下取消（抽屉那条接线）", async () => {
+    setEnv(412, 915, ANDROID_UA);
+    const click = user();
+    await openResult(click);
+    expect(screen.getByTestId("app")).toHaveAttribute("data-mode", "drawer");
+    const rows = () => screen.getAllByRole("checkbox", { name: "勾选这一行" }) as HTMLInputElement[];
+    const red = "rgb(211, 47, 47)";
+    await click.click(screen.getAllByTestId("box-region")[0]);
+    expect(getComputedStyle(screen.getAllByTestId("box-region")[0]).borderTopColor).toBe(red);
+    await click.click(screen.getByTestId("view-line"));
+    expect(rows().slice(0, 2).every((box) => box.checked)).toBe(true);
+    await click.click(screen.getByTestId("view-para"));
     await click.click(screen.getAllByTestId("box-region")[0]);
     expect(getComputedStyle(screen.getAllByTestId("box-region")[0]).borderTopColor).not.toBe(red);
     await click.click(screen.getByTestId("view-line"));
