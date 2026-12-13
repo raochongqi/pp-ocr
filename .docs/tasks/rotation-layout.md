@@ -39,6 +39,11 @@ worktree：`F:/programing/ocr2_wt/rotation-layout`
 完成判据（逐字，用户原话）：按上述步骤连续旋转 4 次后，底部 UI 不再卡出屏幕。
 ```
 
+用户原话（2026-12-13T10:2x，对 §1.7 五条验收的拍板）：
+「旋转任务5条批准」
+
+（据此：§1.7 的五条验收全部批准，无修改，含第 ⑤ 条「结果态：转一圈回竖屏后抽屉仍 2H/3、面板顶边贴抽屉顶边」。）
+
 ## §1 任务书与规划
 
 ### 1.0 定级与目标
@@ -197,129 +202,3 @@ depends: 同目录 wire.css（线框样式，被 mock.html 引用但不单独锁
 ---
 
 ## §2 编写结果
-
-### 2.1 改动清单
-
-| 文件:行 | 为什么 |
-|---|---|
-| `src/App.tsx:84` | 导入面板盒子由 `useRef` 改成 state（`importEl`）：竖屏与分栏是两处 JSX，换形态时是另一个 DOM 节点，ref 抓一次就不知道它被换掉了 |
-| `src/App.tsx:103` | 测量 effect 的依赖由 `[screen]` 改成 `[importEl]`：节点一换就重新接 observer 并立刻量一次，不再留着旧节点量到的 0 |
-| `src/App.tsx:715` | 分栏右栏那个 `import-slot` 的 `ref` 换成 `setImportEl` |
-| `src/App.tsx:746` | 竖屏那个 `import-slot` 的 `ref` 换成 `setImportEl` |
-| `src/integration/layout.test.tsx:121` | 新用例：竖屏 → 横屏 → 竖屏，取景区必须按「切回后量到」的高度让出 |
-
-### 2.2 新增/修改的测试及其守住的行为
-
-| 测试 | 守住什么 | 变异证据（改坏后红在哪条） |
-|---|---|---|
-| `src/integration/layout.test.tsx:121`「竖屏 → 横屏 → 竖屏：取景区按切回后重新量到的导入面板高让出」 | 形态切换后测量跟着「当前挂载的盒子」走；切回竖屏按新量到的高度让位，不许留上一次的数 | 把实现退回改前（`git checkout -- src/App.tsx`）跑同一条：`Expected the element to have attribute: data-stage-h="632"` / `Received: data-stage-h="385"`；恢复修复后 `Tests 10 passed` |
-
-### 2.3 门禁输出
-
-```
-$ npx vitest run src/integration/layout.test.tsx
- Test Files  1 passed (1)
-      Tests  10 passed (10)
-exit 0
-
-$ npm test
- Test Files  34 passed (34)
-      Tests  237 passed (237)
-exit 0
-
-$ npx tsc --noEmit
-（无输出）
-exit 0
-
-$ npx playwright test
-  2 passed (2.4s)
-exit 0
-```
-
-Rust 门禁不适用：`git diff --name-only` 只有 `src/App.tsx`、`src/integration/layout.test.tsx`、`.docs/tasks/rotation-layout.md`，没有 Rust 改动。
-（overlay 里 e2e 记的「6 passed」是旧数，现在 `e2e/` 只有 2 条。）
-
-### 2.4 设计一致性（有设计稿时）
-
-<!-- 这张表来自 §五 的看图助手（≤10 行那张）；图片不进 owner 上下文。
-     不一致的项自己先修，修完重拍受影响的状态、再问一次。不拼并排图。 -->
-
-| 项 | 设计件 | 实现（实测） | 状态 |
-|---|---|---|---|
-| 选择器态取景区高 | H − 顶栏 − 导入面板实测高（`.docs/design/ui-design-spec/spec.md:43`） | 设备 887 = 1160 − 273；桌面 360×800 上 458 = 752 − 294 | 一致 |
-| 导入面板贴底 | 内容撑开、底边贴视口底（`.docs/design/ui-design-spec/spec.md:62`） | 设备面板 959–1232，内容区底 1232 | 一致 |
-| 结果态抽屉 | 内容高 × 2/3（`.docs/design/ui-design-spec/spec.md:40`） | 设备 805（1208 × 2/3 = 805.33） | 一致 |
-| 结果态面板顶边 | 恒等于抽屉顶边（`.docs/design/ui-design-spec/spec.md:66`） | 设备面板 426.66 / 抽屉 426.67 | 一致 |
-| 结果态垫层 | basePad = 抽屉高 − 面板高 | 改后 164.33（桌面 360×800 实测）；改前 533.33 | 一致（改前不一致，但静止时像素相同） |
-
-**未派看图助手，理由**：这次没有重画任何区域——改的是「拿哪个盒子的高度」，不是高度本身；设计件九个帧的像素比对在 `ui-design-rewrite` 那轮做过，布局算式一个字符没动。冷启动竖屏的改前/改后截图布局完全一致（只有状态栏时钟不同）。
-
-截图（各自一张，供审核者分别看，均在 `.dsh-tmp/rotation-layout/evidence/`）：
-- 冷启动竖屏：改前 `before-cold.png` / 改后 `after-cold.png`
-- 转一圈回竖屏：改前 `before-4rot.png`（面板整块不见了）/ 改后 `after-4rot.png`
-- 只往返一次（改后）：`after-1round.png`
-- 结果态：改后 `after-cold-result.png` / `after-4rot-result.png`
-
-### 2.5 自审（T2/T3 八条；T1 只做 1/5/6）
-
-> 级别：T2　跳过：看图助手（理由见 2.4 末段）；其余八条都做了
-
-1. 变异：把 `src/App.tsx` 退回改前（`git checkout -- src/App.tsx`）→ 新用例红：`Expected the element to have attribute: data-stage-h="632"` / `Received: data-stage-h="385"`；恢复修复后同一条绿（10 passed）。设备侧同一变异：改前的包转一圈后 `importAttr "0"`、面板顶边 1232（视口外）。
-2. 接线：接上是 `src/App.tsx:103` 的 `}, [importEl]);` 与两处 `ref={setImportEl}`（`src/App.tsx:715`、`src/App.tsx:746`）。只删任一处替换（退回 `ref={importRef}`）新用例就红——上面的变异做的正是这件事。
-3. 用例名 vs 断言：名字里的「按切回后重新量到的…让出」对应断言 632 = 752 − 120；「旧盒子不能留着上次的数」对应「留着 367 会得到 385」，断言正好咬住。
-4. 测试的价值：**X 坏了用户会看到 Y** ——这个数值错了，转屏回竖屏后导入面板被整块顶出屏幕（就是本任务的缺陷）。夹具只有一个桩值（367 → 120）与一条视口切换，没有堆数据。
-5. 注释 vs 事实：`src/App.tsx:84-90` 与 `src/App.tsx:103-105` 里「两处 JSX / 换形态换节点」用 `grep -n "import-slot" src` 核过，确实只有 `src/App.tsx:715` 与 `src/App.tsx:746` 两处；本节与 §2.4 的每个数字都能在 §2.8 的实测输出里找到。
-6. 静默路径：本改动没有新的失败分支——盒子还没挂上就先不量（`if (!importEl) return`），量到 0 也只是按 0 排版（面板会贴到视口底），不会崩、不会卡住；用户可见的兜底行为与改动前一致。
-7. 最薄弱的一处：设备上「可见区」与 `innerHeight` 差 48 CSS（导航栏），靠原生 `system_insets` 的 bottom=48 补上。这台机器冷启动时报 1232/insets 24+0、转屏后报 1280/insets 24+48，两者算出的 bodyH 都是 1160，所以本次没被它绊住；但若某台机器报 insets 0 而窗口又是 edge-to-edge，面板会压到导航栏下（既有让位逻辑，不是本次引入）。
-8. 边界：只动 App 的测量接线，没有 reach-in；全仓 3 处 ResizeObserver 只碰 1 处，抽取公共 hook 记在 §1.1.1（不越界）；没有触发重构条件；没有改落盘格式；没有越过任何阈值。
-
-### 2.6 顺带发现（不在本支修）
-
-- 设备上 `innerHeight` 冷启动报 1232、转屏后报 1280（导航栏那 48 从「窗口不含」变成「靠 insets 让位」）。两次算出的 bodyH 都是 1160，所以本条不受影响，但这套「窗口尺寸 + insets」的配合值得单独看一眼。
-- 结果态：改前 `basePad` = 533.33（= 抽屉高 − 0），改后 164.33（= 抽屉高 − 面板高，设计值）。**静止时像素完全一样**，所以 §1.7 第 5 条是「不回归」性质的——原本就没有可见的坏，我 §1.1.1 里「拉开抽屉会露空档」的说法已在 §1.1.1 追加更正。
-- overlay 里 e2e 的门禁期望写着「6 passed」，实际 `e2e/` 只有 2 条用例（`boot.spec.ts`）。
-
-### 2.7 收尾证据
-
-```
-$ Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -match 'rotation-layout' }
-PID 28772 "D:\dsh\DeepSeek Harness.exe" ...\dsh-subprocess-local\lib\runner.js
-PID 22408 C:\Users\1\AppData\Local\Microsoft\WindowsApps\pwsh.exe -NoLogo ...
-
-$ (Get-NetTCPConnection -LocalPort 1420 -ErrorAction SilentlyContinue | Measure-Object).Count
-0
-
-$ cd src-tauri/gen/android; .\gradlew --stop
-1 Daemon stopped
-```
-
-（两条命中都不是任务的残留：一个是 harness 自己的 runner，一个是执行这条查询的 shell；vite 与 Gradle 守护进程都已停，1420 端口空。）
-
-### 2.8 验收对照
-
-<!-- owner 写，G2 报告前必须填完。§1.7 有几条这里就有几行；编号与指标原文照抄，不重新措辞。 -->
-
-| # | 指标（抄 §1.7） | 判定方式实测 | 结果 |
-|---|---|---|---|
-| 1 | 冷启动竖屏后连续旋转 4 次（1→2→3→0→1）回到竖屏：导入面板三行入口完整显示在屏内，面板底边不被裁 | `node .dsh-tmp/rotation-layout/devprobe.mjs after` → `STEP after:rot1 … "stageAttr":"887","importAttr":"273","panelBox":{"top":959,"bottom":1232}`；截图 `after-4rot.png`（面板三行 + 提示行都在）。改前同一探针：`"stageAttr":"1160","importAttr":"0","panelBox":{"top":1232,"bottom":1505}` | 达成 |
-| 2 | 只往返一次（竖→横→竖）也成立：面板整块在屏内 | 同脚本 `STEP after:rot3`（横屏后第一次回竖屏）：`"stageAttr":"887","importAttr":"273","panelBox":{"top":959,"bottom":1232}`；截图 `after-1round.png` | 达成 |
-| 3 | 切回竖屏后取景区高 = 内容高 − 顶栏 − 导入面板实测高（不是整屏） | `npx vitest run src/integration/layout.test.tsx` → `Tests  10 passed (10)`，exit 0；设备上 1160 − 273 = 887 与实测一致（改前是 1160，等于整条 body） | 达成 |
-| 4 | 不回归：冷启动竖屏（未转屏）面板顶边仍在取景区底边、底边贴视口底 | `STEP after:cold-竖屏` 面板 `top:959 / bottom:1232`，与改前 `STEP before:cold-竖屏` 的 `top:959 / bottom:1232` 逐项相同；截图 `before-cold.png` / `after-cold.png` | 达成 |
-| 5 | 结果态：转一圈回竖屏后抽屉仍 2H/3，导入面板顶边贴抽屉顶边；把抽屉往下拉不露空档 | `node .dsh-tmp/rotation-layout/devprobe-result.mjs after-result` → `STEP after-result:rot1：sheetAttr 805（1208×2/3）、sheet top 426.67、panel top 426.66`；截图 `after-4rot-result.png`。改前桌面复跑同几何（面板顶边不由那个数决定），改前错的是 `basePad` 533.33 → 改后 164.33；「拉开不露空档」在改前也成立，见 §1.1.1 的更正 | 达成 |
-
-结果只许四种：**达成 / 未达成 / 没法验 / 不适用**。
-没法验写清缺什么前提（网络、端口、设备、系统时间）；不适用写清哪条需求被用户撤了。
-「跑过了」「应该没问题」不算实测——要命令、要最后一行输出、要截图路径。
-
----
-
-## §3 审查意见（审核者 reviewer-1@2026-12-13T10:41:35+08:00）
-
-<!-- owner 写标题：`## §3 审查意见（审核者 <标识>）`（T1 写 `## 审查（审核者 <标识>）`）——
-     合并提交的 `Review:` 从这里抄，是审核者的会话 id，不是审核提交号。
-     审核者写下面各轮，逐条编号，四要素：位置 / repro / 期望 / 实际（+影响）。 -->
-
-### 3.1 第 1 轮
-
-```
-F1(P0) <file:line> | repro: <命令/测试> | 期望: <…> | 实际: <…> | 影响: <用户会怎样>
