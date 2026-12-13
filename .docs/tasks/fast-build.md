@@ -526,3 +526,32 @@ P0：0   P1：0   P2：0   P3：2（不打回）
 勿动：src-tauri/Cargo.toml 的 [profile.release]、src-tauri/gen/android/**
 文档：.docs/tasks/fast-build.md §0–§5
 ```
+
+## §5 收尾
+
+- 闸口记录：G0 建档 `fb9f5f7` → 用户 2026-12-13T10:3x「编译加速任务，先按b做，看测量结果，验收指标初步按a」→ 方案 B 实现 `dfecffe` → 用户 2026-12-13T10:5x「1+2」定双指标 → 用户 2026-12-13T14:5x「就j=4+debug=0吧」定计时口径并落地 `debug=0` → 用户 2026-12-13T16:2x「批准那两条」闭合第 4、5 条 → 审查 4 轮（第 1 轮 P0 1 条 → 第 4 轮「可合并」，P0/P1/P2 全 0）→ 合并。
+- 合并：`1060280`（`--no-ff`），`Review: reviewer-1@2026-12-13T15:18+08:00`（从 §3 标题抄）。
+- 合并后门禁（主干实测）：`npx tsc --noEmit` exit 0；`npm test` → 34 文件 / 247 条；`npm run build` exit 0；`npx playwright test` → 2 passed；`cargo test -j 4` → 全 target ok（5 / 1 / 2 / 9(1 ignored) / 9 / 1），exit 0。
+- 验收：**5/5 达成**（§2.8）。
+
+### 分发包体积（lead 实测，2026-12-13T16:3x–16:47，两侧各一次 release 构建）
+
+| 项 | 主干（改动前） | 本支（改动后） |
+|---|---|---|
+| Windows release exe | 77.2 MB（模型 zstd 在 exe 内） | **23.7 MB** |
+| Windows 随附 `resources/` | — | 65.0 MB |
+| **Windows 分发包总量** | **77.2 MB** | **88.7 MB（+15%）** |
+| Android arm64 APK（签名后） | 81.5 MB | **81.4 MB**（≈不变） |
+| Windows release 构建 | 422 s | 332 s |
+| Android release 构建 | 402 s | 261 s |
+| debug 干净构建 | `-j 1` 1355 s | `-j 4` + `debug=0` **321 s** |
+
+**口径必须连起来读**：§1.7 第 3 条量的是 **debug** 产物（107 → 49 MB），那是开发本地产物、不对外分发。**分发包总体积没有下降**，Windows 侧还涨了 15%，原因是本支放弃了构建期 zstd 压缩（65 → 54.6 MB）。用户 2026-12-13T16:3x 指出这一点后仍决定合并，依据是构建时间（两平台 −21% / −35%）与 Android 包体积不变——**Android 是主平台**，它的包没变大。
+
+- 补做（审核者 F7，P3）：桌面 release 实跑过——本支 release 目录下 `ocr-tauri.exe` 启动正常（窗口标题 `PP-OCRv6`），并把模型从 `resources/` 落盘到 `%APPDATA%\com.ppocr.shell\models\`。
+- 未做（审核者 F8，P3）：安卓 logcat 没有留档文件，以截图代。
+- 遗留（进队列）：
+  1. **模型不落盘**：模型字节本就在内存（改动前在 `.so`/`OUT_DIR`，改动后在 APK assets），`ensure_bundled` 仍 `fs::write` 落盘再按路径加载。`ort` 2.0-rc.9 提供 `commit_from_memory` 与零拷贝的 `commit_from_memory_directly`。收益在主平台 Android：省设备 65 MB 磁盘 + 首启约 1.8 s；需先量「每次启动解压」与「首次落盘」的取舍。
+  2. **Windows 总体积回补**：把 `resources/models` 预压成 zstd 再随附，总量可从 88.7 MB 回到约 78 MB，代价是打包脚本多约 16.5 s。
+  3. **arm64 真机未验**：安卓只在 x86_64 模拟器上跑过，模拟器 ABI 与真机不同。
+- 清理：worktree `git status --porcelain` 为空 → `git worktree remove` → `git branch -d task/fast-build`。
