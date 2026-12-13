@@ -431,15 +431,20 @@ P0：0   P1：0   P2：0   P3：1（不打回，见 G1）
 ---
 ## §5 收尾
 
-<!-- lead 写。 -->
+- 闸口记录：G0 建档 `83afa8f` → §1 + 三份样张 `9d8ae10`（闸门 exit 0）→ 用户 23:2x「合并。图标批准B+验收指标」→ 实现 `c13ff98` → §2 `a823c5f` → 第 1 轮审核 F1–F7 → `9ac7a95` → 第 2 轮 P3 措辞 `4d6790c` → 判**可合并**（P0/P1/P2 全 0）。
+- 裁定：① 用户 23:2x 选 **变体 B**（圆角 224/21.9%、字形缩 94%），**不要 C 的 1 px 描边**；② 10 条验收全部拍板（`用户 2026-12-13T23:2x`）；③ 知情取舍两条：16 px 墨量降 10.1%（51.76 vs 57.56）、Windows 浅色任务栏上白底与底色 1.11:1 等于看不见（前者是 B 的固有代价，后者写在 README）；④ 无其它偏离、无越界。
+- 合并：`329d995`（`--no-ff`），`Review: icon-reviewer@2026-12-13T23:45+08:00`
+- 合并后门禁（主干实测）：`npm test` 39 files / **296 tests passed**、`npx tsc --noEmit` exit 0、`npx playwright test` **2 passed**、`cargo test --manifest-path src-tauri/Cargo.toml --test merge -j 1` **2 passed**。全绿。
+- **合并后必须做的事（已做）**：图标不进 git，合并不带图 → 在主仓根跑 `.scriptsgen-app-icon.ps1 -Install`（exit 0），再验 `src-tauri/icons/icon.png`：512×512、左边中点 `(255,255,255,255)`、角点 alpha 0。桌面 16 个、安卓 15 个已就位。换机器/新克隆仍要重跑这一步。
+- 验收：**10/10 达成**（白底 0.9588 vs 设计件 0.9586、半径 224.2 vs 224.8、字形越界 0（原 1509）、16 px 墨量 51.76、31 文件逐字节可复现、设计锁三方一致）。
+- 清理：worktree `git status --porcelain` 为空、无 junction → `git worktree remove F:\programing\ocr2_wt\icon-plate` → `git branch -d task/icon-plate`（was `4d6790c`）。`git worktree list`：
 
-- 闸口记录：<G1 通过 … G3 第 n 轮可合并>
-- 裁定：<偏离申报 / 越界 / 无>
-- 合并：`<commit>`，`Review: <审核者标识，从 §3 标题抄：优先会话 id，否则 名字@时间>`
-- 合并后门禁：<绿 / 红 + 处置>
-- 验收：<n>/<n> 达成（未达成的照抄 §2.8；用户接受了的写「用户接受第 k 条未达成」）
-- 清理：worktree 的 `git status --porcelain` 为空 → `git worktree remove` → `git branch -d`，附 list 输出
-- 遗留：<进队列的编号 + 去向>
+```
+F:/programing/ocr2                 329d995 [main]
+F:/programing/ocr2_wt/select-copy  5d67d29 [task/select-copy]
+```
+
+- 遗留：① Windows 浅色任务栏上白底不可辨（1.11:1），用户选 B 时已知情；② 16 px 字形墨量比无底板版低 10.1%，小尺寸辨识度略降；③ macOS `.icns` 仍只验格式，本机无 macOS 未打包；④ 方形图被安卓圆蒙版裁切的旧遗留（约 2.4% 四角越界）未变。
 
 ### 交接块（lead 换人/上下文耗尽时接这五行）
 
