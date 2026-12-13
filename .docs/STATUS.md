@@ -24,7 +24,7 @@
 |---|---|---|---|---|
 | 1 | 前端单测 | `npm test` | 末行 `Tests  13 passed (13)` | 约 1 s |
 | 2 | 类型 | `npx tsc --noEmit` | 无输出，exit 0 | 约 3 s |
-| 3 | Rust 单测（当前可跑的子集） | `cargo test --manifest-path src-tauri/Cargo.toml --test merge` | `test result: ok. 2 passed` | 首次编译较久 |
+| 3 | Rust 单测（全量） | `cargo test --manifest-path src-tauri/Cargo.toml -j 4` | 全 target ok；**别用 `-j 16`**（会撞 `E0786`，见 overlay） | 首次编译较久 |
 | 4 | 构建 | `npm run tauri build -- --no-bundle` | 出 `src-tauri/target/release/ocr-tauri.exe` | 全新 target 约 8–12 分钟 |
 
 **`cargo test` 不带 `--test` 时编译不过**：`src-tauri/tests/ocr_models.rs` 仍在调用旧的 `models`/`ocr` API（单参 `ensure_bundled`）。2026-12-11 搬迁前就是这样（该 `target/debug/deps` 为空，说明这套测试很久没跑过），已记进 `.docs/tasks/migrate-repo.md` §2.6，另开任务修。
@@ -72,7 +72,7 @@ npm run tauri android build -- --target aarch64
 
 | 项 | 分支 / HEAD | 状态 | 卡在哪 / 下一步 |
 |---|---|---|---|
-| 在飞 `fast-build` | `task/fast-build` `dfecffe` | 尺寸 107→52.4 MB、构建期不再压模型、运行时 8 passed：3 条达成 | 墙钟 1087–1089 s，未达 1000 s 口径；`debug=0` 对照 747 s 但调试看不到变量，**等用户裁定是否落地**；安卓真机未验（worktree 缺 mipmap 与 arm64 `libonnxruntime.so`） |
+| `fast-build` | **已合并** `1060280` | 5/5 达成；干净构建 1355 → 321 s（`-j 4` + `debug=0`） | 遗留：Windows 分发包总量 77.2 → 88.7 MB（+15%）；模型仍落盘；arm64 真机未验 |
 | `safe-area` | **已合并** `ef1a985` | 4/4 达成；审核 2 轮「可合并」 | 合并后在主干实测 15/15 组合 PASS（见下方 14:03 记录） |
 | `rotation-layout` | **已合并** `c1533d5` | 5/5 达成；第 2 轮「可合并」 | 已与 `safe-area` 交叉验证：转 4 次回竖屏 PASS |
 | Q-02 测试 | — | 部分交付 | `mui-rewrite` 已交前端集成测试（33 文件 220 条）；后端覆盖率门槛、「所有可见操作」清单口径**待用户定** |
@@ -276,3 +276,32 @@ emulator-5556 上 {三键,手势}×{竖,横} 四种组合 + 反向，主界面 5
 - `check-safe-area` 的 main / settings / camera 三面各 `5/5 combos PASS`，共 15/15。
 
 遗留：无阻塞项。旁证一条：`gestural-landscape` 下 `import-hint` 元素盒子边缘伸进手势条带，但截图里文字在安全区之上、且不可点，不入本轮范围。
+
+## 2026-12-13T17:0x fast-build 已合并
+
+用户原话：「合并」。分支 `task/fast-build` 合并为 `1060280`（`--no-ff`），`Review: reviewer-1@2026-12-13T15:18+08:00`。验收 5/5，审查 4 轮。
+
+主干门禁：`tsc` 0 / `npm test` 34 文件 247 条 / `npm run build` 0 / `playwright` 2 passed / `cargo test -j 4` 全 target ok。
+
+**实测体积对照（两侧各一次 release 构建）**：
+
+| 项 | 改动前 | 改动后 |
+|---|---|---|
+| Windows release exe | 77.2 MB | 23.7 MB |
+| Windows 随附 `resources/` | — | 65.0 MB |
+| **Windows 分发包总量** | **77.2 MB** | **88.7 MB（+15%）** |
+| **Android arm64 APK（已签名）** | **81.5 MB** | **81.4 MB（不变）** |
+| Windows release 构建 | 422 s | 332 s |
+| Android release 构建 | 402 s | 261 s |
+
+结论要按主平台读：**Android 包体积没变、构建快 35%**；只有 Windows 分发包因为放弃构建期压缩涨了 15%。§1.7 第 3 条量的 debug 产物（107→49 MB）是开发本地产物，不对外分发——用户 16:3x 指出这点后仍决定合并。
+
+**新增队列项**：
+
+### Q-09 模型不落盘（Android 优先，未开工）
+
+模型字节本来就在内存（改动前在 `.so`/`OUT_DIR`，改动后在 APK assets），但 `ensure_bundled` 仍 `fs::write` 落盘再按路径加载。`ort` 2.0-rc.9 提供 `commit_from_memory` 与零拷贝 `commit_from_memory_directly`。收益在主平台：省设备 65 MB 磁盘、首启约 1.8 s。先量「每次启动解压」与「首次落盘」的取舍再定方案。
+
+### Q-10 Windows 分发包体积回补（未开工）
+
+把 `resources/models` 预压成 zstd 再随附，Windows 总量可从 88.7 MB 回到约 78 MB；代价是打包脚本多约 16.5 s，跑一次。
