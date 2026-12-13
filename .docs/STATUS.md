@@ -251,3 +251,12 @@ emulator-5556 上 {三键,手势}×{竖,横} 四种组合 + 反向，主界面 5
 - 技能 `references/roles/lead.md:137`、`phases.md:146`、`contracts.md:283`、`failure-modes.md:184` 早就写明「`Remove-Item -Recurse` 会跟随 junction 删到主仓」。
 - **已改**：三个 worktree 全部换成 `/D` 目录符号链接（实测：删链接不穿透，目标完好）。overlay 已同步（`8aacbf5`）。
 - 仍未查明：10:53 之后、10:57 之前是什么把 `node_modules` 弄坏的——没有证据，按「未查明」记。
+
+## 2026-12-13T12:4x rotation-layout 已合并
+
+用户原话：「合并」。分支 `task/rotation-layout` 合并为 `c1533d5`，`Review: reviewer-1@2026-12-13T10:56:03+08:00`。
+验收 5/5 达成（§2.8）；第 1 轮 P1×2/P2×2/P3×2 全修，第 2 轮判「可合并」。
+主干门禁：`tsc` 0 / `npm test` 连跑三次 34 files 237 passed / `npm run build` 0 / `playwright` 2 passed / `cargo test -j 1` 全 target ok（322.6 s）。
+审核者报的「4 次全量 1 次整片红」在主干连跑三次未复现，记偶发。
+**遗留（合并顺序相关）**：`rotation-layout` 与 `safe-area` 都改 `src/App.tsx` 与 `src/integration/layout.test.tsx`。本支设备数字（顶栏 72、内容高 1160、取景 887）量在没有 `safe-area` 的几何上，`safe-area` 合并后要在新几何上重跑一次本支验收。
+另：本支文档曾有重复的 `## §0 原始材料`（G0 建档时模板未填、直接在后面追加），已在 §5 提交里删掉占位块。`safe-area`、`fast-build` 两支同样要处理。
