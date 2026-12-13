@@ -3,13 +3,15 @@ import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import IconButton from "@mui/material/IconButton";
 import Typography from "@mui/material/Typography";
+import { MU } from "../lib/layout";
 
 /** 相机取景（设计稿 §2.11） */
 export type CameraViewProps = {
   /** 拍到一帧（JPEG data URL） */
   onCapture: (dataUrl: string) => void;
   onClose: () => void;
-  /** 下安全区，底部条让位 */
+  /** 四边系统栏让位（CSS px）：提示、四角标记与底部条都按它收进安全区 */
+  insets: { top: number; bottom: number; left: number; right: number };
 };
 
 /**
@@ -72,7 +74,7 @@ export function CameraView(props: CameraViewProps) {
       <Typography
         data-testid="camera-hint"
         variant="caption"
-        sx={{ position: "absolute", top: "2.2%", left: 0, right: 0, textAlign: "center", color: "common.white" }}
+        sx={{ position: "absolute", top: `calc(2.2% + ${props.insets.top}px)`, left: props.insets.left, right: props.insets.right, textAlign: "center", color: "common.white" }}
       >
         对准纸张，框内自动取景
       </Typography>
@@ -89,9 +91,10 @@ export function CameraView(props: CameraViewProps) {
               position: "absolute",
               width: theme.spacing(2.125),
               height: theme.spacing(2.125),
-              [x]: theme.spacing(2.25),
+              // 设计件位置：上组距边 2.25μ；下组落在取景条上沿（11μ + 2.25μ）。系统栏宽折成 μ 叠上去
+              [x]: theme.spacing(2.25 + (x === "left" ? props.insets.left : props.insets.right) / MU),
               // 下组角标要压在底部取景条之上（设计件下组在 y682，紧贴条上沿）
-              [y]: y === "top" ? theme.spacing(2.25) : theme.spacing(11 + 2.25),
+              [y]: y === "top" ? theme.spacing(2.25 + props.insets.top / MU) : theme.spacing(13.25 + props.insets.bottom / MU),
               [x === "left" ? "borderLeft" : "borderRight"]: 1,
               [y === "top" ? "borderTop" : "borderBottom"]: 1,
               borderColor: "rgba(255,255,255,.85)",
@@ -104,7 +107,23 @@ export function CameraView(props: CameraViewProps) {
           相机打不开：{error}
         </Typography>
       )}
-      <Box sx={(theme) => ({ position: "absolute", left: 0, right: 0, bottom: 0, height: theme.spacing(11), display: "flex", alignItems: "center", px: 2.75, background: "linear-gradient(rgba(0,0,0,0), rgba(0,0,0,.55))" })}>
+      {/* 底部条：条本身通栏画到屏幕边，内容按四边 insets 让位（按钮区 11μ，左右 2.75μ 内边距） */}
+      <Box
+        data-testid="camera-bar"
+        sx={(theme) => ({
+          position: "absolute",
+          left: 0,
+          right: 0,
+          bottom: 0,
+          height: `calc(${theme.spacing(11)} + ${props.insets.bottom}px)`,
+          pb: `${props.insets.bottom}px`,
+          pl: theme.spacing(2.75 + props.insets.left / MU),
+          pr: theme.spacing(2.75 + props.insets.right / MU),
+          display: "flex",
+          alignItems: "center",
+          background: "linear-gradient(rgba(0,0,0,0), rgba(0,0,0,.55))",
+        })}
+      >
         <Button data-testid="camera-close" onClick={props.onClose} sx={{ color: "common.white" }}>
           关闭
         </Button>
