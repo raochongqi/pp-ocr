@@ -278,7 +278,7 @@ $ Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -match 'vitest|a
 
 ---
 
-## §3 审查意见
+## §3 审查意见（审核者 reviewer-safearea@2026-12-13T12:20+08:00）
 
 <!-- owner 写标题：`## §3 审查意见（审核者 <标识>）`（T1 写 `## 审查（审核者 <标识>）`）——
      合并提交的 `Review:` 从这里抄，是审核者的会话 id，不是审核提交号。
