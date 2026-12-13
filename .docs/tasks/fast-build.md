@@ -25,7 +25,7 @@ lead 的提议（**未经用户逐条批准，需走 §1.7 拍板**）：
 把压缩从构建期移到「预压缩脚本 + 缓存目录」，`build.rs` 只校验存在与新鲜度；`lib.rs` 直接 `include_bytes!` 指向预压产物。
 目标：干净编译从 11 min 降到 3–4 min，且清 target 不再重压模型。
 
-完成判据（逐字，用户原话）：
+完成判据：「早就该这样做了」+「编译慢绝对有关」——把构建期做的那件重活挪走，让干净编译明显变快。
 「早就该这样做了」+「编译慢绝对有关」——即：把构建期做的那件重活挪走，让干净编译明显变快。
 ```
 
@@ -35,91 +35,152 @@ lead 的提议（**未经用户逐条批准，需走 §1.7 拍板**）：
 
 ### 1.0 定级与目标
 
-定级：<T1 / T2 / T3> —— <一行理由>
+定级：T2 —— 改的是构建流水线本身（`src-tauri/build.rs` 在 `.docs/subagent-overlay.md` 的「热区」里点名），以及模型进入二进制的形态；不是单文件小改，也不是纯文档。不到 T3：预计 ≤6 个文件、不新建抽象、不改运行时接口。
 
-目标：<一句话，用户视角：他能做什么 / 看到什么变了>
+目标：新建 worktree 或清掉 `src-tauri/target` 之后从零构建，用户要等的分钟数明显下降；同一份代码的日常增量编译不受影响。
 
 ### 1.1 需求（每条带来源）
 
-<!-- 三段式来源：设计稿 / 用户原话 / 建议·待批。没来源的去「建议」区，不进执行范围。
-     用户说「那个按钮 / 那个图标」时，必须指认到具体控件（截图或 file:line）；指认不到就是阻塞，不许猜。 -->
+- 干净 target（或新建 worktree）上从零构建的耗时，必须比现状明显更短 [→ 用户原话 2026-12-13T09:50]
+- 应用行为不许回退：模型仍随二进制分发、离线可用，轻量 / 标准两档都能识别 [→ 用户原话 2026-12-13T09:50]
 
-- <一条要求> [→ 用户原话 2026-11-12T23:20]
-- <一条要求> [→ 设计稿 §3.2]
+「明显」是一个数，不是形容词：具体阈值写在 §1.7 第 1 条，由用户拍板。没有拍板的数字，这一条不算达成。
 
-外观：<无 | 待批 | 有 .docs/design/fast-build/mock.html>   <!-- 只认这三种写法；「有」后面只写路径，路径必须与锁块 design: 同一份。待批=还没给用户看样张，写码前必须改成「有」-->
+用户只说了「慢」和「跟编译绝对有关」，没有说改哪个环节。哪件重活值得挪、挪到哪，属于**方案**、不属于需求——§0 里 lead 的提议未经用户批准，所以它在下面的建议区，不在执行范围；用户选中哪条，就把那条搬上来补来源、写进 §1.4 / §1.5。
 
-<!-- 有外观时贴设计锁块，格式见 references/contracts.md。代批要加 delegated_quote（用户授权原话）。 -->
+#### 1.1.1 建议·待批（不进执行范围，用户拍板后才进 §1.4 / §1.5）
+
+| # | 方案 | 实测收益 | 代价与风险 | 来源 |
+|---|---|---|---|---|
+| A | 把压缩从构建期挪到预压脚本 + 仓库内缓存目录，`include_bytes!` 指向预压产物（lead 在 §0 的提议） | 干净构建省 **约 20–25 s**：压缩 16.5 s + build-script 运行里剩下的读写。按本 worktree 实测 1355 s 算是 **1.5%**，按 §0 的 11 min 热缓存基线算是 **4%** | 53 MB 二进制产物落在工作区（gitignore）；换机 / 新克隆要先跑一次脚本，否则直接编译失败 | [→ 建议·待批] |
+| B | 少让几份产物各自内嵌同一份 55.8 MB 模型：lib 的三种 crate-type、4 个测试 target、bin、bench 是 9 个独立单元 | 这 9 个单元实测占干净构建的 **63%**（859.5 s / 1355 s），其中 lib 一项 407.6 s、四个测试链接合计 283.9 s。真要「明显变快」，钱在这里 | 改 `crate-type` 会影响安卓产物（安卓需要 staticlib）；合并测试 target 属于另一件事，超出本任务范围 | [→ 建议·待批] |
+| C | 缩短 release 的 `lto = "fat"` / `codegen-units = 1` | 本次 1355 s 全在 dev profile，**对 `cargo test` 没有收益**；只影响 release 与安卓包 | `src-tauri/Cargo.toml` 的 `[profile.release]` 是 overlay 热区，改一次全量重编 8–10 分钟，体积会变大 | [→ 建议·待批] |
+| D | 换链接器（lld）或放宽 `-j 1` | **未实测**，不给数字 | `-j 1` 是规避「found staticlib … instead of rlib」竞态的现状；lld 需要先装 | [→ 建议·待批] |
+| E | 不改代码：别清 target / 用 sccache 预热 / 复用一份 target | 0 代码改动 | 与 overlay「`src-tauri/target` 一律各自独立」冲突；治不了新 worktree 的冷启动 | [→ 建议·待批] |
+
+方案 A 与用户的完成判据**不完全相容**：用户要的是「干净编译明显变快」，A 实测只能给约 20–25 s。选 A 就必须同时把 §1.7 第 1 条的口径改成 B 档（见 1.7 表下的说明），否则这条验收会红。这个取舍只能用户定，实现方不替他决定。
+
+外观：无
 
 ### 1.2 事实核对
 
-<!-- 你跑过的命令 + 输出。每个「现在是这样」都要有出处，别用「我记得」。 -->
+1. **build.rs 唯一的重活是模型压缩**。`src-tauri/build.rs:14-33` 的 `pack_models()` 只做四件事：读 5 个模型、`zstd::encode_all(data, 19)`、写 `OUT_DIR/*.zst`、写 `OUT_DIR/models.txt`。用与构建脚本同一个 crate 版本的 `zstd::encode_all(_, 19)` 在同一批模型上实测（bench 源码见 `.dsh-tmp/fast-build/zstd-bench`）：
 
-- `grep -n "..." <file>` → <输出摘要>
+   ```
+   resources/models/pp_doclayout_v4/model_int8.onnx in=38884625 out=31996073 9856ms
+   resources/models/pp_ocrv6_small/det.onnx           in=9880512  out=7486399  2626ms
+   resources/models/pp_ocrv6_small/rec.onnx           in=13022880 out=10661510 3097ms
+   resources/models/pp_ocrv6_tiny/det.onnx            in=1780590  out=1569481  267ms
+   resources/models/pp_ocrv6_tiny/rec.onnx            in=4462639  out=4106029  658ms
+   TOTAL in=68031246 out=55819492 compress=16504ms
+   ```
+
+   即 **16.5 s**，压缩率 82%。§0 里「这是干净编译 11 分钟里的主要部分」与实测不符（16.5 s ≈ 660 s 的 2.5%）。
+
+2. **模型字节被 5 处 `include_bytes!` 直接吃进库里**：`src-tauri/src/models.rs:44,45,48,49`（两档 det/rec）与 `src-tauri/src/lib.rs:259`（版面模型），清单在 `src-tauri/src/models.rs:64`。它们都指向 `OUT_DIR`，所以 `cargo clean` 之后必然重压一次。
+
+3. **清单格式与消费方**：`src-tauri/build.rs:28` 写 `「<目录名>_<文件名> <解压后字节数>」`，`src-tauri/src/models.rs:74-83` 的 `expected_size` 按这个名字查；`ensure_bundled`（`src-tauri/src/models.rs:121`）拿它决定「已存在且大小正确就跳过落盘」。名字格式一改，用户在盘上已有的模型会被重新解压落盘。
+
+4. **`dict.bin` 不经过压缩**：`src-tauri/src/models.rs:57-58` 直接 `include_bytes!` 仓库里的 `resources/models/*/dict.bin`。所以 `resources/models/` 不能整体搬走或忽略。
+
+5. **跨工具 zstd 帧兼容**（若预压脚本用 node 写）：node 的 `zstdCompressSync(level 19)` 产出的 4,106,032 B 由 Rust `zstd::decode_all` 解出 4,462,639 B，与原文一致 ⇒ `DECODE_OK bytes=4462639`。
+
+6. **链接单元构成**：`src-tauri/Cargo.toml:10` 是 `crate-type = ["staticlib", "cdylib", "rlib"]`，加上 4 个集成测试（`src-tauri/tests/{layout,merge,ocr_models,seam}.rs`）、1 个 bin（`src-tauri/src/main.rs`）与 examples 里的 bench。一次 `cargo test --no-run` 共 9 个 ocr-tauri 单元，每个都内嵌同一份 55,819,492 B 模型数据；产物体积印证了这条：`ocr_tauri_lib.lib` **1540 MB**、`libocr_tauri_lib.rlib` **546 MB**、测试可执行文件各 **53 MB**、bin **107 MB**。
+
+7. **本 worktree 的干净构建实测**（`cargo test --no-run -j 1 --timings`，target 为空，2026-12-13T10:12 结束；报告 `src-tauri/target/cargo-timings/cargo-timing.html`）。**缓存状态：冷**——`RUSTC_WRAPPER` 已指向 sccache，但本 worktree 首次构建、缓存里没有这批 crate，所以 1355 s 与 §0 的「首次 20.1 min（缓存空）」同档，**不能与 §0 的 11 min 热缓存基线直接比**。下面比的是同一个 1355 s 内部的构成，不受缓存冷热影响：
+
+   ```
+   WALL_SECONDS=1355            # 22.6 min
+   单元耗时合计 1349.8 s
+   ├─ ocr-tauri 自己的 9 个单元  859.5 s  (63%)
+   │    407.6 s  lib（staticlib+cdylib+rlib，一次 rustc）   ← 最大单笔
+   │    126.6 s  seam 测试      110.5 s  merge 测试
+   │     32.5 s  ocr_models 测试  25.0 s  lib(test)  14.3 s  layout 测试
+   │     31.7 s  bin(test)       24.5 s  bin        28.8 s  bench example
+   │     17.1 s  build-script 编译   40.9 s  build-script 运行
+   └─ 依赖 ~490 s  (37%)
+   ```
+
+   结论：**压缩不在主路径上**。build-script 一共 58 s（编译 17.1 + 运行 40.9），其中压缩占 16.5 s——OUT_DIR 里 5 个 `.zst` 的 mtime 从 `09:59:34` 到 `09:59:50`，跨度 16 s，与第 1 条的 bench 逐秒对上。真正的时间花在「ocr-tauri 自己的 9 个单元」上（859.5 s，63%），其中每个单元都重复内嵌了同一份 55.8 MB 模型数据。
+
+8. **基线（lead 在主仓实测，§0 原文）**：干净 target 首次 20.1 min（缓存空）；第二次 11 min（sccache 全命中）；只动 `build.rs` 时间戳再编 7 min 50 s；热态增量 2.1 s。
+
+9. **没有可复用的单元测试层，但有一条现成的集成测试**：`src-tauri/src/*.rs` 与 `src-tauri/src/layout/*.rs` 里 `#[cfg(test)]` 只在 `src-tauri/src/ocr.rs:433` 一处；模型落盘的现成测试是集成测试 `src-tauri/tests/ocr_models.rs`（`ensure_bundled` / `locate` 两条），它可以当「运行时行为不回退」的判定手段。
+
+10. **历史已批设计**：`Select-String -Path .docs/tasks/*.md,.docs/design/*/DESIGN.lock -Pattern 'build\.rs|resources/models|models\.rs'` 只命中本任务与 `migrate-repo.md`（搬迁记录，未对 `build.rs` 的形态做过设计决策）⇒ 本任务不推翻任何已批设计。
 
 ### 1.3 范围
 
-- 文件所有权：<文件级清单>
-- 禁止触碰：<具体路径>
-- 预计时长：<数字>
-- 影响面：新增/修改的接口 <…>；会变长的文件 <…>（触发重构条件？是/否；越过阈值 <无 / 按格式申报>）
+- 文件所有权（方案 A 选中时）：
+  - `src-tauri/build.rs`
+  - `src-tauri/src/models.rs`
+  - `src-tauri/src/lib.rs`（只动 `LAYOUT_BUNDLED` 那一行的 include 路径）
+  - `scripts/prepack-models.mjs`（新增）
+  - `.gitignore`（加一条忽略规则）
+- 禁止触碰：`src-tauri/Cargo.toml` 的 `[profile.release]`（overlay 热区）、`src-tauri/gen/android/**`（热区，含手改的 MainActivity.kt / proguard / ndkVersion）、`src/`（前端）、`ppocr-rs-local/`、`src-tauri/resources/models/` 里的任何文件（只读）
+- 预计时长：4 小时（含两次干净构建实测，单次约 11–20 min）
+- 影响面：新增文件 1 个；改的接口 无（`ensure_bundled` / `locate` 签名与语义不变）；会变长的文件 无；触发重构条件 否；越过阈值 无
 
 ### 1.4 结构动作（宏观）
 
-<!-- 不选类型，只回答一个问题：这次的变化由哪一层吸收？防的是看到报错就补一行，补到第 100 个也不抽一次。 -->
+选中：**迁接口** —— 「模型压缩字节由谁产出、产出到哪」这件事，从构建期（`build.rs` 写 `OUT_DIR`）迁到构建前（预压脚本写仓库内目录），`include_bytes!` 的指向随之迁移。
 
-| 由谁吸收 | 什么时候 | 必须写出来 |
-|---|---|---|
-| **已有接口吸收** | 只改实现，调用方不变 | 改哪个接口的实现；为什么调用方可以不动 |
-| **扩接口** | 现有抽象接不住这个变化 | 旧签名 → 新签名、全部调用点、兼容策略 |
-| **建接口** | 没有这个抽象：新建模块，或把散落的收进来 | 职责一句话 + 对外签名 + 谁调用；收进来的旧实现清单 |
-| **迁接口** | 抽象存在，但位置或层次错了 | 从哪挪到哪、为什么不是就地改、数据流方向怎么变 |
-| **不建** | 一次性 / 即将删 / 止血且已排期替换 | 属于哪种；复发的代价（下次同类改动要碰几处） |
-
-选中：**<…>**，因为 <一句话>；不做更彻底那档的代价是 <一句话>。
+为什么不是「已有接口吸收」：`include_bytes!(concat!(env!("OUT_DIR"), …))` 里 `OUT_DIR` 是构建系统给的地址，不是我们的抽象；要改的正是「谁产出」。
+为什么不是「建接口」：运行时那层（`ensure_bundled` / `locate` / 清单校验）完全不动，不需要新抽象。
+为什么不是「不建」：属一次性脚本 + 一处目录约定，不属于「即将删」也不属于「止血且已排期替换」；这属于迁接口，不是不建。
 
 **三件必答**：
 
-1. **缝在哪**——下次同类改动落在哪个文件、哪个函数。指不出一个具体位置，说明这次只修了症状。
-2. **公开符号怎么变**——新增哪些导出、改了哪些签名、删掉哪些旧调用点。（审核者会去数）
-3. **选「不建」的**——写清属于哪种合法情形，以及复发时要花多少。
-
-**红线**：`references/modules.md` 的「何时该重构」命中任一，不许选「不建」；
-同一模式打到第 2 个补丁，必须至少「建接口」。
+1. **缝在哪**：`scripts/prepack-models.mjs` 顶部那份模型清单 + `src-tauri/resources/models-packed/`。下次换模型只改这一处清单并重跑脚本，`build.rs` 不再参与。
+2. **公开符号怎么变**：无新增导出、无签名变更；`src-tauri/src/models.rs:64` 的 `MANIFEST` 与 4 处 `include_bytes!` 换指向，`src-tauri/src/lib.rs:259` 换指向。调用方（`ocr.rs`、命令层）不动。
+3. **选「不建」的**：不适用（本方案没有选「不建」）。
 
 ### 1.5 实现步骤（微观）
 
-<!-- 宏观定了之后，这里写具体单元：新增一个类还是一个函数、改哪几个文件、按什么顺序。测试不写在这（1.7）。 -->
-
 | # | 做什么（单元） | 动哪里 | 依赖 |
 |---|---|---|---|
-| 1 | <新增 `class X` / `function y()` / 改哪个文件> | `<file:line>` | — |
-| 2 | <…> | `<file:line>` | 1 |
-
-**拆的规矩**（三条）：
-
-1. **一步 = 一个改动单元**：加哪个类/函数、改哪个文件。写「优化一下」「搭好框架」不算。
-2. **每步做完代码要能编译**：接口不能改一半留给下一步。
-3. **依赖写出来**：谁必须在谁之后、哪几步能并行。
-
-步数只是信号：T1 通常 ≤3，T2 通常 ≤8；超过很多说明任务该拆，回 1.0 报用户。
+| 1 | 新增预压脚本：读 5 个模型 → 写 `models-packed/*.zst` + `models.txt`；内容未变则不重写（幂等，保住 mtime） | `scripts/prepack-models.mjs`（新） | — |
+| 2 | 删掉 `pack_models()`，`main()` 只留 `tauri_build::build()` + 一条「预压产物缺失就 panic 并打印要跑的命令」的检查（不压缩） | `src-tauri/build.rs:14-38` | 1 |
+| 3 | 4 处 `include_bytes!` 与 `MANIFEST` 改指 `../resources/models-packed/…` | `src-tauri/src/models.rs:44-49,64` | 1 |
+| 4 | 版面模型的 include 改指同一个预压目录 | `src-tauri/src/lib.rs:259` | 1 |
+| 5 | 忽略 `src-tauri/resources/models-packed/`（53 MB 二进制不进 git） | `.gitignore` | 1 |
+| 6 | 新增一条测试：内嵌字节能解压、且解压长度等于清单里写的数（守住「预压产物与清单一致」） | `src-tauri/src/models.rs` 新增 `#[cfg(test)]` | 3 |
 
 ### 1.6 容易错忘漏的地方（≥3）
 
-- <从同类任务的历史 bug 里找的具体坑，不写「注意边界」这种空话>
+- **预压产物被 gitignore ⇒ 新克隆 / 新 worktree 直接编译失败**，而 rustc 报的是 `couldn't read …/models-packed/xxx.zst`，看不出「先跑一次脚本」。步骤 2 的存在性检查就是为这句准备的，报错里必须带可复制的命令。
+- **`models.txt` 的名字格式**是 `<目录名>_<文件名>`（`src-tauri/build.rs:22-23`），`expected_size` 按这个名字查（`src-tauri/src/models.rs:75-82`）。改成别的写法不会编译失败，只会让 `ensure_bundled` 查不到大小 ⇒ 每次启动都重新解压 53 MB 落盘，表现为「启动慢了几秒」而没人联想到构建脚本。
+- **删掉 `cargo:rerun-if-changed=resources/models` 之后，换模型不会被 cargo 发现**：必须靠脚本的幂等 + 步骤 2 的存在性检查兜住，否则会用上旧的预压产物，而现象是「模型换了但识别结果没变」。
+- **`dict.bin` 走的是直接 include（`src-tauri/src/models.rs:57-58`）**，不是 `OUT_DIR`；别顺手把 `resources/models/` 一起忽略或搬走。
+- **安卓目标走同一套 include**（`Cargo.toml:34-38` 只按 `target_os` 换 `ort` 的 feature，不换模型来源），所以任何 `tauri android build` 之前预压产物必须已存在。
+- **别在 `build.rs` 里顺手做重活**（比如再算一次 sha256 校验 53 MB）：那正是这次要挪走的东西，挪出去又被加回来就等于没改。
 
 ### 1.7 验收指标
 
 | # | 指标 | 来源 | 判定方式 | 前提 | 拍板 |
 |---|---|---|---|---|---|
-| 1 | <一句话，可判真假> | [→ 用户原话 …] | `<命令>` / `<截图>` | <版本 / 网络 / 端口 / 硬件> | <用户 + 日期 / 未拍板> |
+| 1 | 干净 target 上 `cargo test --no-run -j 1` 的墙钟耗时 ≤ 基线 × 0.5 | [→ 用户原话 2026-12-13T09:50] | `$sw=[Diagnostics.Stopwatch]::StartNew(); cargo test --manifest-path src-tauri/Cargo.toml --no-run -j 1; $sw.Stop(); "WALL_SECONDS=" + [int]$sw.Elapsed.TotalSeconds`，贴 `WALL_SECONDS` 与基线并排 | Windows x64；sccache 已配置且缓存热（与基线同条件）；模型与图标已就位；无其他 cargo 进程；`-j 1` | 未拍板 |
+| 2 | 构建期不再压缩模型：`src-tauri/build.rs` 里没有 `encode_all` | [→ 用户原话 2026-12-13T09:50] | `Select-String -Path src-tauri/build.rs -Pattern 'encode_all'` 无输出 | 无 | 未拍板 |
+| 3 | `cargo clean` 之后构建不再重压模型：预压产物的 `LastWriteTime` 在构建前后不变 | [→ 用户原话 2026-12-13T09:50] | 构建前后各跑一次 `(Get-Item src-tauri/resources/models-packed/*.zst).LastWriteTime`，两次输出相同 | 预压产物已生成 | 未拍板 |
+| 4 | 运行时行为不回退：内嵌模型仍能落盘并被定位（两档都跑） | [→ 用户原话 2026-12-13T09:50] | `cargo test --manifest-path src-tauri/Cargo.toml --test ocr_models -j 1` → `test result: ok`，exit 0 | 模型已就位 | 未拍板 |
+| 5 | 内嵌字节与清单一致：每条预压产物的解压长度等于 `models.txt` 里写的数 | [→ 用户原话 2026-12-13T09:50] | `cargo test --manifest-path src-tauri/Cargo.toml --lib -j 1` → `test result: ok`，exit 0 | 模型已就位 | 未拍板 |
 
-准入见 `references/contracts.md` §二。**未被拍板的不算验收**；删掉它不影响任何一行验收的功能，不许加。
+第 1 条有两种口径，请用户选一个：
+
+- **(a) 结果口径**：干净 target 上总耗时 ≤ 基线 × 0.5。按实测，只有方案 B 那一档（动 63% 那部分）够得着；方案 A 一定会红。
+- **(b) 去重口径**：干净构建不再重压模型（第 2、3 条守这条），总耗时下降不作阈值，只记录数字。
+
+选 (a) 就要换方案；选 (b) 则方案 A 就够。两种都不能由实现方自己挑，也不能事后按实测结果倒推一个宽松阈值。
+
+这一整张表都要用户逐条拍板，未拍板的不算验收。
 
 ### 1.8 参考与交付
 
-- 参考文档：<路径 + 为什么读>
-- 交付物：<产物清单：代码 / 测试 / 文档；外观任务加截图>
+- 参考文档：
+  - `.docs/subagent-overlay.md` 的「热区」「已知陷阱」「编译加速现状」三节 —— 决定哪些文件禁止触碰、基线数字从哪来；
+  - `src-tauri/build.rs`、`src-tauri/src/models.rs`、`src-tauri/src/lib.rs:240-270` —— 三处要改的点；
+  - `.docs/tasks/model-switch-slow.md` —— 同一片代码（`models.rs` 的落盘与清单）上一轮的处理方式，避免重复踩坑。
+- 交付物：`src-tauri/build.rs`、`src-tauri/src/models.rs`、`src-tauri/src/lib.rs`、`scripts/prepack-models.mjs`、`.gitignore`、一条新测试；以及 §2.8 的验收实测输出（计时脚本输出 + 两次构建的对比）。无外观改动，无截图。
 
 ---
 
@@ -136,108 +197,3 @@ lead 的提议（**未经用户逐条批准，需走 §1.7 拍板**）：
 |---|---|---|
 
 ### 2.3 门禁输出
-
-```
-$ <命令>
-<最后一行>
-exit <code>
-```
-
-### 2.4 设计一致性（有设计稿时）
-
-<!-- 这张表来自 §五 的看图助手（≤10 行那张）；图片不进 owner 上下文。
-     不一致的项自己先修，修完重拍受影响的状态、再问一次。不拼并排图。 -->
-
-| 项 | 设计件 | 实现 | 状态 |
-|---|---|---|---|
-
-截图（各自一张，供审核者分别看）：
-- 设计件渲染：`<worktree>/.dsh-tmp/fast-build/evidence/design.png`
-- 实现：`<worktree>/.dsh-tmp/fast-build/evidence/after-<state>.png`
-
-### 2.5 自审（T2/T3 八条；T1 只做 1/5/6）
-
-> 级别：<T1 / T2 / T3>　跳过：<I0、规划批准、C3–C6…，附理由；外观批准不在可跳项里>
-
-1. 变异：<变异 / 期望红 / 实际红在哪条>
-2. 接线：<哪一行，删掉哪条测试红>
-3. 用例名 vs 断言：<…>
-4. 注释 vs 事实：<grep 了什么>
-5. 静默路径：<失败时用户看到什么>
-6. 最薄弱的一处：<如实写>
-7. 边界：<reach-in / 重构触发 / 格式三件 / 越界申报>
-
-### 2.6 顺带发现（不在本支修）
-
-- <…>
-
-### 2.7 收尾证据
-
-```
-# POSIX
-$ ps -eo pid,ppid,args | grep -E '<测试/构建/浏览器进程名>'
-# PowerShell
-$ Get-CimInstance Win32_Process | Where-Object CommandLine -match '<同上>'
-<输出：应只有这条命令自己>
-```
-
-### 2.8 验收对照
-
-<!-- owner 写，G2 报告前必须填完。§1.7 有几条这里就有几行；编号与指标原文照抄，不重新措辞。 -->
-
-| # | 指标（抄 §1.7） | 判定方式实测 | 结果 |
-|---|---|---|---|
-| 1 | <同 §1.7 原文> | `<命令>` → `<最后一行>`，exit <code> | 达成 |
-
-结果只许四种：**达成 / 未达成 / 没法验 / 不适用**。
-没法验写清缺什么前提（网络、端口、设备、系统时间）；不适用写清哪条需求被用户撤了。
-「跑过了」「应该没问题」不算实测——要命令、要最后一行输出、要截图路径。
-
----
-
-## §3 审查意见
-
-<!-- owner 写标题：`## §3 审查意见（审核者 <标识>）`（T1 写 `## 审查（审核者 <标识>）`）——
-     合并提交的 `Review:` 从这里抄，是审核者的会话 id，不是审核提交号。
-     审核者写下面各轮，逐条编号，四要素：位置 / repro / 期望 / 实际（+影响）。 -->
-
-### 3.1 第 1 轮
-
-```
-F1(P0) <file:line> | repro: <命令/测试> | 期望: <…> | 实际: <…> | 影响: <用户会怎样>
-```
-
-没有 finding 就写「无」。判定：<可合并 / 需修>（不要预填一个结论；预填的 finding 和结论会被当成真的读）
-
----
-
-## §4 修复记录
-
-<!-- owner 写。对每条 finding 的回应。 -->
-
-| F | 改了什么 | 钉住它的测试 | 变异证据 |
-|---|---|---|---|
-
----
-
-## §5 收尾
-
-<!-- lead 写。 -->
-
-- 闸口记录：<G1 通过 … G3 第 n 轮可合并>
-- 裁定：<偏离申报 / 越界 / 无>
-- 合并：`<commit>`，`Review: <审核者标识，从 §3 标题抄：优先会话 id，否则 名字@时间>`
-- 合并后门禁：<绿 / 红 + 处置>
-- 验收：<n>/<n> 达成（未达成的照抄 §2.8；用户接受了的写「用户接受第 k 条未达成」）
-- 清理：worktree 的 `git status --porcelain` 为空 → `git worktree remove` → `git branch -d`，附 list 输出
-- 遗留：<进队列的编号 + 去向>
-
-### 交接块（lead 换人/上下文耗尽时接这五行）
-
-```
-停在：<G2 第 3 步 / G3 待复审>
-已批：<设计锁 hash 与批准时间>
-未做：<下一步动作，一条命令>
-勿动：<本任务禁区>
-文档：.docs/tasks/fast-build.md §0–§5
-```
