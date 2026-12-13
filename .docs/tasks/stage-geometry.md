@@ -377,15 +377,20 @@ F3(P3) 已声明、留给用户裁定的现象：拖动中图片区与抽屉之�
 
 ## §5 收尾
 
-<!-- lead 写。 -->
+- 闸口记录：G0 建档 `1bf548f`（§0 用户原话）→ 用户 20:27 补公式原话（`a4d9ae7`）→ §1 定稿 `ba669f0`、按 20:5x 口径重写 `6a47892`、垫层方案实测 `c30ce49`（闸门 exit 0）→ 用户 21:0x「批准那6条验收」→ 实现 `1eb8d84` → 审核 `reviewer-stage-geometry@2026-12-13T21:45+08:00` 判**可合并**（P0 0 / P1 0 / P2 0 / P3 3）→ §4 回应 `eac4c37` → §2.8 第 6 行补结果 `1906a11`。
+- 裁定：① 用户 20:5x 更正「min 里的结果区 = 拖动中的实时抽屉高」，`mobile-fixes` §2.8 第 3、4 条**均保留**，本支原「推翻第 3 条」作废；② 用户 20:58 提的「图片区与选图区之间塞 0 高容器」被采纳为实现（弹性垫层 `base-pad`），替代原计划的静态遮盖层与绝对定位；③ 用户 2026-12-13T22:0x 对「拖动中一帧页面底色缝（30px）」答「没感觉到」，接受，**不扩范围**到 `src/components/Sheet.tsx`；④ 无其它偏离、无越界。
+- 合并：`90a5500`（`--no-ff`），`Review: reviewer-stage-geometry@2026-12-13T21:45+08:00`
+- 合并后门禁（主干实测）：`npm test` 35 files / **261 tests passed**、`npx tsc --noEmit` exit 0、`npx playwright test` **2 passed**、`cargo test --manifest-path src-tauri/Cargo.toml --test merge -j 1` **2 passed**。全绿。
+- 验收：**6/6 达成**（§2.8 六行逐行「达成」，真机 `3460316519002W0` 实测：内容区 720 / 导入面板 369 / 抽屉 512 / 封顶线 431）。
+- 清理：worktree `git status --porcelain` 为空、无 junction → `git worktree remove F:\programing\ocr2_wt\stage-geometry` → `git branch -d task/stage-geometry`（was `1906a11`）。`git worktree list`：
 
-- 闸口记录：<G1 通过 … G3 第 n 轮可合并>
-- 裁定：<偏离申报 / 越界 / 无>
-- 合并：`<commit>`，`Review: <审核者标识，从 §3 标题抄：优先会话 id，否则 名字@时间>`
-- 合并后门禁：<绿 / 红 + 处置>
-- 验收：<n>/<n> 达成（未达成的照抄 §2.8；用户接受了的写「用户接受第 k 条未达成」）
-- 清理：worktree 的 `git status --porcelain` 为空 → `git worktree remove` → `git branch -d`，附 list 输出
-- 遗留：<进队列的编号 + 去向>
+```
+F:/programing/ocr2                    90a5500 [main]
+F:/programing/ocr2_wt/theme-contrast  abdb156 [task/theme-contrast]
+F:/programing/ocr2_wt/zoom-input      2259132 [task/zoom-input]
+```
+
+- 遗留：① 快拖时仍有一帧页面底色的缝（30px 位移时 30px 宽，不含选图区像素），用户已接受；要彻底消掉须动 `src/components/Sheet.tsx` 让图片区高与抽屉位移同帧写入，属另一次改动。② 静默路径「导入面板量不到高 ⇒ 封顶失效」（此时回到旧行为，不报错）；现有实现每帧量，但无兜底。③ jsdom 测不到真实 flex 几何，三条测试只钉「喂进去的值与接线」，几何真值由真机探针证明（审核已复跑）。
 
 ### 交接块（lead 换人/上下文耗尽时接这五行）
 
