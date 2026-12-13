@@ -405,7 +405,7 @@ $ Select-String -Path src/App.tsx -Pattern '<CameraView'
 
 ### 4.3 第 3 轮（全量门禁 `style-guard` 红）
 
-**失败**：合并后在主干跑全量，`src/lib/style-guard.test.ts` 报 3 条——`components/CameraView.tsx:93 数字+px = 18`、`= 106`、`components/TopBar.tsx:68 数字+px = 20`。
+**失败**：合并后在主干跑全量，`src/lib/style-guard.test.ts` 报 3 条，都在 `components/CameraView.tsx` 第 93 行与 `components/TopBar.tsx` 第 68 行——命中的值是 `18`、`106`、`20`。
 
 **根因**：那三处命中全在**注释**里（`2.25μ = 18px`、`= 106px`、`= 20px`）。守卫扫的是 `sx={…}` 块内的整行文本，注释里的「数字紧跟 px」也算；我的代码本身写的是 `${… + 20}px` 这种，`\d+px` 匹配不到。验收时只跑了四个相关测试文件，没跑全量，所以漏了。
 
@@ -423,5 +423,7 @@ $ Select-String -Path src/App.tsx -Pattern '<CameraView'
 **分支形状（这一步是必要的，否则合并会丢用例）**：主干对我的改动执行过 revert，于是相对 merge base（`cdd793b`）我的测试看起来「没改过」，而主干删了它们——普通 merge 会按「删除优先」把我新增的用例丢掉。我试合并验证过：那样合出来是 237 条、7 条红（`CameraView` 的 4 条 + `shell` 的 3 条，因为组件要 `insets` 而测试是旧的）。
 
 所以我把分支内容重放到 `main` 之上：`git checkout -B task/safe-area main` + 从备份取回我改的 9 个文件 + `src/App.tsx` 手工合入我那 3 行（保留 rotation-layout 的 `importEl` 改动），原分支留了 tag `backup-safearea`。现在 `task/safe-area` = main + 1 个提交，可 ff 合并。
+
+顺带说明：§1.2 里那条 `grep -n "px: 2.5"` 的输出（第 64 行）是规划时的事实，改成 μ 之后这行已不存在（现在是 `TopBar.tsx` 第 70、71 行的 `theme.spacing`）；§1 作为规划件保留原样，以这条说明为准。
 
 重放时还发现一个问题并已避开：`src/integration/layout.test.tsx` 在主干被 `rotation-layout` 加了一条用例（竖屏→横屏→竖屏），我第一版整文件覆盖把它弄丢了（247 变 246）；已改成「以主干版本为底 + 加我这两条 + 越界断言补左右」，现在两条都在。
