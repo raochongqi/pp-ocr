@@ -42,6 +42,28 @@ describe("三种视口的布局算式（设计稿 §5.4 / §1.2）", () => {
     expect(style.paddingRight).toBe("16px");
   });
 
+  it("横屏三键（右侧系统栏 48）：顶栏内容右内边距 68、内容区右内边距 48", async () => {
+    setEnv(915, 412, ANDROID_UA);
+    getBackend().tauri = true;
+    getBackend().systemInsets.mockResolvedValue({ top: 24, bottom: 0, left: 0, right: 48 });
+    renderApp();
+    const toolbar = await screen.findByTestId("topbar-toolbar");
+    await waitFor(() => expect(getComputedStyle(toolbar).paddingRight).toBe("68px"));
+    expect(getComputedStyle(toolbar).paddingLeft).toBe("20px");
+    expect(getComputedStyle(screen.getByTestId("content")).paddingRight).toBe("48px");
+  });
+
+  it("横屏反向（导航条在左侧 48）：顶栏左内边距 68，右侧回到 20", async () => {
+    setEnv(915, 412, ANDROID_UA);
+    getBackend().tauri = true;
+    getBackend().systemInsets.mockResolvedValue({ top: 24, bottom: 0, left: 48, right: 0 });
+    renderApp();
+    const toolbar = await screen.findByTestId("topbar-toolbar");
+    await waitFor(() => expect(getComputedStyle(toolbar).paddingLeft).toBe("68px"));
+    expect(getComputedStyle(toolbar).paddingRight).toBe("20px");
+    expect(getComputedStyle(screen.getByTestId("content")).paddingLeft).toBe("48px");
+  });
+
   it("insets 越界（bottom 4000）时容器 padding 也不采信：16 而不是 4000", async () => {
     setEnv(360, 800, ANDROID_UA);
     getBackend().tauri = true;
@@ -53,7 +75,11 @@ describe("三种视口的布局算式（设计稿 §5.4 / §1.2）", () => {
     expect(style.paddingBottom).toBe("0px");
     expect(style.paddingRight).toBe("0px");
     // 顶栏也不能吃未采信的 top：盒子高 = 内容高 48 + 采信后的 0
-    expect(getComputedStyle(screen.getByTestId("topbar-toolbar")).minHeight).toBe("48px");
+    const toolbar = getComputedStyle(screen.getByTestId("topbar-toolbar"));
+    expect(toolbar.minHeight).toBe("48px");
+    // 未采信的左右同样不能进内边距：越界时顶栏回到两侧各 20
+    expect(toolbar.paddingLeft).toBe("20px");
+    expect(toolbar.paddingRight).toBe("20px");
   });
 
   it("Android 报来 24 / 48 时：内容区 728，抽屉 485、取景区 195，顶栏被上边距撑到 72", async () => {
