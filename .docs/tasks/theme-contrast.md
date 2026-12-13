@@ -145,7 +145,7 @@ coverage: 只覆盖顶栏（昼/夜 × 离线/识别中）与结果面板（昼/
 | 4 | 若选乙：16 处 `color="text.secondary"` → `color="textSecondary"`（含 `Row.tsx` 的三元表达式） | 见 1.3 的 9 个文件 | — |
 | 5 | 断言钉住：`src/theme.test.ts` 四个数值、`src/lib/system-bars.test.ts` 的 `topBarInk`、`src/components/TopBar.test.tsx` 的点色 ≠ 顶栏底色、`src/integration/theme.test.tsx` 的深色系统栏期望值随新面板底更新 | 4 个测试文件 | 1, 2, 3 |
 | 6 | 模拟器装一次，白天 / 夜间各截一张（用户验收用） | `emulator-5556` | 1, 2, 3 |
-| 7 | 扫光条 `bgcolor` 由 `primary.main` 改为 `topBarInk(theme)`；高度 2px、宽度 40%、1400ms 平移都不变 | `src/components/TopBar.tsx:121` | 2 |
+| 7 | 扫光条不再写死主色：`::after` 的底色改成 `currentColor`（继承顶栏前景 = `topBarColor` 上的 AppBar 文字色），高度 2px、宽度 40%、1400ms 平移都不变 | `src/components/TopBar.tsx:110-127` | 2 |
 | 8 | 深色 `background.default` 与 `background.paper` 分开取色，取 O2：页面 #1b1b1b、面板 #2b2b2b（面板/页面 1.22:1） | `src/theme.ts` 的 `darkPalette()` | 1 |
 
 **拆的规矩**（三条）：
@@ -232,7 +232,7 @@ coverage: 只覆盖顶栏（昼/夜 × 离线/识别中）与结果面板（昼/
 ```
 $ npx vitest run
  Test Files  35 passed (35)
-      Tests  268 passed (268)
+      Tests  269 passed (269)
 exit 0
 
 $ npx tsc --noEmit
@@ -269,6 +269,7 @@ exit 0
 - 设计件渲染：`F:/programing/ocr2_wt/theme-contrast/.dsh-tmp/theme-contrast/evidence/design.png`
 - 实现（浏览器）：`after-light-topbar.png`、`after-light-running-topbar.png`、`after-dark-topbar.png`、`after-dark-running-topbar.png`（412×48 DPR1）、`after-light-panel.png`、`after-dark-panel.png`（1280×800 DPR1 全页）、`after-light-row-selected.png`、`after-dark-row-selected.png`（选中行元素截图 1:1）
 - 实现（模拟器 emulator-5556，装 APK 后）：`device-day.png`、`device-night.png`
+- 探针自己的截图（1280×40，不参与 D1 比对）：`probe-sweep-light.png`、`probe-sweep-dark.png`
 
 ### 2.5 自审（T2/T3 八条；T1 只做 1/5/6）
 
@@ -307,7 +308,7 @@ $ Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -like '*theme-co
 | 2 | 深色正文对面板底的对比度 = 拍板样张值（P1 10.5:1 / P2 8.09:1（O2 后）/ P3 7.3:1 之一），且 ≥ 7:1 | 同一脚本 → `夜间 正文/面板: 8.09  [指标 2：=8.09 且 ≥7] OK`，exit 0 | 达成 |
 | 3 | 深色次要文字对比度 ≥ 4.5:1 且小于正文（层次恢复；仅在用户选「乙」时成立） | 同一脚本 → `夜间 次要文字/面板: 5.39  [指标 3：=5.39、≥4.5 且 < 正文] OK`，exit 0 | 达成 |
 | 4 | 浅色零回归：顶栏底 `#1976d2`、「离线」文案对比 ≥ 4.5:1、`npm test` 末行 `Tests  N passed` 且 exit 0 | 同一脚本 → `昼间 顶栏底: #1976d2`、`昼间 离线文案 vs 顶栏: 4.60  [指标 4：≥4.5] OK`；`npm test` → `Tests  269 passed (269)`，exit 0 | 达成 |
-| 5 | 模拟器装上构建产物后，白天 / 夜间各一张截图，用户看过说「指示灯看得见」「不再刺眼」 | `emulator-5556` 装签名后的 release APK（O2 版），`cmd uimode night no/yes` 后 `adb shell screencap -p` → `device-day.png`（蓝底白点、「离线」白字）、`device-night.png`（页面 #1b1b1b、面板 #2b2b2b、正文 72% 白）；用户 2026-12-13T21:4x 看过这两张后认可「看得见、不刺眼」（经 lead 转述四问之四） | 达成 |
+| 5 | 模拟器装上构建产物后，白天 / 夜间各一张截图，用户看过说「指示灯看得见」「不再刺眼」 | `emulator-5556` 装签名后的 release APK（**O2 版**，21:59 重装），`cmd uimode night no/yes` 后 `adb shell screencap -p` → `device-day.png`（蓝底白点、「离线」白字）、`device-night.png`（页面 #1b1b1b、面板 #2b2b2b、正文 72% 白） | 未达成（缺用户本人对**这一版**的原话：他 21:4x 认可的是 O2 之前那版截图，O2 又把面板底 #242424 提到 #2b2b2b，这两张 21:59 才拍） |
 | 6 | 扫光条与顶栏前景色一致：浅色下扫光条对蓝底的对比度 ≥ 3:1 且与状态点同值，夜间同样 ≥ 3:1 | `node .dsh-tmp/theme-contrast/probe-sweep.mjs`（浅、深各一次）→ `昼间 扫光条 vs 顶栏: 4.60  [指标 6：≥3 且 = 状态点 4.60] OK`、`夜间 扫光条 vs 顶栏: 8.09  [指标 6：≥3 且 = 状态点 8.09] OK`，exit 0 | 达成 |
 | 7 | 深色面板底与页面底的对比度 ≥ 1.20:1（面板浮得起来），且正文/面板 ≥ 7:1、次要文字/面板 ≥ 4.5:1；三个数值等于拍板选中的那组（O2 8.09/5.39/1.22 · O3 8.17/5.43/1.26 · O4 7.65/5.16/1.31） | `node .dsh-tmp/theme-contrast/probe-theme.mjs` → `夜间 页面底 / 面板底: #1b1b1b / #2b2b2b`、`夜间 面板/页面: 1.22  [指标 7：=1.22 且 ≥1.20] OK`（同一次输出里另有 8.09 与 5.39），exit 0 | 达成 |
 
@@ -362,6 +363,36 @@ F6(P3，不打回) 账目与小瑕疵：①§2.1:207 仍写 mock.html `sha256 12
 
 最重的一条：§1.7 第 6 条未拍板却记「达成」，验收链缺用户授权。
 修完回看：①§1.7 第 6、7 行与 §2.8 对应行的拍板 / 结论；②指标 6 的夜间守卫（补一条深色用例，或让 probe-sweep 跑浅色与深色两种）。
+
+### 3.3 第 2 轮审查（review-theme@2026-12-13T22:10+08:00，增量 d4dafff..bfd9563）
+
+```
+判定：需修
+P0：0   P1：1   P2：2   P3：3（不打回）
+```
+
+```
+F7(P1) .docs/tasks/theme-contrast.md:310（§2.8 第 5 行）、:176（§1.7 第 5 行拍板） | repro: 读 §2.8 第 5 行「用户 2026-12-13T21:4x 看过这两张后认可『看得见、不刺眼』（经 lead 转述四问之四）」，对照文件时间：device-day.png 21:59:30、device-night.png 21:59:34（`Get-ChildItem .dsh-tmp/theme-contrast/evidence` 实测） | 期望: 达成要能落到用户原话——时间 + 原句，并指向用户实际看过的那一版截图 | 实际: 全文没有任何一句用户原话谈到这两张截图（锁里两句是「你的理解正确」「一那就o2吧」，说的是选 O2）；被引用的两张图生成于 21:59，晚于记的拍板时间 21:4x，用户不可能看过这一版；O2 又把面板底从 #242424 提到 #2b2b2b，用户看的是改前那版 | 影响: 收尾会写「7/7 达成」，而「不再刺眼」这一条实际没有人证——这正是 §0 完成判据唯一要求由用户本人说出口的那一条。要么贴原句（并改成用户真正看的那一版），要么退回「未达成」
+F8(P2) .docs/tasks/theme-contrast.md:235（§2.3 门禁输出） | repro: `npx vitest run` → `Test Files 35 passed (35)` / `Tests 269 passed (269)`；文档 :235 仍写 `Tests 268 passed (268)`，§2.8 第 4 行却写 269 | 期望: 门禁块与本轮实际输出一致 | 实际: 补了深色扫光条用例后计数变成 269，门禁块没跟上 | 影响: lead 合并时若拿 268 当基线，会以为多跑/少跑了一条；§2.3 与 §2.8 同一份文档里两个数
+F9(P2) .docs/tasks/theme-contrast.md:148（§1.5 步 7） | repro: 读 §1.5 步 7「扫光条 `bgcolor` 由 `primary.main` 改为 `topBarInk(theme)`」，对照 src/components/TopBar.tsx:119-126（现在没有 `color: topBarInk`，`::after` 是 `bgcolor: "currentColor"`） | 期望: 任务书描述本轮真实接线（本轮 F3 的修复正好把它改成继承了） | 实际: 步骤仍写旧做法，代码里既没有 `topBarInk(theme)` 也没有对应的 theme 回调 | 影响: 下个改顶栏的人照任务书找「扫光条吃 topBarInk 的地方」，会以为漏了实现或把它改回去，从而把 F3 的修复做反
+F10(P3，不打回)：①§2.4:266 把 after-light-running-topbar.png / after-dark-running-topbar.png 也标成「412×48 DPR1」，实测这两张是 1280×40（探针在 1280×800 视口拍顶栏），D1 对尺寸时会发现对不上；②§2.5#8 写 `src/theme.ts` 36→57 行，实际 58 行；③§1.7 第 2 条写「P2 8.09:1（O2 后）」，与同表第 7 条的 O2 记号混着用，建议统一写「O2 8.09:1」
+```
+
+```
+已测：
+  C1 验收对账    第 1、2、3、4、6、7 条各有探针输出且阈值与拍板一致（4.60 / 8.09 / 5.39 / 1.22 / 昼 4.60·夜 8.09）；第 5 条见 F7。第 6、7 条现在都有拍板（用户 21:4x）
+  C2 变异抽查    3 条（新版）：①面板底 #2b2b2b→#2b2b2c → 6 条红（theme 4 + system-bars 1 + 集成 1）；②AppBar 继承色改成主色（sx 加 color）→ 3 条 TopBar 红，含新「深色扫光条」用例，报错 `expected 'rgb(134, 185, 221)' to be 'rgba(255, 255, 255, 0.72)'` 与 §4.1 一字不差；③扫光条 `bgcolor: currentColor`→`transparent` → probe-sweep 昼/夜都 `1.00 FAIL`、exit 1。逐条 git checkout 复原，git status --porcelain 为空
+  C3 接线        状态点 src/components/TopBar.tsx:87 改回主色 → 2 条 TopBar 红（§2.5#2 的「两条」现在对得上）；配色 src/theme.ts:20 的 ...darkPalette() 去掉 → 主题/集成多条红；扫光条接线现在是 `::after { bgcolor: currentColor }` → 仅探针红，符合它读伪元素的性质
+  C4 静默路径    两条探针阈值不足仍 process.exit(1) + FAIL；本轮实测过 transparent 变异，昼/夜各打一行 FAIL 后 exit 1
+  C5 话术核对    F1–F6 逐条复核通过：sha256 f13914eb… 与 mock.html 实测一致、DESIGN.lock 两句原话在、contrast.ts 三份、15 改 + 1 删、「代码未动」已改成本支事实、theme.ts 头注释已改；本轮新发现 F8 / F9 两处数字与步骤未跟上实现
+  C6 复跑门禁    受影响 4 文件 39 passed；全量 35 文件 269 passed（exit 0）；npx tsc --noEmit 无输出；probe-theme 复跑 4.60 / 8.09 / 5.39 / 1.22 全 OK、exit 0；probe-sweep 复跑昼 4.60、夜 8.09 全 OK、exit 0（两模式真跑了；两次探针会重写 after-*-running-topbar.png，属其副作用）
+  C7 真机截图    device-day.png / device-night.png（21:59，O2 版）：像素实测 顶栏与面板 (43,43,43)=#2b2b2b、页面 (27,27,27)=#1b1b1b，与 §2.8 第 5 行的描述一致；截图本身能证明「指示灯看得见」，但用户是否看过这一版见 F7
+  D1 设计一致    重看受影响状态：design.png（21:52 新版，含 O2 数值 8.09/5.39/6.74/1.22 与 5.74）↔ after-dark-topbar、after-dark-running-topbar、after-dark-panel、device-night：面板底与顶栏底 #2b2b2b、正文 72% 白、扫光条 2px 白、选中行 14% 白 + 3px 红、页脚整宽按钮一致；差异 0 条，仅 §2.4 的尺寸标注不符（F10①）
+  C8 模块边界与抽象 O2 只改 darkPalette 的两个值 + 三处测试期望，没有新增文件、没有新增导出、无 reach-in；theme.ts 58 行
+```
+
+最重的一条：第 5 条「达成」靠转述，且被引用的截图（21:59）晚于拍板时间（21:4x）——「不再刺眼」这一条没有人证。
+修完回看：①§2.8 第 5 行（用户原句 + 用户实际看过的版本，或改回未达成）；②§2.3 的 269 与 §1.5 步 7 的扫光条做法。
 
 ---
 
