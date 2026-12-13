@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>变体 A · 满幅白底，圆角 15.6%，字形不动</title>
+<style>
+/* 只画「应用图标」这一块，不画应用界面。 */
+*{box-sizing:border-box}
+body{margin:0;padding:28px 32px 60px;background:#fff;color:#1b1b1b;
+  font:14px/1.6 "Segoe UI","Microsoft YaHei",system-ui,sans-serif}
+h1{font-size:19px;margin:0 0 8px;font-weight:600}
+p.lead{margin:0 0 6px;color:#4a4a4a;max-width:76ch}
+p.small{margin:0 0 24px;color:#8a8a8a;font-size:12px;max-width:84ch}
+h2{font-size:12px;letter-spacing:.1em;color:#8a8a8a;margin:36px 0 12px;font-weight:600}
+.row{display:flex;gap:20px;flex-wrap:wrap;align-items:flex-start}
+.tile{display:flex;flex-direction:column;gap:8px}
+.box{width:300px;height:300px;display:flex;align-items:center;justify-content:center;
+  gap:24px;border-radius:8px}
+.cell{display:flex;flex-direction:column;align-items:center;gap:12px}
+.lab{font-size:11px;letter-spacing:.06em;color:#9a9a9a}
+.cap{font-size:12px;color:#8a8a8a}
+.strip{padding:14px 22px;border-radius:8px;margin-bottom:6px}
+.grp{display:flex;align-items:flex-end;gap:18px}
+.k{font-size:11px;letter-spacing:.08em;color:#8a8a8a;display:block;margin:0 0 10px}
+.sz{display:flex;flex-direction:column;align-items:center;gap:8px}
+.sz span{font-size:10px;color:#9a9a9a}
+.bg-white{background:#ffffff;outline:1px solid #e8e8e8}
+.bg-light{background:#f3f3f3}
+.bg-dark{background:#202020}
+.bg-darker{background:#121212}
+.bg-light .k,.bg-light .sz span,.bg-light figcaption{color:#8a8a8a}
+.bg-dark .k,.bg-dark .sz span{color:#9a9a9a}
+.bg-darker .k,.bg-darker .sz span{color:#9a9a9a}
+.zoomrow{display:flex;gap:48px;align-items:flex-start;padding:16px 22px;border-radius:8px;flex-wrap:wrap}
+.zoomcell{margin:0;display:flex;flex-direction:column;align-items:center;gap:10px}
+figcaption{font-size:11px;color:#9a9a9a;letter-spacing:.06em}
+table{border-collapse:collapse;font-size:12px;margin-top:6px}
+th,td{border:1px solid #e6e6e6;padding:5px 12px;text-align:left;vertical-align:top}
+th{background:#fafafa;font-weight:600;color:#555}
+td:first-child{color:#555;white-space:nowrap}
+.two{display:grid;grid-template-columns:max-content max-content;gap:22px 44px;align-items:end;justify-content:start}
+</style>
+</head>
+<body>
+<h1>变体 A · 满幅白底，圆角 15.6%，字形不动</h1>
+<p class="lead">白底铺满画布，四角切圆角（半径 = 边长的 15.6%）。字形位置与大小和现状完全相同，小尺寸下最不容易糊。</p>
+<p class="small">页面上只画图标这一块，不画应用界面。浏览器缩放到 100% 看第二行的真实像素；底色取的是 Windows 任务栏的浅色 / 深色、深色应用底与纯白。</p>
+<h2>一、四种容器底色（每枚 128 px，左现状、右本变体）</h2>
+<div class="row">
+  <div class="tile"><div class="box bg-white">
+    <div class="cell"><svg viewBox="0 0 1024 1024" width="128" height="128" style="display:block" xmlns="http://www.w3.org/2000/svg"><path fill="#107CEE" d="M130.112 669.76v222.464h224.64V960H64v-290.24h66.112z m828.8 0V960h-293.056v-67.776h226.88v-222.464h66.112zM560.448 243.2l232.64 512h-103.424l-48-106.048H405.504L361.216 755.2H257.792l217.856-512h84.864z m-40.576 135.296L444.16 555.904h155.072l-79.36-177.408zM354.752 64v65.536h-224.64v288.704H64V64h290.752zM960 64v290.24h-66.112V129.536h-227.456V64H960z"/></svg><div class="lab">现状</div></div>
+    <div class="cell"><svg viewBox="0 0 1024 1024" width="128" height="128" style="display:block" xmlns="http://www.w3.org/2000/svg"><rect id="plate" x="0" y="0" width="1024" height="1024" rx="160" ry="160" fill="#FFFFFF"/><path id="glyph" fill="#107CEE" d="M130.112 669.76v222.464h224.64V960H64v-290.24h66.112z m828.8 0V960h-293.056v-67.776h226.88v-222.464h66.112zM560.448 243.2l232.64 512h-103.424l-48-106.048H405.504L361.216 755.2H257.792l217.856-512h84.864z m-40.576 135.296L444.16 555.904h155.072l-79.36-177.408zM354.752 64v65.536h-224.64v288.704H64V64h290.752zM960 64v290.24h-66.112V129.536h-227.456V64H960z"/></svg><div class="lab">A</div></div>
+  </div><div class="cap">#ffffff 纯白</div></div>
+  <div class="tile"><div class="box bg-light">
+    <div class="cell"><svg viewBox="0 0 1024 1024" width="128" height="128" style="display:block" xmlns="http://www.w3.org/2000/svg"><path fill="#107CEE" d="M130.112 669.76v222.464h224.64V960H64v-290.24h66.112z m828.8 0V960h-293.056v-67.776h226.88v-222.464h66.112zM560.448 243.2l232.64 512h-103.424l-48-106.048H405.504L361.216 755.2H257.792l217.856-512h84.864z m-40.576 135.296L444.16 555.904h155.072l-79.36-177.408zM354.752 64v65.536h-224.64v288.704H64V64h290.752zM960 64v290.24h-66.112V129.536h-227.456V64H960z"/></svg><div class="lab">现状</div></div>
+    <div class="cell"><svg viewBox="0 0 1024 1024" width="128" height="128" style="display:block" xmlns="http://www.w3.org/2000/svg"><rect id="plate" x="0" y="0" width="1024" height="1024" rx="160" ry="160" fill="#FFFFFF"/><path id="glyph" fill="#107CEE" d="M130.112 669.76v222.464h224.64V960H64v-290.24h66.112z m828.8 0V960h-293.056v-67.776h226.88v-222.464h66.112zM560.448 243.2l232.64 512h-103.424l-48-106.048H405.504L361.216 755.2H257.792l217.856-512h84.864z m-40.576 135.296L444.16 555.904h155.072l-79.36-177.408zM354.752 64v65.536h-224.64v288.704H64V64h290.752zM960 64v290.24h-66.112V129.536h-227.456V64H960z"/></svg><div class="lab">A</div></div>
+  </div><div class="cap">#f3f3f3 Windows 浅色任务栏</div></div>
+  <div class="tile"><div class="box bg-dark">
+    <div class="cell"><svg viewBox="0 0 1024 1024" width="128" height="128" style="display:block" xmlns="http://www.w3.org/2000/svg"><path fill="#107CEE" d="M130.112 669.76v222.464h224.64V960H64v-290.24h66.112z m828.8 0V960h-293.056v-67.776h226.88v-222.464h66.112zM560.448 243.2l232.64 512h-103.424l-48-106.048H405.504L361.216 755.2H257.792l217.856-512h84.864z m-40.576 135.296L444.16 555.904h155.072l-79.36-177.408zM354.752 64v65.536h-224.64v288.704H64V64h290.752zM960 64v290.24h-66.112V129.536h-227.456V64H960z"/></svg><div class="lab">现状</div></div>
+    <div class="cell"><svg viewBox="0 0 1024 1024" width="128" height="128" style="display:block" xmlns="http://www.w3.org/2000/svg"><rect id="plate" x="0" y="0" width="1024" height="1024" rx="160" ry="160" fill="#FFFFFF"/><path id="glyph" fill="#107CEE" d="M130.112 669.76v222.464h224.64V960H64v-290.24h66.112z m828.8 0V960h-293.056v-67.776h226.88v-222.464h66.112zM560.448 243.2l232.64 512h-103.424l-48-106.048H405.504L361.216 755.2H257.792l217.856-512h84.864z m-40.576 135.296L444.16 555.904h155.072l-79.36-177.408zM354.752 64v65.536h-224.64v288.704H64V64h290.752zM960 64v290.24h-66.112V129.536h-227.456V64H960z"/></svg><div class="lab">A</div></div>
+  </div><div class="cap">#202020 Windows 深色任务栏</div></div>
+  <div class="tile"><div class="box bg-darker">
+    <div class="cell"><svg viewBox="0 0 1024 1024" width="128" height="128" style="display:block" xmlns="http://www.w3.org/2000/svg"><path fill="#107CEE" d="M130.112 669.76v222.464h224.64V960H64v-290.24h66.112z m828.8 0V960h-293.056v-67.776h226.88v-222.464h66.112zM560.448 243.2l232.64 512h-103.424l-48-106.048H405.504L361.216 755.2H257.792l217.856-512h84.864z m-40.576 135.296L444.16 555.904h155.072l-79.36-177.408zM354.752 64v65.536h-224.64v288.704H64V64h290.752zM960 64v290.24h-66.112V129.536h-227.456V64H960z"/></svg><div class="lab">现状</div></div>
+    <div class="cell"><svg viewBox="0 0 1024 1024" width="128" height="128" style="display:block" xmlns="http://www.w3.org/2000/svg"><rect id="plate" x="0" y="0" width="1024" height="1024" rx="160" ry="160" fill="#FFFFFF"/><path id="glyph" fill="#107CEE" d="M130.112 669.76v222.464h224.64V960H64v-290.24h66.112z m828.8 0V960h-293.056v-67.776h226.88v-222.464h66.112zM560.448 243.2l232.64 512h-103.424l-48-106.048H405.504L361.216 755.2H257.792l217.856-512h84.864z m-40.576 135.296L444.16 555.904h155.072l-79.36-177.408zM354.752 64v65.536h-224.64v288.704H64V64h290.752zM960 64v290.24h-66.112V129.536h-227.456V64H960z"/></svg><div class="lab">A</div></div>
+  </div><div class="cap">#121212 深色应用底</div></div>
+</div>
+<h2>二、真实像素：16 / 24 / 32 / 48，不放大</h2>
+<div class="strip bg-light" style="margin-bottom:4px">
+  <div class="two">
+    <div><span class="k">现状</span><div class="grp">
+      <div class="sz"><svg viewBox="0 0 1024 1024" width="16" height="16" style="display:block" xmlns="http://www.w3.org/2000/svg"><path fill="#107CEE" d="M130.112 669.76v222.464h224.64V960H64v-290.24h66.112z m828.8 0V960h-293.056v-67.776h226.88v-222.464h66.112zM560.448 243.2l232.64 512h-103.424l-48-106.048H405.504L361.216 755.2H257.792l217.856-512h84.864z m-40.576 135.296L444.16 555.904h155.072l-79.36-177.408zM354.752 64v65.536h-224.64v288.704H64V64h290.752zM960 64v290.24h-66.112V129.536h-227.456V64H960z"/></svg><span>16</span></div>
+      <div class="sz"><svg viewBox="0 0 1024 1024" width="24" height="24" style="display:block" xmlns="http://www.w3.org/2000/svg"><path fill="#107CEE" d="M130.112 669.76v222.464h224.64V960H64v-290.24h66.112z m828.8 0V960h-293.056v-67.776h226.88v-222.464h66.112zM560.448 243.2l232.64 512h-103.424l-48-106.048H405.504L361.216 755.2H257.792l217.856-512h84.864z m-40.576 135.296L444.16 555.904h155.072l-79.36-177.408zM354.752 64v65.536h-224.64v288.704H64V64h290.752zM960 64v290.24h-66.112V129.536h-227.456V64H960z"/></svg><span>24</span></div>
+      <div class="sz"><svg viewBox="0 0 1024 1024" width="32" height="32" style="display:block" xmlns="http://www.w3.org/2000/svg"><path fill="#107CEE" d="M130.112 669.76v222.464h224.64V960H64v-290.24h66.112z m828.8 0V960h-293.056v-67.776h226.88v-222.464h66.112zM560.448 243.2l232.64 512h-103.424l-48-106.048H405.504L361.216 755.2H257.792l217.856-512h84.864z m-40.576 135.296L444.16 555.904h155.072l-79.36-177.408zM354.752 64v65.536h-224.64v288.704H64V64h290.752zM960 64v290.24h-66.112V129.536h-227.456V64H960z"/></svg><span>32</span></div>
+      <div class="sz"><svg viewBox="0 0 1024 1024" width="48" height="48" style="display:block" xmlns="http://www.w3.org/2000/svg"><path fill="#107CEE" d="M130.112 669.76v222.464h224.64V960H64v-290.24h66.112z m828.8 0V960h-293.056v-67.776h226.88v-222.464h66.112zM560.448 243.2l232.64 512h-103.424l-48-106.048H405.504L361.216 755.2H257.792l217.856-512h84.864z m-40.576 135.296L444.16 555.904h155.072l-79.36-177.408zM354.752 64v65.536h-224.64v288.704H64V64h290.752zM960 64v290.24h-66.112V129.536h-227.456V64H960z"/></svg><span>48</span></div>
+    </div></div>
+    <div><span class="k">A</span><div class="grp">
+      <div class="sz"><svg viewBox="0 0 1024 1024" width="16" height="16" style="display:block" xmlns="http://www.w3.org/2000/svg"><rect id="plate" x="0" y="0" width="1024" height="1024" rx="160" ry="160" fill="#FFFFFF"/><path id="glyph" fill="#107CEE" d="M130.112 669.76v222.464h224.64V960H64v-290.24h66.112z m828.8 0V960h-293.056v-67.776h226.88v-222.464h66.112zM560.448 243.2l232.64 512h-103.424l-48-106.048H405.504L361.216 755.2H257.792l217.856-512h84.864z m-40.576 135.296L444.16 555.904h155.072l-79.36-177.408zM354.752 64v65.536h-224.64v288.704H64V64h290.752zM960 64v290.24h-66.112V129.536h-227.456V64H960z"/></svg><span>16</span></div>
+      <div class="sz"><svg viewBox="0 0 1024 1024" width="24" height="24" style="display:block" xmlns="http://www.w3.org/2000/svg"><rect id="plate" x="0" y="0" width="1024" height="1024" rx="160" ry="160" fill="#FFFFFF"/><path id="glyph" fill="#107CEE" d="M130.112 669.76v222.464h224.64V960H64v-290.24h66.112z m828.8 0V960h-293.056v-67.776h226.88v-222.464h66.112zM560.448 243.2l232.64 512h-103.424l-48-106.048H405.504L361.216 755.2H257.792l217.856-512h84.864z m-40.576 135.296L444.16 555.904h155.072l-79.36-177.408zM354.752 64v65.536h-224.64v288.704H64V64h290.752zM960 64v290.24h-66.112V129.536h-227.456V64H960z"/></svg><span>24</span></div>
+      <div class="sz"><svg viewBox="0 0 1024 1024" width="32" height="32" style="display:block" xmlns="http://www.w3.org/2000/svg"><rect id="plate" x="0" y="0" width="1024" height="1024" rx="160" ry="160" fill="#FFFFFF"/><path id="glyph" fill="#107CEE" d="M130.112 669.76v222.464h224.64V960H64v-290.24h66.112z m828.8 0V960h-293.056v-67.776h226.88v-222.464h66.112zM560.448 243.2l232.64 512h-103.424l-48-106.048H405.504L361.216 755.2H257.792l217.856-512h84.864z m-40.576 135.296L444.16 555.904h155.072l-79.36-177.408zM354.752 64v65.536h-224.64v288.704H64V64h290.752zM960 64v290.24h-66.112V129.536h-227.456V64H960z"/></svg><span>32</span></div>
+      <div class="sz"><svg viewBox="0 0 1024 1024" width="48" height="48" style="display:block" xmlns="http://www.w3.org/2000/svg"><rect id="plate" x="0" y="0" width="1024" height="1024" rx="160" ry="160" fill="#FFFFFF"/><path id="glyph" fill="#107CEE" d="M130.112 669.76v222.464h224.64V960H64v-290.24h66.112z m828.8 0V960h-293.056v-67.776h226.88v-222.464h66.112zM560.448 243.2l232.64 512h-103.424l-48-106.048H405.504L361.216 755.2H257.792l217.856-512h84.864z m-40.576 135.296L444.16 555.904h155.072l-79.36-177.408zM354.752 64v65.536h-224.64v288.704H64V64h290.752zM960 64v290.24h-66.112V129.536h-227.456V64H960z"/></svg><span>48</span></div>
+    </div></div>
+  </div>
+</div><div class="cap" style="margin-bottom:22px">#f3f3f3</div>
+<div class="strip bg-dark" style="margin-bottom:4px">
+  <div class="two">
+    <div><span class="k">现状</span><div class="grp">
+      <div class="sz"><svg viewBox="0 0 1024 1024" width="16" height="16" style="display:block" xmlns="http://www.w3.org/2000/svg"><path fill="#107CEE" d="M130.112 669.76v222.464h224.64V960H64v-290.24h66.112z m828.8 0V960h-293.056v-67.776h226.88v-222.464h66.112zM560.448 243.2l232.64 512h-103.424l-48-106.048H405.504L361.216 755.2H257.792l217.856-512h84.864z m-40.576 135.296L444.16 555.904h155.072l-79.36-177.408zM354.752 64v65.536h-224.64v288.704H64V64h290.752zM960 64v290.24h-66.112V129.536h-227.456V64H960z"/></svg><span>16</span></div>
+      <div class="sz"><svg viewBox="0 0 1024 1024" width="24" height="24" style="display:block" xmlns="http://www.w3.org/2000/svg"><path fill="#107CEE" d="M130.112 669.76v222.464h224.64V960H64v-290.24h66.112z m828.8 0V960h-293.056v-67.776h226.88v-222.464h66.112zM560.448 243.2l232.64 512h-103.424l-48-106.048H405.504L361.216 755.2H257.792l217.856-512h84.864z m-40.576 135.296L444.16 555.904h155.072l-79.36-177.408zM354.752 64v65.536h-224.64v288.704H64V64h290.752zM960 64v290.24h-66.112V129.536h-227.456V64H960z"/></svg><span>24</span></div>
+      <div class="sz"><svg viewBox="0 0 1024 1024" width="32" height="32" style="display:block" xmlns="http://www.w3.org/2000/svg"><path fill="#107CEE" d="M130.112 669.76v222.464h224.64V960H64v-290.24h66.112z m828.8 0V960h-293.056v-67.776h226.88v-222.464h66.112zM560.448 243.2l232.64 512h-103.424l-48-106.048H405.504L361.216 755.2H257.792l217.856-512h84.864z m-40.576 135.296L444.16 555.904h155.072l-79.36-177.408zM354.752 64v65.536h-224.64v288.704H64V64h290.752zM960 64v290.24h-66.112V129.536h-227.456V64H960z"/></svg><span>32</span></div>
+      <div class="sz"><svg viewBox="0 0 1024 1024" width="48" height="48" style="display:block" xmlns="http://www.w3.org/2000/svg"><path fill="#107CEE" d="M130.112 669.76v222.464h224.64V960H64v-290.24h66.112z m828.8 0V960h-293.056v-67.776h226.88v-222.464h66.112zM560.448 243.2l232.64 512h-103.424l-48-106.048H405.504L361.216 755.2H257.792l217.856-512h84.864z m-40.576 135.296L444.16 555.904h155.072l-79.36-177.408zM354.752 64v65.536h-224.64v288.704H64V64h290.752zM960 64v290.24h-66.112V129.536h-227.456V64H960z"/></svg><span>48</span></div>
+    </div></div>
+    <div><span class="k">A</span><div class="grp">
+      <div class="sz"><svg viewBox="0 0 1024 1024" width="16" height="16" style="display:block" xmlns="http://www.w3.org/2000/svg"><rect id="plate" x="0" y="0" width="1024" height="1024" rx="160" ry="160" fill="#FFFFFF"/><path id="glyph" fill="#107CEE" d="M130.112 669.76v222.464h224.64V960H64v-290.24h66.112z m828.8 0V960h-293.056v-67.776h226.88v-222.464h66.112zM560.448 243.2l232.64 512h-103.424l-48-106.048H405.504L361.216 755.2H257.792l217.856-512h84.864z m-40.576 135.296L444.16 555.904h155.072l-79.36-177.408zM354.752 64v65.536h-224.64v288.704H64V64h290.752zM960 64v290.24h-66.112V129.536h-227.456V64H960z"/></svg><span>16</span></div>
+      <div class="sz"><svg viewBox="0 0 1024 1024" width="24" height="24" style="display:block" xmlns="http://www.w3.org/2000/svg"><rect id="plate" x="0" y="0" width="1024" height="1024" rx="160" ry="160" fill="#FFFFFF"/><path id="glyph" fill="#107CEE" d="M130.112 669.76v222.464h224.64V960H64v-290.24h66.112z m828.8 0V960h-293.056v-67.776h226.88v-222.464h66.112zM560.448 243.2l232.64 512h-103.424l-48-106.048H405.504L361.216 755.2H257.792l217.856-512h84.864z m-40.576 135.296L444.16 555.904h155.072l-79.36-177.408zM354.752 64v65.536h-224.64v288.704H64V64h290.752zM960 64v290.24h-66.112V129.536h-227.456V64H960z"/></svg><span>24</span></div>
+      <div class="sz"><svg viewBox="0 0 1024 1024" width="32" height="32" style="display:block" xmlns="http://www.w3.org/2000/svg"><rect id="plate" x="0" y="0" width="1024" height="1024" rx="160" ry="160" fill="#FFFFFF"/><path id="glyph" fill="#107CEE" d="M130.112 669.76v222.464h224.64V960H64v-290.24h66.112z m828.8 0V960h-293.056v-67.776h226.88v-222.464h66.112zM560.448 243.2l232.64 512h-103.424l-48-106.048H405.504L361.216 755.2H257.792l217.856-512h84.864z m-40.576 135.296L444.16 555.904h155.072l-79.36-177.408zM354.752 64v65.536h-224.64v288.704H64V64h290.752zM960 64v290.24h-66.112V129.536h-227.456V64H960z"/></svg><span>32</span></div>
+      <div class="sz"><svg viewBox="0 0 1024 1024" width="48" height="48" style="display:block" xmlns="http://www.w3.org/2000/svg"><rect id="plate" x="0" y="0" width="1024" height="1024" rx="160" ry="160" fill="#FFFFFF"/><path id="glyph" fill="#107CEE" d="M130.112 669.76v222.464h224.64V960H64v-290.24h66.112z m828.8 0V960h-293.056v-67.776h226.88v-222.464h66.112zM560.448 243.2l232.64 512h-103.424l-48-106.048H405.504L361.216 755.2H257.792l217.856-512h84.864z m-40.576 135.296L444.16 555.904h155.072l-79.36-177.408zM354.752 64v65.536h-224.64v288.704H64V64h290.752zM960 64v290.24h-66.112V129.536h-227.456V64H960z"/></svg><span>48</span></div>
+    </div></div>
+  </div>
+</div><div class="cap" style="margin-bottom:22px">#202020</div>
+<div class="strip bg-darker" style="margin-bottom:4px">
+  <div class="two">
+    <div><span class="k">现状</span><div class="grp">
+      <div class="sz"><svg viewBox="0 0 1024 1024" width="16" height="16" style="display:block" xmlns="http://www.w3.org/2000/svg"><path fill="#107CEE" d="M130.112 669.76v222.464h224.64V960H64v-290.24h66.112z m828.8 0V960h-293.056v-67.776h226.88v-222.464h66.112zM560.448 243.2l232.64 512h-103.424l-48-106.048H405.504L361.216 755.2H257.792l217.856-512h84.864z m-40.576 135.296L444.16 555.904h155.072l-79.36-177.408zM354.752 64v65.536h-224.64v288.704H64V64h290.752zM960 64v290.24h-66.112V129.536h-227.456V64H960z"/></svg><span>16</span></div>
+      <div class="sz"><svg viewBox="0 0 1024 1024" width="24" height="24" style="display:block" xmlns="http://www.w3.org/2000/svg"><path fill="#107CEE" d="M130.112 669.76v222.464h224.64V960H64v-290.24h66.112z m828.8 0V960h-293.056v-67.776h226.88v-222.464h66.112zM560.448 243.2l232.64 512h-103.424l-48-106.048H405.504L361.216 755.2H257.792l217.856-512h84.864z m-40.576 135.296L444.16 555.904h155.072l-79.36-177.408zM354.752 64v65.536h-224.64v288.704H64V64h290.752zM960 64v290.24h-66.112V129.536h-227.456V64H960z"/></svg><span>24</span></div>
+      <div class="sz"><svg viewBox="0 0 1024 1024" width="32" height="32" style="display:block" xmlns="http://www.w3.org/2000/svg"><path fill="#107CEE" d="M130.112 669.76v222.464h224.64V960H64v-290.24h66.112z m828.8 0V960h-293.056v-67.776h226.88v-222.464h66.112zM560.448 243.2l232.64 512h-103.424l-48-106.048H405.504L361.216 755.2H257.792l217.856-512h84.864z m-40.576 135.296L444.16 555.904h155.072l-79.36-177.408zM354.752 64v65.536h-224.64v288.704H64V64h290.752zM960 64v290.24h-66.112V129.536h-227.456V64H960z"/></svg><span>32</span></div>
+      <div class="sz"><svg viewBox="0 0 1024 1024" width="48" height="48" style="display:block" xmlns="http://www.w3.org/2000/svg"><path fill="#107CEE" d="M130.112 669.76v222.464h224.64V960H64v-290.24h66.112z m828.8 0V960h-293.056v-67.776h226.88v-222.464h66.112zM560.448 243.2l232.64 512h-103.424l-48-106.048H405.504L361.216 755.2H257.792l217.856-512h84.864z m-40.576 135.296L444.16 555.904h155.072l-79.36-177.408zM354.752 64v65.536h-224.64v288.704H64V64h290.752zM960 64v290.24h-66.112V129.536h-227.456V64H960z"/></svg><span>48</span></div>
+    </div></div>
+    <div><span class="k">A</span><div class="grp">
+      <div class="sz"><svg viewBox="0 0 1024 1024" width="16" height="16" style="display:block" xmlns="http://www.w3.org/2000/svg"><rect id="plate" x="0" y="0" width="1024" height="1024" rx="160" ry="160" fill="#FFFFFF"/><path id="glyph" fill="#107CEE" d="M130.112 669.76v222.464h224.64V960H64v-290.24h66.112z m828.8 0V960h-293.056v-67.776h226.88v-222.464h66.112zM560.448 243.2l232.64 512h-103.424l-48-106.048H405.504L361.216 755.2H257.792l217.856-512h84.864z m-40.576 135.296L444.16 555.904h155.072l-79.36-177.408zM354.752 64v65.536h-224.64v288.704H64V64h290.752zM960 64v290.24h-66.112V129.536h-227.456V64H960z"/></svg><span>16</span></div>
+      <div class="sz"><svg viewBox="0 0 1024 1024" width="24" height="24" style="display:block" xmlns="http://www.w3.org/2000/svg"><rect id="plate" x="0" y="0" width="1024" height="1024" rx="160" ry="160" fill="#FFFFFF"/><path id="glyph" fill="#107CEE" d="M130.112 669.76v222.464h224.64V960H64v-290.24h66.112z m828.8 0V960h-293.056v-67.776h226.88v-222.464h66.112zM560.448 243.2l232.64 512h-103.424l-48-106.048H405.504L361.216 755.2H257.792l217.856-512h84.864z m-40.576 135.296L444.16 555.904h155.072l-79.36-177.408zM354.752 64v65.536h-224.64v288.704H64V64h290.752zM960 64v290.24h-66.112V129.536h-227.456V64H960z"/></svg><span>24</span></div>
+      <div class="sz"><svg viewBox="0 0 1024 1024" width="32" height="32" style="display:block" xmlns="http://www.w3.org/2000/svg"><rect id="plate" x="0" y="0" width="1024" height="1024" rx="160" ry="160" fill="#FFFFFF"/><path id="glyph" fill="#107CEE" d="M130.112 669.76v222.464h224.64V960H64v-290.24h66.112z m828.8 0V960h-293.056v-67.776h226.88v-222.464h66.112zM560.448 243.2l232.64 512h-103.424l-48-106.048H405.504L361.216 755.2H257.792l217.856-512h84.864z m-40.576 135.296L444.16 555.904h155.072l-79.36-177.408zM354.752 64v65.536h-224.64v288.704H64V64h290.752zM960 64v290.24h-66.112V129.536h-227.456V64H960z"/></svg><span>32</span></div>
+      <div class="sz"><svg viewBox="0 0 1024 1024" width="48" height="48" style="display:block" xmlns="http://www.w3.org/2000/svg"><rect id="plate" x="0" y="0" width="1024" height="1024" rx="160" ry="160" fill="#FFFFFF"/><path id="glyph" fill="#107CEE" d="M130.112 669.76v222.464h224.64V960H64v-290.24h66.112z m828.8 0V960h-293.056v-67.776h226.88v-222.464h66.112zM560.448 243.2l232.64 512h-103.424l-48-106.048H405.504L361.216 755.2H257.792l217.856-512h84.864z m-40.576 135.296L444.16 555.904h155.072l-79.36-177.408zM354.752 64v65.536h-224.64v288.704H64V64h290.752zM960 64v290.24h-66.112V129.536h-227.456V64H960z"/></svg><span>48</span></div>
+    </div></div>
+  </div>
+</div><div class="cap" style="margin-bottom:22px">#121212</div>
+<h2>三、16 px 与 32 px 的实际像素放大 4 倍（最近邻）</h2>
+<div class="zoomrow bg-light">
+<figure class="zoomcell"><canvas width="64" height="64" data-src="data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%201024%201024%22%20width%3D%221024%22%20height%3D%221024%22%3E%3Cpath%20fill%3D%22%23107CEE%22%20d%3D%22M130.112%20669.76v222.464h224.64V960H64v-290.24h66.112z%20m828.8%200V960h-293.056v-67.776h226.88v-222.464h66.112zM560.448%20243.2l232.64%20512h-103.424l-48-106.048H405.504L361.216%20755.2H257.792l217.856-512h84.864z%20m-40.576%20135.296L444.16%20555.904h155.072l-79.36-177.408zM354.752%2064v65.536h-224.64v288.704H64V64h290.752zM960%2064v290.24h-66.112V129.536h-227.456V64H960z%22%2F%3E%3C%2Fsvg%3E" data-base="16"></canvas><figcaption>现状 16 px</figcaption></figure><figure class="zoomcell"><canvas width="64" height="64" data-src="data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%201024%201024%22%20width%3D%221024%22%20height%3D%221024%22%3E%3Crect%20id%3D%22plate%22%20x%3D%220%22%20y%3D%220%22%20width%3D%221024%22%20height%3D%221024%22%20rx%3D%22160%22%20ry%3D%22160%22%20fill%3D%22%23FFFFFF%22%2F%3E%3Cpath%20id%3D%22glyph%22%20fill%3D%22%23107CEE%22%20d%3D%22M130.112%20669.76v222.464h224.64V960H64v-290.24h66.112z%20m828.8%200V960h-293.056v-67.776h226.88v-222.464h66.112zM560.448%20243.2l232.64%20512h-103.424l-48-106.048H405.504L361.216%20755.2H257.792l217.856-512h84.864z%20m-40.576%20135.296L444.16%20555.904h155.072l-79.36-177.408zM354.752%2064v65.536h-224.64v288.704H64V64h290.752zM960%2064v290.24h-66.112V129.536h-227.456V64H960z%22%2F%3E%3C%2Fsvg%3E" data-base="16"></canvas><figcaption>A 16 px</figcaption></figure>
+<figure class="zoomcell"><canvas width="128" height="128" data-src="data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%201024%201024%22%20width%3D%221024%22%20height%3D%221024%22%3E%3Cpath%20fill%3D%22%23107CEE%22%20d%3D%22M130.112%20669.76v222.464h224.64V960H64v-290.24h66.112z%20m828.8%200V960h-293.056v-67.776h226.88v-222.464h66.112zM560.448%20243.2l232.64%20512h-103.424l-48-106.048H405.504L361.216%20755.2H257.792l217.856-512h84.864z%20m-40.576%20135.296L444.16%20555.904h155.072l-79.36-177.408zM354.752%2064v65.536h-224.64v288.704H64V64h290.752zM960%2064v290.24h-66.112V129.536h-227.456V64H960z%22%2F%3E%3C%2Fsvg%3E" data-base="32"></canvas><figcaption>现状 32 px</figcaption></figure><figure class="zoomcell"><canvas width="128" height="128" data-src="data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%201024%201024%22%20width%3D%221024%22%20height%3D%221024%22%3E%3Crect%20id%3D%22plate%22%20x%3D%220%22%20y%3D%220%22%20width%3D%221024%22%20height%3D%221024%22%20rx%3D%22160%22%20ry%3D%22160%22%20fill%3D%22%23FFFFFF%22%2F%3E%3Cpath%20id%3D%22glyph%22%20fill%3D%22%23107CEE%22%20d%3D%22M130.112%20669.76v222.464h224.64V960H64v-290.24h66.112z%20m828.8%200V960h-293.056v-67.776h226.88v-222.464h66.112zM560.448%20243.2l232.64%20512h-103.424l-48-106.048H405.504L361.216%20755.2H257.792l217.856-512h84.864z%20m-40.576%20135.296L444.16%20555.904h155.072l-79.36-177.408zM354.752%2064v65.536h-224.64v288.704H64V64h290.752zM960%2064v290.24h-66.112V129.536h-227.456V64H960z%22%2F%3E%3C%2Fsvg%3E" data-base="32"></canvas><figcaption>A 32 px</figcaption></figure>
+</div>
+<h2>四、这一版的几何与实测</h2>
+<table><tr><th>参数</th><th>值</th><th>说明</th></tr>
+<tr><td>白底</td><td>满幅 1024×1024，rx = 160</td><td>字形留白 64，四角笔划完整落在白底内</td></tr>
+<tr><td>字形</td><td>位置与尺寸不变（64–960）</td><td>16 px 的墨量与现状相同（实测 57.56）</td></tr>
+<tr><td>白底占比</td><td>97.85%（512 px 实测不透明占比）</td><td>缺口只有四个圆角</td></tr>
+<tr><td>对照度</td><td>白底对 #202020 = 16.29:1，对 #f3f3f3 = 1.11:1</td><td>深色容器上很清楚；浅色容器上几乎看不见，见变体 C</td></tr>
+</table>
+<script>
+// 先把 SVG 按真实像素尺寸栅格化，再用最近邻放大，让放大图就是 16/32 px 的实际像素。
+document.querySelectorAll('canvas[data-src]').forEach(function (cv) {
+  var base = Number(cv.dataset.base);
+  var img = new Image();
+  img.onload = function () {
+    var off = document.createElement('canvas');
+    off.width = off.height = base;
+    off.getContext('2d').drawImage(img, 0, 0, base, base);
+    var ctx = cv.getContext('2d');
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(off, 0, 0, cv.width, cv.height);
+  };
+  img.src = cv.dataset.src;
+});
+</script>
+</body>
+</html>
