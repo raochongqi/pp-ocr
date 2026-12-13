@@ -40,13 +40,14 @@ impl LayoutState {
      *
      * @param app 应用句柄
      */
-    pub fn warmup(&self, _app: &tauri::AppHandle) {
+    pub fn warmup(&self, app: &tauri::AppHandle) {
         let started = std::time::Instant::now();
         self.set_phase(LayoutPhase::Loading);
-        let raw = match zstd::decode_all(std::io::Cursor::new(LAYOUT_BUNDLED)) {
+        let source = models::ModelSource::from_app(app);
+        let raw = match source.read(models::LAYOUT_MODEL) {
             Ok(raw) => raw,
             Err(e) => {
-                eprintln!("版面模型解压失败：{e}");
+                eprintln!("版面模型读取失败：{e}");
                 self.set_phase(LayoutPhase::Off);
                 return;
             }
@@ -254,9 +255,6 @@ async fn recognize_data_url(
         regions,
     })
 }
-
-/// 版面模型：编进二进制，保证离线可用且不依赖平台的文件访问方式。
-const LAYOUT_BUNDLED: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/pp_doclayout_v4_model_int8.onnx.zst"));
 
 /// 版面模型加载状态，给界面显示「准备中 / 就绪」。
 #[derive(serde::Serialize, Clone, Copy)]
@@ -577,6 +575,18 @@ pub extern "system" fn Java_com_ppocr_shell_MainActivity_nativeBack(
     jni::sys::jboolean::from(consumed)
 }
 
+/// 启动期的接线：把模型来源装进识别状态。
+///
+/// 单独抽出来是为了能被测试盯住——漏了这一行，应用里两档模型都建不起来，
+/// 而所有不经过 `run()` 的测试都还是绿的。
+///
+/// @param app 应用句柄
+pub fn setup<R: tauri::Runtime>(app: &tauri::AppHandle<R>) -> Result<(), Box<dyn std::error::Error>> {
+    // 模型随应用资源分发：桌面是资源目录里的文件，安卓是 APK 里的 assets
+    app.manage(OcrState::with_source(models::ModelSource::from_app(app)));
+    Ok(())
+}
+
 /// 启动 Tauri 应用。
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -585,10 +595,10 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_fs::init())
         .plugin(tauri_plugin_clipboard_manager::init())
-        .manage(OcrState::default())
         .manage(LayoutState::default())
         .setup(|app| {
             let _ = APP_HANDLE.set(app.handle().clone());
+            setup(app.handle())?;
             // 模型与引擎都在后台准备，第一次识别不必等加载
             let for_layout = app.handle().clone();
             std::thread::spawn(move || {
