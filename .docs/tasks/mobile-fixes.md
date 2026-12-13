@@ -412,6 +412,36 @@ F10(P3) `.docs/design/mobile-fixes/DESIGN.lock:3` | repro: 对照 §0 的用户�
 
 判定：**需修**（P0 0 / P1 0 / P2 3 / P3 7）
 
+> owner 注（2026-12-13T19:0x）：本节有 4 处文件引用由 owner 规范成能解析的写法（3 处补全相对路径，2 处技能卡改成「第 N 行」）——`check-alignment --verify-refs` 只认仓库内的路径，裸文件名与技能目录路径都会让闸门判红。findings、证据与判定都没动。
+
+### 3.2 第 2 轮（区间 `16bc3543ce091d3f2c7f08506199fe5707743855..7883735`，审核者 mobile-owner/reviewer-mobile@2026-12-13T19:05+08:00）
+
+区间终点是 `7883735`（比派遣消息里的 `17e6be7` 多一笔 docs）。代码与 `3bfdb6b` 逐字相同——`git diff 3bfdb6b..HEAD -- src/ .docs/design/` 为空，所以上一段对代码的结论对这一区间同样有效。
+
+逐条核对（只读了增量，重跑了受影响测试与 1 条变异）：
+
+- **F1 已修**：`.docs/design/ui-design-spec/spec.md:177` 改成「导入面板在结果态钉在抽屉静止时的顶边上（与抽屉顶边重合，同 §1.1），整个拖动过程中不动、被取景区盖住」，与实测一致（result 态面板 top 266.66 / 抽屉顶 266.67）。§4.3 里「请 lead 收尾时再向用户确认一次」这句保留是对的——它改的是用户 18:2x 批过的那句话。
+- **F2 已修**：`src/App.tsx:105-109`（离开结果态清 `dragDrawerH`）与 `src/components/Sheet.tsx:105-111`（清残留 inline `transform`）。变异 M14/M15 在 `src/integration/drawer-drag.test.tsx:52` 上都红；冷启动 dev server 后实视口复跑：Esc 打断后 `stage-slot` 的 transition 回到 `height`、`sheetTransform` 为空，重进结果态 `data-stage-h=219`、`sheet.top=266.67`。`0effa38` 那笔误回退已由 `f43d3a9` 恢复，净 diff 为空（我按 `git diff 3bfdb6b..HEAD -- src/` 核过）。
+- **F3 已修**：§0 / §1.1.1 / §2.1 改成「数字写法守卫不拦，按 `spec.md` §5.9 的『1 个物理像素级』取 1px」，守卫缺口记进 §2.6。与我的实测一致。
+- **F4 已修**：`src/components/Stage.tsx:183` 改回 `bgcolor: hot ? "action.selected" : "transparent"`，`src/components/Stage.test.tsx:136` 钉住（深蓝边 + 0.08 底）；全选态按样张不填底，已在 §2.1 申报。
+- **F5 已修**：`.docs/design/ui-design-spec/spec.md:111` 补成「全选（区域框转红，块内行框同时转红）」。
+- **F6 已关**：§0 由 lead 补了 17:2x / 17:3x / 17:3x「正是如此」三段逐字原话（`3216754`）；§1.7 的「当时是 5 行」按 git 事实删掉（`17e6be7`、`7883735`），只留「6 行里第 3、4 行是同一条需求的两个断言」。来源链现在能一路追到原话。
+- **F7 已修**：抽查 `src/App.tsx:781` = `top: layout.stageRestH`、`:788` = `onDragHeight={setDragDrawerH}`，与 §2.1 / §2.5 重述后的行号一致。
+- **F8 已修**：`src/integration/drawer-drag.test.tsx` 73 行、`src/integration/layout.test.tsx` 180 行，都回到 200 以内；新文件已在 §2.5 第 8 条申报。
+- **F9 撤回（我判错）**：技能卡 `references/visual-design.md` 第 46 行与 `references/contracts.md` 第 18 行明确写「HTML/CSS 样张 → `.docs/design/<slug>/variant-*.html`，进 git」——落选变体进仓是流程要求，不是无人引用的死文件；owner 还把它们写进了 §1.8 的参考列表。这条不算问题，作废。
+- **F10 已关**：lead 核出用户原句「第三张A。第二条，我原话也没说结果弹窗出来后图片选择区要变高啊」，锁里那五个字准确、不改；原话已进 §0（`3216754`）。
+
+本轮复核（命令都在本 worktree，按 owner 要求不原地改文件跑变异）：
+
+- `npx vitest run src/components/Stage.test.tsx src/components/Sheet.test.tsx src/lib/layout.test.ts src/integration/layout.test.tsx src/integration/drawer-drag.test.tsx` → `Test Files 5 passed (5) / Tests 56 passed (56)`，exit 0；`npx tsc --noEmit` exit 0。
+- 变异（先 `Copy-Item src/App.tsx .dsh-tmp/reviewer-mobile/App.tsx.bak`，跑完从备份还原）：去掉 `src/App.tsx:105-109` 那 6 行 → `src/integration/drawer-drag.test.tsx:52` 红（`data-stage-h` 仍是 339）；还原后 `git status --porcelain` 为空，`git hash-object src/App.tsx` = `git rev-parse HEAD:src/App.tsx` = `b5c011fb35d513cd8bef3ca5ce367e283ea53fbc`。
+- 实视口复跑（360×800、DPR 1、Android UA、CDP 真触摸，冷启动 dev server）：拖动 dy=40/120 时 `stage-slot.bottom` 与 `sheet.top` 差 −0.01px、`import-slot` 的 top 恒 266.66；松手 ≤60 后两边走同一条 220ms 曲线（t≈21ms 起同时移动，全段取景区比抽屉上沿多 3→0px，始终不露缝；图片宽 171→132 连续缩小）。
+- §3.1 上方 owner 的注与 4 处路径补全我核对过 diff：只把裸文件名补成完整相对路径，findings 的文字、行号、判定未变。
+
+合并时的一点提醒（不是 finding）：本支历史里有 `0effa38` 一笔把 F2 的 6 行回退掉（`f43d3a9` 已恢复），净 diff 正确；请按 tip 的净 diff 合并，不要逐笔摘樱桃。
+
+判定：**可合并**（P0 0 / P1 0 / P2 0 / P3 0；F9 撤回，F6/F10 由 lead 关闭）
+
 ---
 
 ## §4 修复记录
