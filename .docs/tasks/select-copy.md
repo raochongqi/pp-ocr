@@ -54,8 +54,8 @@ worktree：`F:/programing/ocr2_wt/select-copy`
 - 点段落的框按整段判：该段已全选就全部取消，未全选（含只选了部分行）就全部选中 [→ 用户原话 2026-12-13T23:56 第 3 条]
 - 段内模式下段落只有部分行被选中时，点该段的段落勾选框 = 整段全选，不是逐行取反 [→ 用户原话 2026-12-13T23:56 第 2 条]
 - 设置浮层增加第三项「移除末尾换行符」，开关，默认勾选 [→ 用户原话 2026-12-13T23:56 第 4 条]
-- 勾选时「复制全部」在写剪贴板前去掉各复制内容之间的换行 [→ 用户原话 2026-12-13T23:56 第 4 条]
-- 界面全局不可选中、不可复制（长按与拖选都不出选区），只有结果区的行文本单独设为可选中可复制 [→ 用户原话 2026-12-13T23:56 第 5 条]
+- 勾选时「复制全部」只去掉行与行之间的换行；段与段之间保留一个换行 [→ 用户原话 2026-12-13T23:56 第 4 条][→ 用户原话 2026-12-14T00:1x「仅移除所有行之间的换行符，段之间保留」]
+- 界面全局不可选中、不可复制（长按与拖选都不出选区），只有结果区的文本单独设为可选中可复制——行视图 / 段内视图的行文本，以及段落视图的整段正文 [→ 用户原话 2026-12-13T23:56 第 5 条][→ 用户原话 2026-12-14T00:1x「可选，它属于段内文本」]
 - 选中行的红框线宽 2px → 1px；其余行框与块框保持 1px [→ 用户原话 2026-12-13T23:5x 第 6 条（lead 转达）]
 
 外观：无
@@ -73,6 +73,8 @@ worktree：`F:/programing/ocr2_wt/select-copy`
 3. 第 4 条这个开关要不要记住（像「识别模型」「版面识别」那样写 localStorage），还是每次启动都回到默认勾选？
    不记住就少一个键、少一处状态；记住更符合「设置」的手感，但用户没说过。
 
+**裁定（用户 2026-12-14T00:1x，lead 原样转达）**：第 1 问选乙——段落视图整段正文保持可选，用户原话「可选，它属于段内文本」；第 2 问选乙——只去行间换行、段间留一个，原话「仅移除所有行之间的换行符，段之间保留」；第 3 问「不用」——开关不做持久化，每次启动回到默认勾选。真机复验用户未答，按 1.7 的浏览器探针判，不自己构建 APK。
+
 ### 1.1.2 建议·待批（不进执行范围）
 
 - 段落勾选框在部分选中时给半选（indeterminate）外观，现在与「未选中」看起来一样 [→ 建议·待批]
@@ -89,6 +91,14 @@ worktree：`F:/programing/ocr2_wt/select-copy`
 - 这一条与上一轮的口径相反：`.docs/tasks/zoom-input.md:75` 当时记「不做全局 user-select: none」，`src/lib/host-guards.ts:8` 的注释也按「长按选中走选区」写的。第 5 条是其后更具体的裁决，本次照办，并顺带把 spec 原本就要求、实现一直没做的「界面其他文字不可选」补上（`.docs/design/ui-design-spec/spec.md:170`）。
 - 全局规则必须落在 body：设置浮层与相机层是 MUI Modal，Portal 默认挂到 document.body，写在应用根 Box 上盖不住它们。
 - 基线绿：`npx vitest run src/components/Stage.test.tsx src/components/ParagraphBlock.test.tsx src/integration/results.test.tsx` → `Tests 31 passed (31)`，exit 0。
+
+- **浏览器实测（改正上面的推论）**：`.dsh-tmp/select-copy/probe-before.mjs`（playwright + 系统 Chrome，视口 412x915、dpr 2.625、demo 数据）跑出来的现状，写的是实测值不是推断：
+  - 段落视图点第 1 个段落框：框色 `rgb(66,165,245)` 蓝 → 点一次 `rgb(211,47,47)` 红 → **再点一次仍是 `rgb(211,47,47)`**（第 1、3 条复现：只能加、不能取消）。
+  - 段内视图第 1 段先只选 1 行 → 各行勾选 `[false, true]`；点该段段落勾选框 → `[true, false]`，勾选框自身 `checked=false`（第 2 条复现：逐行取反）。
+  - 行视图选第 1 行：行框 `borderTopWidth` 由 `1px` 变 **`2px`**、颜色 `rgb(211,47,47)`；未选中行仍是 `1px / rgb(66,165,245)`；行底色 `rgba(0,0,0,0.08)`（第 6 条的前提复现）。
+  - user-select 现状：`body`/`auto`、`topbar`/`auto`、`result-count`/`auto`、`row-text`/`text`、`para-text`/`text`（第 5 条复现：界面文字默认可选；段落视图整段正文现在也可选，即 1.1.1 第 2 问的现状）。
+  - 「复制全部」14 行读到剪贴板为 224 字符、13 个换行（Windows 把 LF 存成 CRLF）；文本内容与 DEMO_LINES 顺序一致。
+  - 设置浮层里 `role=switch` 只有「版面识别」一个（模型是段控不是开关），确认第三项要新加。
 
 ### 1.3 范围
 
@@ -109,18 +119,18 @@ worktree：`F:/programing/ocr2_wt/select-copy`
 **三件必答**：
 
 1. **缝在哪**——`src/lib/result.ts` 的 `toggleGroup`。下次「点一段就整段选中 / 取消」的规则要变，只改这一个函数，三个使用处一起变。
-2. **公开符号怎么变**——新增导出 `toggleGroup`；`copyPayload` 由 `(lines, selected)` 改成 `(lines, selected, options)`（options 放「是否去掉换行」），全部调用点 `src/App.tsx:446`、`src/lib/result.test.ts:55`、`src/lib/result.test.ts:59` 同步改；删掉 `App.tsx` 两处内联 forEach；`ParagraphBlock` 的 props 新增 `onToggleGroup: (ids: number[]) => void`；`SettingsPopover` 的 props 新增 `stripBreaks: boolean` 与 `onStripBreaks: (on: boolean) => void`。
+2. **公开符号怎么变**——新增导出 `toggleGroup`；`copyPayload` 由 `(lines, selected)` 改成 `(lines, options)`（options 收 selected / regions / stripLineBreaks 三个字段：要判段间换行就得知道段边界，四个位置参数会退化成靠顺序猜），全部调用点 `src/App.tsx:446`、`src/lib/result.test.ts:55`、`src/lib/result.test.ts:59` 同步改；删掉 `App.tsx` 两处内联 forEach；`ParagraphBlock` 的 props 新增 `onToggleGroup: (ids: number[]) => void`；`SettingsPopover` 的 props 新增 `stripBreaks: boolean` 与 `onStripBreaks: (on: boolean) => void`。
 3. **没选「不建」**——本次命中重构触发条件（同一判别式出现第 2、3 份），「不建」的三种合法情形（一次性 / 即将删 / 止血且已排期替换）都不成立。
 
 ### 1.5 实现步骤（微观）
 
 | # | 做什么（单元） | 动哪里 | 依赖 |
 |---|---|---|---|
-| 1 | 建 `toggleGroup(selected, ids)`；`copyPayload` 加 options（去换行）。先写 `result.test.ts` 的红用例 | `src/lib/result.ts`、`src/lib/result.test.ts` | — |
-| 2 | 两处 `onPickRegion` 改成按整段一次调 `toggleGroup`；`toggleAll` 复用它；`copyPayload` 传 options；新增 `stripBreaks` 状态（默认 true）并传给设置浮层与复制全部 | `src/App.tsx` | 1 |
+| 1 | 建 `toggleGroup(selected, ids)`；`copyPayload(lines, options)` 支持「行间去换行、段间留一个」。先写 `result.test.ts` 的红用例 | `src/lib/result.ts`、`src/lib/result.test.ts` | — |
+| 2 | 两处 `onPickRegion` 改成按整段一次调 `toggleGroup`；`toggleAll` 复用它；`copyPayload` 传 regions 与开关；新增 `stripLineBreaks` 状态（默认 true，不持久化）、传给设置浮层与复制全部 | `src/App.tsx` | 1 |
 | 3 | 结果列表把 `onToggleGroup` 透到段落块；段落勾选框改成整段一次（全选 / 取消） | `src/components/ResultList.tsx`、`src/components/ParagraphBlock.tsx` | 1 |
 | 4 | 设置浮层加第三行「移除末尾换行符」开关（默认勾选、无副文案），带 `data-testid` = settings-strip-breaks | `src/components/SettingsPopover.tsx` | 2 |
-| 5 | 全局不可选：`MuiCssBaseline` 的 body 上 user-select none（含 -webkit- 前缀），行文本保持 text；（段落视图整段正文按 1.1.1 的裁定） | `src/theme.ts`、`src/components/Row.tsx`、`src/components/ParagraphBlock.tsx` | — |
+| 5 | 全局不可选：`MuiCssBaseline` 的 body 上 user-select none（含 -webkit- 前缀）；行文本与段落正文保持 text（裁定乙，两处现有 `userSelect` 不动） | `src/theme.ts` | — |
 | 6 | 选中行框 2px → 1px，同步改断言与注释 | `src/components/Stage.tsx`、`src/components/Stage.test.tsx` | — |
 | 7 | 集成用例：段落框点两下（全选 → 取消）、段内部分选中点段落勾选框（全选）、复制 payload 两种开关状态、user-select 三处 | `src/integration/results.test.tsx` | 2–6 |
 | 8 | 截图脚本：一次跑完段落全选 / 段落取消 / 段内部分选中 / 行选中 / 设置浮层五个状态，落 `.dsh-tmp/select-copy/evidence/` | `.dsh-tmp/select-copy/shots.mjs` | 2–6 |
@@ -142,14 +152,14 @@ worktree：`F:/programing/ocr2_wt/select-copy`
 
 | # | 指标 | 来源 | 判定方式 | 前提 | 拍板 |
 |---|---|---|---|---|---|
-| 1 | 段落模式下点图片上某段的定位框：第一次让该段全部行选中，第二次让该段全部行取消（其它段不受影响） | [→ 用户原话 2026-12-13T23:56 第 1、3 条] | `node .dsh-tmp/select-copy/probe.mjs`（playwright + Chrome）：点 box-region 两次，各读该段每行 row 的勾选框 checked 与行底色 | 浏览器 1080x2400 dpr2.625、demo 数据（2 段 14 行） | 待拍板 |
-| 2 | 段内模式下某段只有部分行选中时点该段段落勾选框：该段全部行选中；再点一次全部取消 | [→ 用户原话 2026-12-13T23:56 第 2 条] | 同上：切到段内视图，先点该段第 1 行的勾选框，再点 para-check 两次，各读该段每行 checked | 同上 | 待拍板 |
-| 3 | 设置浮层里出现第三项「移除末尾换行符」，打开设置时它是勾上的 | [→ 用户原话 2026-12-13T23:56 第 4 条] | 同上：打开设置，读 settings-strip-breaks 的 aria-checked 与文案 | 同上 | 待拍板 |
-| 4 | 该开关勾选时点「复制全部」（14 行、无勾选）→ 剪贴板文本 = 14 行文本按顺序直接相连（无换行，长度 = 各行长度之和）；关掉后 → 14 行以换行相连（与现在一致） | [→ 用户原话 2026-12-13T23:56 第 4 条] | 同上：navigator.clipboard.readText() 逐字节比对两种状态，并打印 length | Chromium 授予 clipboard-read / clipboard-write 权限 | 待拍板 |
-| 5 | 界面不可选：顶栏、结果头部、导入面板、设置浮层的文字 computed user-select 均为 none；结果行文本为 text；在页面空白处拖选后 window.getSelection() 为空 | [→ 用户原话 2026-12-13T23:56 第 5 条] | 同上：读各元素的 computed user-select，并在页内派发一次 mousedown 拖到 mouseup | 同上 | 待拍板 |
-| 6 | 选中行框与未选中行框的 computed border-top-width 都是 1px；选中行仍是 error.main 红边 + action.selected 底色，截图上能从其余行里辨认 | [→ 用户原话 2026-12-13T23:5x 第 6 条] | 同上：读两行框的 computed 值，截图存 `.dsh-tmp/select-copy/evidence/after-row-selected.png` | dpr 2.625（1 css px 落 2.6 物理像素） | 待拍板 |
+| 1 | 段落模式下点图片上某段的定位框：第一次让该段全部行选中，第二次让该段全部行取消（其它段不受影响） | [→ 用户原话 2026-12-13T23:56 第 1、3 条] | `node .dsh-tmp/select-copy/probe.mjs`（playwright + Chrome）：点 box-region 两次，各读该段每行 row 的勾选框 checked 与行底色 | 浏览器 1080x2400 dpr2.625、demo 数据（2 段 14 行） | 用户 2026-12-14T00:1x |
+| 2 | 段内模式下某段只有部分行选中时点该段段落勾选框：该段全部行选中；再点一次全部取消 | [→ 用户原话 2026-12-13T23:56 第 2 条] | 同上：切到段内视图，先点该段第 1 行的勾选框，再点 para-check 两次，各读该段每行 checked | 同上 | 用户 2026-12-14T00:1x |
+| 3 | 设置浮层里出现第三项「移除末尾换行符」，打开设置时它是勾上的 | [→ 用户原话 2026-12-13T23:56 第 4 条] | 同上：打开设置，读 settings-strip-breaks 的 aria-checked 与文案 | 同上 | 用户 2026-12-14T00:1x |
+| 4 | 该开关勾选时点「复制全部」（14 行、无勾选）→ 同一段内的行直接相连（段内 0 个换行），段与段之间恰好 1 个换行（demo 两段 ⇒ 全文 1 个换行）；关掉后 → 14 行以换行相连（与现在一致，13 个换行） | [→ 用户原话 2026-12-13T23:56 第 4 条] | 同上：navigator.clipboard.readText() 后把 CRLF 归一回 LF 再逐字节比对两种状态，并打印 length | Chromium 授予 clipboard-read / clipboard-write 权限；Windows 剪贴板会把 LF 存成 CRLF（实测已见） | 用户 2026-12-14T00:1x |
+| 5 | 界面不可选：顶栏、结果头部、导入面板、设置浮层的文字 computed user-select 均为 none；结果行文本为 text；在页面空白处拖选后 window.getSelection() 为空 | [→ 用户原话 2026-12-13T23:56 第 5 条] | 同上：读各元素的 computed user-select，并在页内派发一次 mousedown 拖到 mouseup | 同上 | 用户 2026-12-14T00:1x |
+| 6 | 选中行框与未选中行框的 computed border-top-width 都是 1px；选中行仍是 error.main 红边 + action.selected 底色，截图上能从其余行里辨认 | [→ 用户原话 2026-12-13T23:5x 第 6 条] | 同上：读两行框的 computed 值，截图存 `.dsh-tmp/select-copy/evidence/after-row-selected.png` | dpr 2.625（1 css px 落 2.6 物理像素） | 用户 2026-12-14T00:1x |
 
-说明：第 1–3 条的真机复验可选——真机要 `tauri android build` 并先手工放 arm64 的 libonnxruntime（约 10–15 分钟）。不勾选就按上表在浏览器里判，浏览器与真机同一套 WebView 行为，差别只在 DPR。
+说明：真机复验不做（用户 2026-12-14T00:1x 未回答这一项，按上表的浏览器探针判）。探针与真机同一套 WebView 行为，差别只在 DPR；若某条在浏览器里判不出来，我停下报 lead，不自行构建 APK。
 
 ### 1.8 参考与交付
 
