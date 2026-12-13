@@ -585,7 +585,7 @@ export default function App() {
       data-testid="result-never"
       sx={{ flex: 1, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", p: 2, "& > *:not(:last-of-type)": { mb: 1.5 } }}
     >
-      <Typography variant="body2" color="text.secondary" data-testid="result-never-text">
+      <Typography variant="body2" color="textSecondary" data-testid="result-never-text">
         还没有识别结果
       </Typography>
       <Button variant="outlined" size="small" data-testid="btn-goto-import" onClick={() => setTab("import")}>

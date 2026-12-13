@@ -46,7 +46,7 @@ export function Row(props: RowProps) {
         transition: `background ${duration} ease-out, box-shadow ${duration} ease-out`,
       }}
     >
-      <Typography variant="caption" color="text.secondary" data-testid="row-index" sx={(theme) => ({ width: theme.spacing(3), textAlign: "right", fontVariantNumeric: "tabular-nums" })}>
+      <Typography variant="caption" color="textSecondary" data-testid="row-index" sx={(theme) => ({ width: theme.spacing(3), textAlign: "right", fontVariantNumeric: "tabular-nums" })}>
         {String(props.line.id).padStart(2, "0")}
       </Typography>
       <Typography data-testid="row-text" sx={{ flex: 1, minWidth: 0, whiteSpace: "normal", wordBreak: "break-word", userSelect: "text", py: 0.5 }}>
@@ -56,7 +56,7 @@ export function Row(props: RowProps) {
         variant="caption"
         data-testid="row-score"
         data-low={props.line.score < LOW_SCORE ? "true" : undefined}
-        color={props.line.score < LOW_SCORE ? "error" : "text.secondary"}
+        color={props.line.score < LOW_SCORE ? "error" : "textSecondary"}
         sx={{ fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }}
       >
         {(props.line.score * 100).toFixed(1)}%

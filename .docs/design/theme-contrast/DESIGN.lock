@@ -1,0 +1,10 @@
+design: .docs/design/theme-contrast/mock.html
+sha256: f13914eb8cf51f8cd96aca3b1fb521db0f94e9dd1af6f68f875720a7466e4efb
+approved_quote: 「你的理解正确」「一那就o2吧」
+approved_at: 2026-12-13T21:4x+08:00
+approved_by: 用户
+viewport: 412x915 / 1280x800
+dpr: 1
+theme: light + dark
+fixture: 顶栏文案「离线」与「识别中」；结果面板 3 行（第 2 行选中）
+coverage: 只覆盖顶栏（昼/夜 × 离线/识别中）与结果面板（昼/夜）；未覆盖设置浮层、相机取景、错误条、拖拽中的抽屉、横屏与桌面形态

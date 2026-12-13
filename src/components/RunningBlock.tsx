@@ -25,7 +25,7 @@ export function RunningBlock(props: RunningBlockProps) {
         <Typography variant="h6" component="span" data-testid="running-title">
           识别中
         </Typography>
-        <Typography variant="caption" color="text.secondary">
+        <Typography variant="caption" color="textSecondary">
           预计 1—2 秒
         </Typography>
       </Box>

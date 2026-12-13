@@ -63,12 +63,12 @@ export function ParagraphBlock(props: ParagraphBlockProps) {
             {regionLabel(props.region.class)}
           </Typography>
         </Box>
-        <Typography variant="caption" color="text.secondary">
+        <Typography variant="caption" color="textSecondary">
           {props.lines.length} 行
         </Typography>
         <Box sx={{ flex: 1 }} />
         {canExpand && (
-          <Typography variant="caption" color="text.secondary" data-testid="para-expand">
+          <Typography variant="caption" color="textSecondary" data-testid="para-expand">
             {props.expanded ? "收起" : "展开"}
           </Typography>
         )}

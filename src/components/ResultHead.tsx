@@ -37,7 +37,7 @@ export function ResultHead(props: ResultHeadProps) {
         {props.showViews ? `${props.regionCount} 段 · ${props.lineCount} 行` : `${props.lineCount} 行`}
       </Typography>
       <Box sx={{ height: "0.75em", borderLeft: 1, borderColor: "divider" }} />
-      <Typography variant="caption" color="text.secondary" data-testid="result-seconds" sx={{ fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }}>
+      <Typography variant="caption" color="textSecondary" data-testid="result-seconds" sx={{ fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }}>
         {props.seconds} s
       </Typography>
       <Box sx={{ flex: "1 1 0", minWidth: 0 }} />
@@ -72,7 +72,7 @@ export function ResultHead(props: ResultHeadProps) {
           onChange={props.onToggleAll}
           sx={{ p: 0.25 }}
         />
-        <Typography variant="caption" color="text.secondary" sx={{ whiteSpace: "nowrap" }}>
+        <Typography variant="caption" color="textSecondary" sx={{ whiteSpace: "nowrap" }}>
           全选
         </Typography>
       </Box>

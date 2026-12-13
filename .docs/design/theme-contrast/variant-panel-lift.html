@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>theme-contrast 待批：夜间面板与页面拉开层次</title>
+<style>
+  /* 只画「页面底 vs 面板底」这一块的差别：一块页面（外框）和它上面的一块面板（内框），
+     面板里放一行正文与一行次要文字。尺寸与字号取自真实实现：正文 16px/24px、次要 12px、内边距 10px。 */
+  body { margin: 0; padding: 24px; background: #fafafa; color: #212121; font-family: Roboto, Helvetica, Arial, sans-serif; }
+  .lead { font-size: 13px; line-height: 1.6; color: #424242; margin: 0 0 6px; }
+  .meta { font-size: 12px; color: #757575; margin: 0 0 20px; }
+  h2 { font-size: 15px; margin: 24px 0 4px; }
+  .pick { font-size: 12px; color: #616161; margin: 0 0 8px; width: 412px; }
+  .frame { width: 412px; padding: 14px; box-sizing: border-box; }
+  .panel { padding: 2px 10px; }
+  .ln { font-size: 16px; line-height: 24px; padding: 6px 0; }
+  .ln.sec { font-size: 12px; line-height: 19.92px; padding: 4px 0; border: 0; }
+  .nums { font-size: 12px; color: #424242; margin: 8px 0 0; width: 412px; line-height: 1.7; }
+</style>
+</head>
+<body>
+<p class="lead">只画「页面底 / 面板底」这一处。外框是页面，内框是抽屉与侧栏用的面板；文字按拍板值（正文 72% 白、次要 55% 白）。</p>
+<p class="meta">视口 412 宽 · DPR 1 · 深色。这一条是用户 2026-12-13T21:0x 批准的「建议2 扩范围」，具体色值还没拍板，所以代码没动。</p>
+<h2>对照 — 现状 P2（不是候选，用来看差多少）</h2>
+<p class="pick">页面 #1b1b1b、面板 #242424。面板对页面 1.11:1，看得出但不明显。</p>
+<div class="frame" style="background:#1b1b1b">
+  <div class="panel" style="background:#242424">
+    <div class="ln" style="color:rgba(255,255,255,0.72);border-bottom:1px solid rgba(255,255,255,0.10)">正文：关于调整园区门禁时段的通知</div>
+    <div class="ln sec" style="color:rgba(255,255,255,0.55)">次要：2.85 s · 99.9% · 已选 3 行</div>
+  </div>
+</div>
+<p class="nums">正文/面板 8.69:1 · 次要/面板 5.69:1 · <b>面板/页面 1.11:1</b><br>系统栏 status=0x242424 / nav=0x1b1b1b · <code>npm test</code> 里 integration/theme.test.tsx 的深色系统栏期望值跟着改成这两个数</p>
+<h2>O2 — 只提亮面板：页面不动</h2>
+<p class="pick">面板 #2b2b2b，页面保持拍板的 #1b1b1b。改动最小。</p>
+<div class="frame" style="background:#1b1b1b">
+  <div class="panel" style="background:#2b2b2b">
+    <div class="ln" style="color:rgba(255,255,255,0.72);border-bottom:1px solid rgba(255,255,255,0.10)">正文：关于调整园区门禁时段的通知</div>
+    <div class="ln sec" style="color:rgba(255,255,255,0.55)">次要：2.85 s · 99.9% · 已选 3 行</div>
+  </div>
+</div>
+<p class="nums">正文/面板 8.09:1 · 次要/面板 5.39:1 · <b>面板/页面 1.22:1</b><br>系统栏 status=0x2b2b2b / nav=0x1b1b1b · <code>npm test</code> 里 integration/theme.test.tsx 的深色系统栏期望值跟着改成这两个数</p>
+<h2>O3 — 面板提亮 + 页面压暗</h2>
+<p class="pick">面板 #2a2a2a、页面 #161616。层次最稳，页面更暗一点。</p>
+<div class="frame" style="background:#161616">
+  <div class="panel" style="background:#2a2a2a">
+    <div class="ln" style="color:rgba(255,255,255,0.72);border-bottom:1px solid rgba(255,255,255,0.10)">正文：关于调整园区门禁时段的通知</div>
+    <div class="ln sec" style="color:rgba(255,255,255,0.55)">次要：2.85 s · 99.9% · 已选 3 行</div>
+  </div>
+</div>
+<p class="nums">正文/面板 8.17:1 · 次要/面板 5.43:1 · <b>面板/页面 1.26:1</b><br>系统栏 status=0x2a2a2a / nav=0x161616 · <code>npm test</code> 里 integration/theme.test.tsx 的深色系统栏期望值跟着改成这两个数</p>
+<h2>O4 — 面板再提一档</h2>
+<p class="pick">面板 #303030、页面 #1b1b1b。面板最浮，正文对比也最接近 7:1 下限。</p>
+<div class="frame" style="background:#1b1b1b">
+  <div class="panel" style="background:#303030">
+    <div class="ln" style="color:rgba(255,255,255,0.72);border-bottom:1px solid rgba(255,255,255,0.10)">正文：关于调整园区门禁时段的通知</div>
+    <div class="ln sec" style="color:rgba(255,255,255,0.55)">次要：2.85 s · 99.9% · 已选 3 行</div>
+  </div>
+</div>
+<p class="nums">正文/面板 7.65:1 · 次要/面板 5.16:1 · <b>面板/页面 1.31:1</b><br>系统栏 status=0x303030 / nav=0x1b1b1b · <code>npm test</code> 里 integration/theme.test.tsx 的深色系统栏期望值跟着改成这两个数</p>
+
+<h2>选哪个，会连带改这些数（拍板后我按选中的那组落地）</h2>
+<p class="pick">验收指标 §1.7 里会新增第 7 条（未拍板）：面板/页面 ≥ 1.20:1，同时正文/面板 ≥ 7:1、次要/面板 ≥ 4.5:1。四个候选里 O2 / O3 / O4 都过；现状 1.11 不过，所以推荐 O2（改动最小）或 O3（层次最稳）。</p>
+</body>
+</html>

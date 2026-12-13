@@ -47,7 +47,7 @@ export function SettingsPopover(props: SettingsPopoverProps) {
         <Box sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", px: 1.75, py: 1.375, borderTop: 1, borderColor: "divider", "& > *:not(:last-of-type)": { mr: 2 } }}>
           <Box>
             <Typography variant="body2">识别模型</Typography>
-            <Typography variant="caption" color="text.secondary" sx={{ whiteSpace: "nowrap" }}>
+            <Typography variant="caption" color="textSecondary" sx={{ whiteSpace: "nowrap" }}>
               轻量快 2—3 倍，标准更准
             </Typography>
           </Box>
@@ -73,7 +73,7 @@ export function SettingsPopover(props: SettingsPopoverProps) {
         <Box sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", px: 1.75, py: 1.375, borderTop: 1, borderColor: "divider", "& > *:not(:last-of-type)": { mr: 2 } }}>
           <Box>
             <Typography variant="body2">版面识别</Typography>
-            <Typography variant="caption" color="text.secondary">
+            <Typography variant="caption" color="textSecondary">
               关闭后只显示行视图
             </Typography>
           </Box>

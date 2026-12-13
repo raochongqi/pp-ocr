@@ -51,6 +51,19 @@ export function topBarColor(theme: Theme): string {
 }
 
 /**
+ * 顶栏前景色：顶栏上的文字、图标、状态点、扫光条统一取它。
+ *
+ * 浅色顶栏是主色底，前景取 primary.contrastText（白）；深色顶栏是面板底，前景取 text.primary。
+ * 状态点原先直接写 primary.main，浅色下与顶栏底同色（1.00:1），等于看不见。
+ *
+ * @param theme 当前主题
+ * @returns 顶栏前景色（CSS 颜色，可能是 rgba）
+ */
+export function topBarInk(theme: Theme): string {
+  return theme.palette.mode === "dark" ? theme.palette.text.primary : theme.palette.primary.contrastText;
+}
+
+/**
  * 由顶栏色与页面底色算出两条系统栏的配色。
  *
  * edge-to-edge 下两条栏透明（应用自己画到屏幕边），所以颜色恒为 0，只有图标明暗有意义。

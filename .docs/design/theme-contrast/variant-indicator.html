@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>theme-contrast 变体：昼间「离线」指示灯</title>
+<style>
+  /* 只画顶栏这一条。数值取自真实实现：内容高 48（竖屏）、左右内边距 20、
+     元素间距 10（MUI mr 1.25）、标题 16px/600、文案 12px、状态点 6px 圆。
+     昼间顶栏底色 = MUI primary #1976d2；夜间顶栏底色 = 面板底（见 variant-palette.html）。 */
+  body { margin: 0; padding: 24px; background: #fafafa; color: #212121;
+         font-family: Roboto, Helvetica, Arial, sans-serif; }
+  .lead { font-size: 13px; line-height: 1.6; color: #424242; margin: 0 0 6px; }
+  .meta { font-size: 12px; color: #757575; margin: 0 0 24px; }
+  h2 { font-size: 15px; margin: 26px 0 4px; }
+  .pick { font-size: 12px; color: #616161; margin: 0 0 8px; }
+  .strip { width: 412px; height: 48px; display: flex; align-items: center;
+           padding: 0 20px; box-sizing: border-box; }
+  .strip + .strip { margin-top: 2px; }
+  .light { background: #1976d2; color: #ffffff; }
+  .dark  { background: #242424; color: #ffffff; }
+  .brand { font-size: 16px; font-weight: 600; }
+  .sp { width: 10px; flex: 0 0 10px; }
+  .dot { border-radius: 50%; flex: 0 0 auto; }
+  .status { font-size: 12px; line-height: 19.92px; }
+  .fill { flex: 1 1 auto; }
+  .icon { width: 24px; height: 24px; border-radius: 50%; border: 1px solid currentColor;
+          opacity: .9; flex: 0 0 auto; position: relative; }
+  .icon + .icon { margin-left: 8px; }
+  .note { font-size: 12px; color: #616161; margin: 8px 0 0; width: 412px; }
+  .tag { font-size: 12px; color: #9e9e9e; margin: 0 0 6px; }
+</style>
+</head>
+<body>
+<p class="lead">这一页只画顶栏这一块：品牌名、状态点、状态文案、右侧两个按钮。其余界面不画。</p>
+<p class="meta">视口 412×48（竖屏手机宽度）· DPR 1 · 数据：「离线」态（不呼吸）。每版上下两条：白天（蓝底）与夜间（深底）。</p>
+
+<h2>A1 — 白点（只换颜色，尺寸位置不动）</h2>
+<p class="pick">状态点由 MUI 主色 #1976d2 改成顶栏字色白。与文案同一对比度。</p>
+<div class="strip light"><span class="brand">PP-OCRv6</span><span class="sp"></span><span class="dot" style="width:6px;height:6px;background:#ffffff"></span><span class="sp"></span><span class="status">离线</span><span class="fill"></span><span class="icon"></span><span class="icon"></span></div>
+<div class="strip dark"><span class="brand">PP-OCRv6</span><span class="sp"></span><span class="dot" style="width:6px;height:6px;background:#ffffff"></span><span class="sp"></span><span class="status">离线</span><span class="fill"></span><span class="icon"></span><span class="icon"></span></div>
+<p class="note">点 vs 蓝底 <b>4.60:1</b>（现在 1.00:1，看不见）；夜里点 vs 深底 9.9:1。非文本 UI 的门槛是 3:1。</p>
+
+<h2>A2 — 白点，直径 6 → 8px</h2>
+<p class="pick">同样换成白色，同时把点放大两像素，强光下更抓眼；仍与文案同色。</p>
+<div class="strip light"><span class="brand">PP-OCRv6</span><span class="sp"></span><span class="dot" style="width:8px;height:8px;background:#ffffff"></span><span class="sp"></span><span class="status">离线</span><span class="fill"></span><span class="icon"></span><span class="icon"></span></div>
+<div class="strip dark"><span class="brand">PP-OCRv6</span><span class="sp"></span><span class="dot" style="width:8px;height:8px;background:#ffffff"></span><span class="sp"></span><span class="status">离线</span><span class="fill"></span><span class="icon"></span><span class="icon"></span></div>
+<p class="note">对比度同 A1（4.60:1）。代价：点变大后与「识别中」的呼吸动效一起看更抢眼；尺寸与 MUI 的 0.75μ 惯例脱开。</p>
+
+<h2>A3 — 白圈（空心）</h2>
+<p class="pick">点改成 1.5px 白色描边的空心圆，读作「一盏没亮的灯」。</p>
+<div class="strip light"><span class="brand">PP-OCRv6</span><span class="sp"></span><span class="dot" style="width:6px;height:6px;border:1.5px solid #ffffff;box-sizing:border-box"></span><span class="sp"></span><span class="status">离线</span><span class="fill"></span><span class="icon"></span><span class="icon"></span></div>
+<div class="strip dark"><span class="brand">PP-OCRv6</span><span class="sp"></span><span class="dot" style="width:6px;height:6px;border:1.5px solid #ffffff;box-sizing:border-box"></span><span class="sp"></span><span class="status">离线</span><span class="fill"></span><span class="icon"></span><span class="icon"></span></div>
+<p class="note">描边 vs 蓝底 4.60:1。代价：空心在后两种状态（加载中 / 识别中）要不要实心，是新的状态语义，本任务没定义，选它得再定一次。</p>
+
+</body>
+</html>
