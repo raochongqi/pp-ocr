@@ -427,3 +427,19 @@ $ Select-String -Path src/App.tsx -Pattern '<CameraView'
 顺带说明：§1.2 里那条 `grep -n "px: 2.5"` 的输出（第 64 行）是规划时的事实，改成 μ 之后这行已不存在（现在是 `TopBar.tsx` 第 70、71 行的 `theme.spacing`）；§1 作为规划件保留原样，以这条说明为准。
 
 重放时还发现一个问题并已避开：`src/integration/layout.test.tsx` 在主干被 `rotation-layout` 加了一条用例（竖屏→横屏→竖屏），我第一版整文件覆盖把它弄丢了（247 变 246）；已改成「以主干版本为底 + 加我这两条 + 越界断言补左右」，现在两条都在。
+
+## §5 收尾
+
+- 闸口记录：G0 建档 `b005cac` → 用户 2026-12-13T10:3x「其余批准你的建议」拍板 §1.7 四条 → 实现 → 审查 2 轮（第 1 轮需修 → 第 2 轮「可合并」，P0/P1/P2 全 0）→ 首次合并被 §5.9 守卫拦下、revert → owner 重放分支 → 再合。
+- 合并：`ef1a985`（`--no-ff`），`Review: reviewer-safearea@2026-12-13T12:20+08:00`（从 §3 标题抄）。
+- **首次合并为什么红**：主干全量 `npm test` 红在 `src/lib/style-guard.test.ts`（设计稿 §5.9 写死 px 守卫），命中三处全在注释里（`= 18px` / `= 106px` / `= 20px`）。按规程 `git revert -m 1`（`2e81a66`），主干回绿后才修。owner 没有改白名单，把让位量折成 `theme.spacing(2.5 + 宽度/MU)` 的等价写法，五个组件的断言值（68 / 60 / 48·22·70 / 58·42·26·154 / 20）一条未改。
+- **分支重放**：主干做过 revert，相对 merge base（`cdd793b`）本支的测试「看起来没改过」而主干删了它们，普通 merge 会按「删除优先」吞掉 10 条用例。owner 把内容重放到 `main` 之上（`3225a64` + `7180de3`），原分支留 tag `backup-safearea`（`dbf7ffb`，合并后已删）。重放时还发现 `layout.test.tsx` 在主干被 `rotation-layout` 加过一条用例，第一版整文件覆盖把它弄丢，已改成「以主干为底 + 追加本支两条」。
+- 合并后门禁（主干实测）：`npx tsc --noEmit` 无输出 exit 0；`npm test` ×2 → `34 passed` / `247 passed`（27.8 / 27.6 s）；`npm run build` exit 0；`npx playwright test` → `2 passed`；`cargo test -j 1` 全 target ok。
+- 验收：**4/4 达成**（§2.8）。
+- **交叉验证（lead 在合并后的树上实测，2026-12-13T14:03）**：`x86_64` debug universal APK（372.3 MB，构建 587 s）装 `emulator-5556`：
+  - 旋转回归（自建探针 `rotation-4x.mjs`，连转 4 次回竖屏）：`RESULT PASS entries_in_view=3/3 panel_bottom=867 viewport_bottom=915`。同一个探针在不含 `rotation-layout` 修复的旧包上是 `FAIL panel_bottom=1140`，即判据能分清好坏。
+  - `check-safe-area.mjs --surface main` / `settings` / `camera`：各 `5/5 combos PASS`，共 15/15。
+- 旁证（本轮新看到、不在本指标内）：`gestural-landscape` 下 `import-hint` 的**元素盒子**边缘伸进手势条带，但截图里文字实际在安全区之上且该元素不可点；属 `rotation-layout` 的面板范围，真要修另立任务。
+- 文档修正（lead 造成）：本文件曾有重复的 `## §0 原始材料`（G0 建档时模板未填、直接在后面追加真内容），合并时删掉占位块。
+- 遗留：无阻塞项。设备侧数字在合并后的树上全部复现；相机在模拟器上可用（虚拟摄像头）。
+- 清理：worktree `git status --porcelain` 为空 → `git worktree remove` → `git branch -d task/safe-area` → `git tag -d backup-safearea`。
