@@ -102,12 +102,6 @@ export default function App() {
     [viewport, importPanelH, insets, dragDrawerH],
   );
 
-  // 拖动中被 Esc / 返回打断时不会有 touchend，拖动高会留着；离开结果态就清掉，
-  // 否则下次进结果态会从上次那个错位高度开始
-  useEffect(() => {
-    if (screen !== "result") setDragDrawerH(null);
-  }, [screen]);
-
   // 量导入面板：面板是内容撑开的，布局拿它的实测高算取景区与底层垫高。
   // 跟着盒子走而不是只在挂载时抓一次引用：形态切换会把盒子换成另一个节点，
   // 旧节点卸载后 observer 只能量到 0，取景区便不再给导入面板让位（面板被顶出屏幕）。
