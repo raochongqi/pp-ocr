@@ -274,7 +274,7 @@ $ Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -match 'vitest|a
 | 3 | insets 为 0 或越界时，顶栏内边距回到 20px | `npx vitest run`（四个测试文件）→ `Tests  36 passed (36)`，exit 0（2026-12-13T12:15） | 达成 |
 | 4 | 设置浮层展开态与相机取景态：控件外接框不与系统栏矩形相交 | `--surface settings` → `5/5 combos PASS`；`--surface camera` → `5/5 combos PASS`（2026-12-13T12:38 重跑，脚本逐个组合断言视口 = 412×915 / 915×412，横屏三张截图 2400×1080）；exit 0 | 达成 |
 
-四条全部达成（设备侧 2026-12-13T10:47–10:53，单测 12:15）。补充证据见 §2.4 的截图清单。
+四条全部达成。时间分两段：设备侧主界面与设置浮层 2026-12-13T10:47–10:53；相机取景带方向断言重跑 12:37–12:38（主界面、设置浮层同版脚本复跑 12:40–12:41）；单测 12:15。补充证据见 §2.4 的截图清单。
 
 ---
 
@@ -325,6 +325,38 @@ P0：0　P1：1　P2：0　P3：3（不打回）
 修完回看：F1 的三张横屏相机截图（贴进 §2.4，probe JSON 的 innerW 应为 915）+ 脚本方向断言；F2/F3 的引用订正。
 ```
 
+### 3.2 第 2 轮（增量 `f925215..HEAD`，只有文档 + 过程脚本，源码零改动）
+
+**判定：可合并**　P0：0　P1：0　P2：0　P3：3（不打回）
+
+F1（第 1 轮 P1）复核 —— **已修**：`check-camera-*.png` 横屏三张已是 2400×1080（12:37–12:38），5 份 `check-camera-*.json` 的 `innerW` 与组合一致（915 / 412），导航条位置也对得上（threebutton-landscape 右 866.3–914.3、landscape-rev 左 0–48、gestural 下 387.4–411.4）。脚本三处改动逐条核过：`setCombo` 先 `am start` 再设方向（第 191–195 行）、`probe(exp)` 按期望视口筛页面且不符直接抛错（第 74–78 行）、相机收尾只点关闭（第 264–271 行）；不再存在「方向没落地也打 PASS」的路径。我用自己的副本独立重跑：`--surface main`（默认 5 组合）→ `5/5 combos PASS`；`--surface camera --combos gestural-landscape`（冷启方向）→ `1/1 PASS`，快门 458.5,313.2–520.5,375.2、取景条 300.2–412.2，与 §4.1 的数值一致。
+
+F2（P3）—— **已改**：§2.5 #8 现为 129 / 144，与 `(Get-Content …).Count` 一致。
+
+F3（P3）—— **我撤回**：`Select-String src/App.tsx -Pattern 'insets=\{layout.insets\}'` → `774`，`'<CameraView'` → `773`。我上轮用 `-Skip/-First` 手数行号差了一行，§2.1 原来的 `:774` 是对的，owner 不改是正确处置。
+
+F4（P3）—— 归 lead：§0 按技能规定 owner 只读，模板块由 lead 删；不算本支问题。
+
+F5(P3) `.dsh-tmp/safe-area/check-safe-area.mjs` 的 PASS/FAIL 依赖组合顺序 | repro: `node .dsh-tmp/safe-area/check-safe-area.mjs --surface camera --combos threebutton-landscape,gestural-landscape,threebutton-landscape-rev` → `2/3 combos PASS`，gestural-landscape 报「快门 434.5,337.2–496.5,399.2 落在导航栏 0,387.4–914.3,411.4 内」 | 期望: 同一组合不因先后顺序改变结论 | 实际: 这一组的前一组也是横屏（只有导航形态变、方向没变），app 的 insets 仍是上一组的三键值（同一时刻 `contentPad={right:48,bottom:0}`，物理导航条已在下边），相机条 `pb=0`，快门压进手势条 11.8px；把该组合单独冷启重跑 → `1/1 PASS`（条 88+24、快门 313.2–375.2） | 影响: 只是验收工具的顺序陷阱——**用户路径不受影响**，我按真实流程复核过：手势横屏冷启（`contentPad.bottom=24`）→ HOME → 改三键 → 回应用，`contentPad.right=48`、`toolbarPad.right=68`、主题按钮 817–847，insets 刷新正常；前台就地换导航形态只有脚本做得到（导航形态只能在设置里改，改时 app 已在后台）。建议脚本每个 combo 前 force-stop 再起，或在文件头记一行「组合间必须有一次转向」。
+
+F6(P3) `.docs/tasks/safe-area.md:277` | §2.8 末尾「设备侧 2026-12-13T10:47–10:53，单测 12:15」与第 4 行新写的「12:38 重跑」不一致 | 期望: 设备时间是 10:47–10:53 与 12:37–12:42 两段 | 实际: 只写了前一段 | 影响: 读的人会以为相机证据仍是 10:52 那批；不打回。
+
+本轮复测（源码与上一轮完全相同，`git diff f925215..HEAD -- src/` 为空）：
+
+```
+判定：可合并
+P0：0　P1：0　P2：0　P3：3（不打回）
+
+  C2 变异抽查    1 条：CameraView 底部条 `pr`→"22px" → CameraView 相关用例红（expected '22px' to be '70px'），`git checkout` 复原后 `git status --porcelain` 为空。
+  C6 复跑门禁    npx vitest run（四个测试文件）→ Tests 36 passed (36)，exit 0。
+  C7 真机截图    相机横屏三张 2400×1080 / 竖屏两张 1080×2400；主界面与设置浮层 12:40–12:42 重拍，横屏 2400×1080。
+  C1/C3/C4/C5/C8/D1 与第 1 轮一致（源码零改动；§2.5 #8 已订正、§2.1 行号经复核原文正确）。
+  F5 的单组合复跑：--surface camera --combos gestural-landscape → 1/1 PASS（冷启方向）。
+```
+
+最重的一条：第 1 轮的相机横屏证据已补齐并可复现，本轮只剩验收脚本的顺序陷阱（F5，用户路径不受影响）。
+合并前可顺手做：F6 那句时间、F5 的脚本备注；都不阻塞。
+
 ---
 
 ## §4 修复记录
@@ -357,3 +389,14 @@ $ Select-String -Path src/App.tsx -Pattern '<CameraView'
 `774` 才是 `insets={layout.insets}`，`773` 是 `<CameraView` 那行；§2.1 原来的 `src/App.tsx:774` 是对的，不改。
 
 **F4(P3) 模板 §0 还在 —— 属实，但不该我改**：那段模板块在 §0 里，§0 归 lead（技能规定 owner 只读）。已在回报里请 lead 删除，owner 不动 §0。
+
+### 4.2 第 2 轮（回应 F5 / F6）
+
+**F5(P3) 相邻组合只换导航形态时 insets 沿用上一组 —— 认，工具已改（脚本不进 git）**：
+
+- `setCombo` 在设好方向后加一次冷启：`force-stop` → `start` → 再钉一次 `user_rotation` → 等 3s。这样每组读的都是当组的系统栏，不再继承上一组。
+- 改完跑 `--surface camera`：`gestural-portrait` PASS、`gestural-landscape` PASS、`threebutton-portrait` PASS，到第四组时 **emulator-5556 掉线**（`adb reconnect` 后为 `offline`，`adb shell echo ok` 卡死），这一轮没跑完，后三组没有机器可复跑。
+- 产品代码本轮零改动（`git diff f925215..HEAD -- src/` 为空），所以不影响 §2.8 的验收结论；F5 按你的判断记为工具问题——真实用户流程（HOME → 改导航形态 → 回应用）你已实测 `contentPad.right=48`、`toolbarPad.right=68`、主题按钮 817–847。
+- 遗留：设备从 13:00 起 offline，若还需要在机上复跑，要先把模拟器拉起来。
+
+**F6(P3) §2.8 时间不一致 —— 认，已改**：末尾改成两段时间（主界面/设置浮层 10:47–10:53；相机带方向断言重跑 12:37–12:38，主界面与设置浮层同版脚本复跑 12:40–12:41；单测 12:15）。
