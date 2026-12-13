@@ -56,21 +56,23 @@ emulator-5556    product:sdk_gphone64_x86_64  model:sdk_gphone64_x86_64
 
 ### 1.0 定级与目标
 
-定级：T2 —— 改的是用户可见行为（抽屉拖动时图片区是否变大、选图区是否露出、横屏内容是否被挤出屏幕），动 4 个源码文件 + 3 个测试文件，无新依赖、无选型。跳过：I0 调研者（自己跑探针，见 1.2）；G1 外观变体（沿用已批设计稿，本次没有新的外观决策，见 1.1 外观行）。
+定级：T2 —— 改的是用户可见行为（拖动时图片区是否随抽屉跟手并封顶、快速拖动时是否露出选图区、横屏内容是否被挤出屏幕），动 2 个源码文件 + 3 个测试文件，无新依赖、无选型。跳过：I0 调研者（自己跑探针，见 1.2）；G1 外观变体（沿用已批设计稿，没有新的外观决策，见 1.1 外观行）。
 
-目标：真机上下拉结果抽屉时，图片保持原来的大小、不再被放大，图片区与抽屉之间也不会露出选图区；手机横屏时右栏内容不再被挤出屏幕，超出的部分在栏内滚动。
+目标：真机上下拉结果抽屉时，图片区跟着抽屉一起变大、到「内容区 − 选图区高」就停住（不再被放大到整屏），图片区与抽屉之间也不会露出选图区；手机横屏时右栏内容不再被挤出屏幕，超出的部分在栏内滚动。
 
 ### 1.1 需求（每条带来源）
 
-- 竖屏结果态：图片区（取景区）高 = min(内容区高 − 导入面板实测高, 内容区高 − 抽屉高)；这个值在静止时与拖动中都成立。 [→ 用户原话 2026-12-13T20:27]
-- 结果抽屉下拉过程中的任何时刻（含快速拖动），图片区高都不随抽屉位移变化；2026-12-13 上一版「取景区底边贴住抽屉上沿」的口径作废。 [→ 用户原话 2026-12-13T20:20 第 2 条]
-- 图片按 contain 适配图片区高（四周留 16 内边距，只缩不放），所以图片区高不变 ⇒ 拖动中图片的渲染尺寸不变。 [→ 设计稿 §2.2]
-- 竖屏结果态下拉抽屉的整个过程中，屏幕上不得出现选图区（导入面板）的任何像素，包括过渡与快速拖动时的每一帧。 [→ 用户原话 2026-12-13T20:20 第 3 条]
-- 选图区在结果态位置固定：钉在图片区下沿、被抽屉盖住，拖动只位移抽屉本身，导入面板的位置全程不变。 [→ 设计稿 §2.9]
+- 竖屏结果态：图片区（取景区）高 = min(内容区高 − 导入面板实测高, 内容区高 − 实时抽屉高)；「实时抽屉高」= 抽屉静止高 − 本次下拉位移。 [→ 用户原话 2026-12-13T20:27]
+- 抽屉下拉时图片区跟着变大，并封顶在「内容区高 − 导入面板实测高」；到顶后不再随抽屉变大，永远到不了整屏。 [→ 用户原话 2026-12-13T20:5x]
+- 抽屉高 ≥ 导入面板高 的区间里，取景区底边贴住抽屉上沿（实时跟随，误差 ≤1px）。 [→ 设计稿 §2.9]
+- 抽屉高 < 导入面板高 之后继续下拉，露出选图区是预期行为，不是缺陷；露出的高度 = 导入面板高 − 实时抽屉高。 [→ 用户原话 2026-12-13T20:5x]
+- 抽屉高 ≥ 导入面板高 的区间里，图片区与抽屉之间不得出现选图区的任何像素；快速拖动（每帧位移 ≥30px）也不许露。 [→ 用户原话 2026-12-13T20:20 第 3 条]
+- 选图区固定在内容区底部：它在结果态与选择器态占同一个位置，切态时不移动；拖动只位移抽屉本身。 [→ 用户原话 2026-12-13T20:20 第 3 条]
+- 图片按 contain 适配图片区（四周留 16 内边距，只缩不放），图片的渲染尺寸随图片区高变化、随它封顶。 [→ 设计稿 §2.2]
 - 下拉手势的阈值与结果保持不变：下拉 ≤60 回弹到静止位，>60 回选择器（清结果、留图）。 [→ 设计稿 §2.9]
 - 手机横屏（分栏形态）时任何控件都不得落在视口外且不可达：右栏页签内容超出可用高度时在栏内滚动，不裁切、不丢失。 [→ 用户原话 2026-12-13T20:20 第 7 条]
 - 横屏与竖屏都不出现横向滚动。 [→ 用户原话 2026-12-13T20:20 第 7 条]
-- 改动不得让已批样张的既有画面退化：竖屏结果态与横屏结果态在静止时与改动前同视口读数一致（图片区高、抽屉高、右栏宽）。 [→ 设计稿 mock.html]
+- 改动不得让已批样张的既有画面退化：竖屏选择器 / 竖屏结果 / 横屏结果在静止时与改动前同视口读数一致（图片区高、抽屉高、右栏宽）。 [→ 设计稿 mock.html]
 
 外观：有 .docs/design/ui-design-spec/mock.html
 
@@ -88,85 +90,86 @@ coverage: mock.html 九个帧（竖屏选择器/识别中/结果、横屏结果�
 depends: 同目录 wire.css（线框样式，被 mock.html 引用但不单独锁；改它前须确认九帧渲染零变化）
 ```
 
-设计件覆盖说明（不是需求）：`mock.html` 的九个帧不含「抽屉被拖到中间」这一瞬态；该瞬态的数值由 1.1 第 1 条与 §1.1 / §5.4 的式子唯一确定，不属于新的外观决策。
+设计件覆盖说明（不是需求）：`mock.html` 的九个帧不含「抽屉被拖到中间」这一瞬态；该瞬态的数值由 1.1 第 1、2 条与 spec §1.1 / §5.4 的式子唯一确定，不属于新的外观决策。
 
 #### 建议·待批（不进执行范围）
 
-- 下拉时在图片区底边给一条 1px 分隔线或阴影，明示「图片区到此为止、下面是抽屉」。改完下拉露出的是一块与页面同色的空白，可能被读成图片被截断。
+- 下拉时在图片区底边给一条 1px 分隔线或阴影。封顶后图片区底边与选图区顶边重合，没有分界；加上会与「同一个底色」冲突，要不要由用户定。
 - 横屏矮屏把导入入口行高从 74 压到 56，少滚一次。74 是设计稿 §5.9 的 px 常量，改它需要用户裁定。
 
 ### 1.2 事实核对
 
-量法：`.dsh-tmp/stage-geometry/probe-before*.mjs`，Playwright + 系统 Chrome，视口 360×800 / 800×360、DPR 1、Android UA，抽屉用 CDP `Input.dispatchTouchEvent` 真触摸从抽屉上沿起拖。浏览器里 insets 为 0，所以数字是「无系统栏」这一档；真机读数在 G2 补（1.7 的前提里写明了）。
+量法：`.dsh-tmp/stage-geometry/probe-before*.mjs`，Playwright + 系统 Chrome，视口 360×800 / 800×360、DPR 1、Android UA，抽屉用 CDP `Input.dispatchTouchEvent` 真触摸从抽屉上沿起拖。浏览器里 insets 为 0，所以数字是「无系统栏」这一档；真机读数在 G2 补（1.7 的前提里写明了）。坐标都是视口坐标，内容区 = 顶栏以下那块（`data-testid=content`）。
 
-- **拖动中图片区跟着长（第 2 条的现象）**：dy = 0 / 120 / 240 / 360 / 480 时，图片区高 218.66 / 338.66 / 458.66 / 578.66 / 698.66，图片渲染尺寸 132×187 / 217×307 / 301×427 / 328×465 / 328×465（`.dsh-tmp/stage-geometry/probe-before4.mjs` 输出）。
-- **静止态符合公式，拖动态违背公式**：内容区 752、导入面板 368.81、抽屉 533.33 ⇒ min(752−368.81, 752−533.33) = min(383.19, 218.67) = 218.67，与实测图片区 218.66 差 0.01；dy=240 时公式仍是 218.67，实测已是 458.66。
-- **选图区在拖动中被露出来（第 3 条的现象）**：`.dsh-tmp/stage-geometry/probe-before2.mjs` 在页内 `touchmove` 监听里同帧采样 8 次，[图片区底边, 抽屉顶边] 的缝恒为 30.02px（每次移动 30px），`document.elementFromPoint` 在缝里命中导入面板的行与分隔线（`P` / `SPAN` / `HR`）；下一次 rAF 采样仍是 30.02，说明这一帧里就看得见。
-- **露出原因（代码事实）**：抽屉位移由 `src/components/Sheet.tsx:53` 直接写 `transform`，图片区高走 React 状态（`src/App.tsx:100` → `src/lib/layout.ts:130`），两者相差一次提交；位移越大、拖得越快，露出的缝越宽。
-- **结果态没有独立的底层遮罩**：导入面板在结果态绝对定位钉在 `top: stageRestH`（`src/App.tsx:781`），遮住它的只有图片区自己（`src/App.tsx:747`，`zIndex: 1`）。图片区一旦不跟着长，缝里就是面板。
+- **静止态符合式子**：内容区高 752、导入面板 368.81、抽屉 533.33 ⇒ min(752−368.81, 752−533.33) = min(383.19, 218.67) = 218.67，与实测图片区高 218.66 差 0.01；图片 132×187。
+- **跟手段符合式子，封顶段不符合（第 2 条的现象）**：dy = 0 / 120 / 240 / 360 / 480 时，式子给 218.67 / 338.67 / **383.19** / **383.19** / **383.19**，实测图片区高 218.66 / 338.66 / **458.66** / **578.66** / **698.66** —— 从 dy≈164.5（抽屉高 368.81，正好等于导入面板高）起就不再封顶，一路长到 698.66；图片渲染尺寸 132×187 / 217×307 / 301×427 / 328×465 / 328×465，所以会「放大到全屏」。
+- **封顶点**：`内容区高 − 导入面板高` = 752 − 368.81 = 383.19，对应抽屉高 = 导入面板高 = 368.81、下拉位移 ≈164.5。
+- **选图区在跟手段被露出来（第 3 条的现象）**：`.dsh-tmp/stage-geometry/probe-before2.mjs` 在页内 `touchmove` 监听里同帧采样 8 次，[图片区底边, 抽屉顶边] 的缝恒为 30.02px（每次移动 30px），`document.elementFromPoint` 在缝里命中导入面板的行与分隔线（`P` / `SPAN` / `HR`）；下一次 rAF 采样仍是 30.02，这一帧里就看得见。
+- **露出原因（代码事实）**：抽屉位移由 `src/components/Sheet.tsx:53` 直接写 `transform`，图片区高走 React 状态（`src/App.tsx:100` → `src/lib/layout.ts:130`），两者相差一次提交；位移越大、拖得越快，缝越宽。
+- **选图区现在被钉在抽屉静止顶边**：结果态面板是绝对定位 `top: stageRestH`（`src/App.tsx:781`），而选择器态它在流里、顶边 = 内容区高 − 面板高（383.19）—— 所以它在两种态之间会移动 164.53px（`:218.66` ↔ `:383.19`），这就是用户说的「没固定在底部」。
 - **横屏右栏溢出（第 7 条的现象，800×360）**：导入页签 `import-slot` 的 rect 76…444.81（高 368.81），视口高 360；`overflowY` = `visible`，`scrollHeight` = `clientHeight` = 369，提示行底边 443.81 → 84.81px 落在屏幕外且滚不到。对照：结果页签的列表本来就在内部滚动（client 170 / scroll 820，`src/components/ResultList.tsx:49`）。
 - **横屏设置浮层不溢出**：同视口 settings rect 56…230.03（高 174），在视口内 —— 不是本条的缺陷，不在改动范围。
 - **门禁基线（改前）**：`npm test` → `Test Files 35 passed (35) / Tests 257 passed (257)`，exit 0；`npx tsc --noEmit` → 无输出，exit 0。
-- **分支基线**：HEAD `a4d9ae7`（lead 追加原话），merge-base main = `f7ab7b3`。
+- **分支基线**：HEAD `ba669f0`（§1 第一版），merge-base main = `f7ab7b3`。
 - **设计锁**：`.docs/design/ui-design-spec/mock.html` 的 sha256 = `1fd9dd36a9ceff61a7a8358b6ddb16f4005278574dd350dd1855b5b5cb21a5c1`，与同目录 `DESIGN.lock` 一致（`Get-FileHash` 实测）。
 
 ### 1.3 范围
 
-- 文件所有权（文件级）：`src/lib/layout.ts`、`src/lib/layout.test.ts`、`src/App.tsx`、`src/components/Sheet.tsx`、`src/integration/drawer-drag.test.tsx`、`src/integration/layout.test.tsx`、`.docs/tasks/stage-geometry.md`。
-- 禁止触碰：`src/components/Stage.tsx`（另两支的重叠热区，本支不需要改它）、`src/theme.ts`、`src/components/TopBar.tsx`、`index.html`、`src-tauri/**`、`src/lib/theme-mode.ts`、`.docs/subagent-overlay.md`、本任务以外的 `.docs/**`。要动第 8 个文件时停下报 lead。
+- 文件所有权（文件级）：`src/lib/layout.ts`、`src/App.tsx`、`src/lib/layout.test.ts`、`src/integration/drawer-drag.test.tsx`、`src/integration/layout.test.tsx`、`.docs/tasks/stage-geometry.md`。
+- 禁止触碰：`src/components/Stage.tsx`、`src/components/Sheet.tsx`（抽屉跟手逻辑本支不动）、`src/theme.ts`、`src/components/TopBar.tsx`、`index.html`、`src-tauri/**`、`src/lib/theme-mode.ts`、`.docs/subagent-overlay.md`、本任务以外的 `.docs/**`。要动第 7 个文件时停下报 lead。
 - 预计时长：4 小时（含一次 android debug 构建约 20 分钟与真机探针）。
-- 影响面：删掉 3 个公开成员（`LayoutInput.dragDrawerH`、`Layout.basePad`、`SheetProps.onDragHeight`），`Layout.stageH` 语义收窄为「按公式算的图片区高」；新增一个 DOM 标记 `stage-cover`（不是导出）。文件不会显著变长；触发重构条件：否；越过阈值：无。
-- 历史已批：`src/lib/layout.ts`、`src/App.tsx`、`src/components/Sheet.tsx` 里「拖动时取景区跟随抽屉上沿」来自 `mobile-fixes`（已合并 `e192a5a`，用户 2026-12-13T17:4x 拍板其 §2.8 第 3、4 条）。本支**推翻**第 3 条（取景区底边 == 抽屉上沿）：用户 2026-12-13T20:20 第 2、3 条与 20:27 的式子要求图片区高恒定、选图区全程不露出；第 4 条（导入面板位置不动）保留并加强。这条推翻来自用户的更晚原话，不是 owner 的主张，报告里单独点出请 lead 转用户确认。
+- 影响面：删 2 个公开成员（`Layout.basePad`、`Layout.stageRestH`），`Layout.stageH` 加一个上限（`min(内容区 − 实时抽屉高, 内容区 − 导入面板高)`），`LayoutInput.dragDrawerH` 保留；新增一个 DOM 标记 `data-testid="base-pad"`（垫层，不是导出）。文件不会显著变长；触发重构条件：否；越过阈值：无。
+- 历史已批：`src/lib/layout.ts`、`src/App.tsx` 的抽屉口径来自 `mobile-fixes`（已合并 `e192a5a`，用户 2026-12-13T17:4x 拍板其 §2.8 第 3、4 条）。**两条都保留**：第 3 条（取景区底边 == 抽屉上沿）只在「抽屉高 ≥ 导入面板高」这段成立，这是用户 2026-12-13T20:5x 的式子给出的边界，不是本支的取舍；第 4 条（导入面板位置不动）保留并加强为「跨两种态也不动」。
 
 ### 1.4 结构动作（宏观）
 
-选中：**已有接口吸收**，因为尺寸的唯一住处已经是 `computeLayout()`，这次改的是同一条式子（`min(内容区 − 导入面板, 内容区 − 抽屉)`）的口径，不是新抽象；不做更彻底那档（把「结果态底层结构」抽成独立组件）的代价是：下次再动抽屉/图片区的配合还得改 App 的同一段 JSX，一次约 20 行。
+选中：**已有接口吸收**，因为尺寸的唯一住处已经是 `computeLayout()`，这次是在同一条式子上加一个上限，并把「垫层」从 `padding-bottom` 换成一个真实的弹性垫层元素；不新建抽象。不做更彻底那档（把「结果态底层结构」抽成一个独立组件）的代价是：下次再动抽屉/图片区/选图区的配合还要改 App 的同一段 JSX，一次约 20 行。
 
 **三件必答**：
 
-1. **缝在哪**——`src/lib/layout.ts` 的 `computeLayout()`（结果态 `stageH` 改为 `min(pickerStageH, stageRestH)`，不再读拖动高）；「抽屉跟手」只留在 `src/components/Sheet.tsx` 的 `transform`，不再回流进布局。
-2. **公开符号怎么变**——删 `LayoutInput.dragDrawerH`（唯一调用点 `src/App.tsx:100`）、删 `Layout.basePad`（唯一消费点 `src/App.tsx:734` 的 `padding-bottom`）、删 `SheetProps.onDragHeight`（唯一调用点 `src/App.tsx:788`）；`Layout.stageH` / `Layout.stageRestH` 变成同一个值。新增：无导出；新增 DOM `data-testid="stage-cover"` 与 `data-cover-top`。
+1. **缝在哪**——`src/lib/layout.ts` 的 `computeLayout()`（`stageH` 加封顶、删 `basePad` / `stageRestH`）；「抽屉跟手」仍只留在 `src/components/Sheet.tsx` 的 `transform`，图片区高随 `LayoutInput.dragDrawerH` 走。
+2. **公开符号怎么变**——删 `Layout.basePad`（消费点 `src/App.tsx:734` 的 `padding-bottom`、`:569` 的计算）、删 `Layout.stageRestH`（消费点 `src/App.tsx:781` 的 `top`）；`Layout.stageH` 的值域加上限。新增：无导出；新增 DOM `data-testid="base-pad"`。
 3. **选「不建」的**——不选。
 
 ### 1.5 实现步骤（微观）
 
+垫层方案取自用户 2026-12-13T20:58 的原话（在选图区与图片区之间塞一个 0 高、会自己变高的容器）；下面第 2 步按它落地，理由与代价见 1.6。
+
 | # | 做什么（单元） | 动哪里 | 依赖 |
 |---|---|---|---|
-| 1 | `computeLayout()`：结果态 `stageH = min(pickerStageH, stageRestH)`；删 `dragDrawerH` 入参与 `basePad` 字段 | `src/lib/layout.ts:83`、`:130`、`:133` | — |
-| 2 | `App`：结果态多渲染一层 `stage-cover`（`top: stageH` → `bottom: 0`、`zIndex: 1`、`background.default`），作为图片区与抽屉之间的不透明底层；删 `dragDrawerH` 状态、删 `base` 的 `padding-bottom` | `src/App.tsx:85`、`:734`、`:747` | 1 |
-| 3 | `Sheet`：删 `onDragHeight` 上报（保留位移、rAF 回弹与 Esc 清位移） | `src/components/Sheet.tsx:17`、`:54`、`:89` | 2 |
-| 4 | `App` 分栏分支：`import-slot` 在分栏形态下 `flex: 1` / `minHeight: 0` / `overflowY: auto`，让导入页签在矮屏里滚动而不是溢出 | `src/App.tsx:768` | — |
-| 5 | 测试：改 `layout.test.ts` 的拖动用例（改为「拖动中图片区高不变」）、重写 `drawer-drag.test.tsx`（图片区高恒定 + 覆盖层在 + 抽屉仍可拖/回弹）、补分栏溢出用例 | `src/lib/layout.test.ts:61`、`src/integration/drawer-drag.test.tsx:26`、`src/integration/layout.test.tsx:116` | 1–4 |
-| 6 | 真机验证：补 icons / jniLibs(arm64) / mipmap → `npm run tauri android build -- --debug --target aarch64` → 装包 → CDP 探针（竖屏 5 个拖动位置 + 横屏滚动）+ 截图 | 构建产物、`.dsh-tmp/stage-geometry/` | 1–5 |
+| 1 | `computeLayout()`：`stageH = max(0, min(bodyH − 实时抽屉高, pickerStageH))`（封顶点 = 内容区高 − 导入面板实测高）；删 `basePad`、`stageRestH` | `src/lib/layout.ts:83`、`:130`、`:133` | — |
+| 2 | `App`：图片区与选图区之间插一个弹性垫层（`data-testid="base-pad"`，`flex: 1` / `minHeight: 0`，无底色）；去掉结果态选图区的绝对定位（`top: stageRestH` + `zIndex: 0`）与 `base` 的 `padding-bottom`；去掉图片区上的 `zIndex: 1`（不再与选图区重叠，留着是假话） | `src/App.tsx:569`、`:734`、`:746`、`:780` | 1 |
+| 3 | `App` 分栏分支：`import-slot` 在分栏形态下 `flex: 1` / `minHeight: 0` / `overflowY: auto`，让导入页签在矮屏里滚动而不是溢出 | `src/App.tsx:768` | — |
+| 4 | 测试：`layout.test.ts` 的拖动用例改为「跟手段贴边 + 封顶段不动」；`drawer-drag.test.tsx` 改写为「拖动中图片区高跟手、到顶停住、垫层在、选图区不在绝对定位」；`integration/layout.test.tsx` 补分栏滚动接线 | `src/lib/layout.test.ts:61`、`src/integration/drawer-drag.test.tsx:26`、`src/integration/layout.test.tsx:116` | 1–3 |
+| 5 | 真机验证：补 icons / jniLibs(arm64) / mipmap → `npm run tauri android build -- --debug --target aarch64` → 装包 → CDP 探针（竖屏 5 个拖动位置 + 横屏滚动 + 快拖采样）+ 截图 | 构建产物、`.dsh-tmp/stage-geometry/` | 1–4 |
 
 ### 1.6 容易错忘漏的地方（≥3）
 
-- **覆盖层压错层**：`stage-cover` 的 z-index 必须小于抽屉（2）且大于导入面板（0）。给大了会盖掉抽屉顶边的阴影，给小了等于没加，缝照样露。判据：拖动中抽屉顶边阴影仍可见（截图），且缝里的 `elementFromPoint` 命中 `stage-cover`。
-- **分栏形态不能有覆盖层**：横屏/桌面没有抽屉，误加会把取景区下半截涂成底色。判据：横屏结果态取景区仍吃满整列（`stage` 的 rect 高度 == `content` 的高度）。
-- **Esc 打断拖动**（`mobile-fixes` F2 修过）：删拖动高状态时，别把「离开结果态就清 Sheet 的 transform」那条 effect 一起删掉，否则拖动中按返回、再进结果态时抽屉会停在偏下的位置。
-- **导入面板实测高会被分栏形态污染**：分栏下 `import-slot` 变可滚动后 `clientHeight` 是可视高而不是内容高；切回竖屏必须按新挂载的盒子重新量（现有 effect 已经按节点重接，别改成只在挂载时量一次）。
-- **写死 px 的守卫**：新增样式里不能出现 §5.9 白名单以外的 px 数字（`style-guard.test.ts` 会红），高度都从 `layout` 拿，写 `0` 才免检。
+- **选图区不许可收缩**：它必须保持 `flex: 0 0 auto`、高度由内容撑开（`maxHeight` + `overflowY: auto` 兜矮屏）。一旦让它可收缩，结果态里「图片区高 ↔ 量回来的选图区高」会互相追着变（封顶点依赖选图区高，选图区高又依赖剩余空间），表现为**图片区被选图区锁死、拖不动**——正是用户第一版描述的那个现象。
+- **垫层必须是弹性元素，不是 padding**：`padding-bottom` 只能把选图区往上推（旧实现就是这么钉在 218.66 的）；垫层要放在图片区之后、选图区之前并 `flex: 1`，选图区才会被顶到底部。
+- **封顶之后别再跟着抽屉长**：`stageH` 少了 `min(..., pickerStageH)` 这一层，图片区会重新一路长到整屏（就是现在这个 bug）；只加 `min` 不封顶、或封顶点写成抽屉静止高，都会在 dy>164.5 之后错。
+- **垫层与选图区不能互相盖**：两者都在流里，谁都不需要 `z-index`；给图片区留 `zIndex: 1` 是上一版「图片区压在选图区上」的遗留，留着会让人以为还在重叠。
+- **写死 px 的守卫**：新增样式里不能出现 §5.9 白名单以外的 px 数字（`style-guard.test.ts` 会红）；高度都从 `layout` 拿，写 `0` 才免检。
 - **真机 insets 与浏览器不同**：浏览器探针里 insets 为 0（横屏可用高 284），真机还有状态栏/导航栏，右栏更矮。判定必须用真机读数复算，不能拿浏览器数字当结论。
-- **极矮屏的边界**：导入面板比内容区还高时 `min(...)` 会算出 0，图片区高 0（选择器态早有同样口径）。这是式子的直接结果，不在本支加补偿；顺手记进 §2.6。
+- **极矮屏的边界**：图片区 + 选图区大于内容区时垫层为 0、选图区溢出底部（与今天选择器态同口径，`maxHeight` 会先截住）。这是既有边界，不在本支加补偿，顺手记进 §2.6。
 
 ### 1.7 验收指标
 
 | # | 指标 | 来源 | 判定方式 | 前提 | 拍板 |
 |---|---|---|---|---|---|
-| 1 | 竖屏结果态：图片区高 == min(内容区高 − 导入面板实测高, 内容区高 − 抽屉高)，误差 ≤1px；抽屉拖到 5 个位置（含手指按住的快照）读数都成立 | [→ 用户原话 2026-12-13T20:27] | 真机 CDP 探针，每个位置读 `content` / `sheet` / `stage-slot` / `import-slot` 的 rect，把三个数代进式子打印（如 `min(728−368.8, 728−485.3) = 242.7`）并与实测比对 | 真机 3460316519002W0，竖屏 360×800 CSS px（1080×2400 @ DPR 3），debug 包，系统栏 insets 由原生上报 | 未拍板 |
-| 2 | 同样 5 个位置：图片元素渲染高在拖动中不变，等于按图片宽高比 contain 进「图片区高 − 32」的值（误差 ≤1px） | [→ 用户原话 2026-12-13T20:20 第 2 条] | 同一探针打印 `stage-image` 的 rect 五项读数 + 按 contain 复算的值 | 同上；样张图 1200×1700 | 未拍板 |
-| 3 | 快速下拉抽屉时，[图片区底边, 抽屉顶边] 区间内 `elementFromPoint` 命中 `stage-cover`；≥20 次采样里 0 次命中导入面板及其子元素 | [→ 用户原话 2026-12-13T20:20 第 3 条] | 真机 CDP：`touchStart` 后连续 8 次 `touchMove`（每次 30px），页内同帧采样记录命中元素；附拖动中截图 | 同上；起点在抽屉把手命中区内 | 未拍板 |
-| 4 | 横屏 800×360 下无「落在视口外且不可达」的内容：右栏底边 ≤ 视口高，导入页签内容超高时 `import-slot` 可滚动（`scrollHeight > clientHeight`），滚到底后提示行底边 ≤ 视口高 | [→ 用户原话 2026-12-13T20:20 第 7 条] | 真机 CDP 读 `content` / `side-column` / `import-slot` / `import-hint` 的 rect 与 scrollHeight，滚到底再读一次；附截图 | 同上；`settings put system accelerometer_rotation 0` + `user_rotation 1`，收尾恢复 | 未拍板 |
-| 5 | 横屏与竖屏都不出现横向滚动（`documentElement.scrollWidth == innerWidth`） | [→ 用户原话 2026-12-13T20:20 第 7 条] | 同一探针在两个方向各读一次 | 同上 | 未拍板 |
+| 1 | 竖屏结果态：图片区高 == min(内容区高 − 导入面板实测高, 内容区高 − 实时抽屉高)，误差 ≤1px；5 个拖动位置读数都成立 | [→ 用户原话 2026-12-13T20:27] | 真机 CDP 探针，拖到 dy = 0 / 80 / 160 / 200 / 300（跨过封顶点 164.5），每个位置读 `content` / `sheet` / `stage-slot` / `import-slot` 的 rect，把三个数代进式子逐项打印（如 `min(728−368.8, 728−485.3) = 242.7`）并与实测比对 | 真机 3460316519002W0，竖屏 360×800 CSS px（1080×2400 @ DPR 3），debug 包，系统栏 insets 由原生上报 | 未拍板 |
+| 2 | 封顶与贴边：抽屉高 ≥ 导入面板高 时 `stage-slot.bottom == sheet.top`（≤1px）；抽屉高 < 导入面板高 时 `stage-slot.bottom == content.bottom − importSlot.clientHeight`（≤1px，即停在封顶点，不再随抽屉变大） | [→ 用户原话 2026-12-13T20:5x] | 同一探针的 5 个位置，同时打印这两个差值与实时抽屉高，按差值符号判 | 同上 | 未拍板 |
+| 3 | 图片渲染高 == 按 contain 适配「图片区高 − 32」的值（≤1px）；到封顶点后不再变大（最大值 = contain 进「封顶 − 32」） | [→ 用户原话 2026-12-13T20:20 第 2 条] | 同一探针打印 `stage-image` 的 rect 与复算值 | 同上；样张图 1200×1700 | 未拍板 |
+| 4 | 快速下拉且抽屉高 ≥ 导入面板高 + 1px 的采样点上，[图片区底边, 抽屉顶边] 区间内 `elementFromPoint` 命中元素不得是导入面板及其子元素（命中页面背景 / 取景区均通过）；该子集 ≥ 12 次采样 | [→ 用户原话 2026-12-13T20:20 第 3 条] | 真机 CDP：`touchStart` 后连续 8 次 `touchMove`（每次 30px，只取封顶点之前的位移），页内同帧采样记录缝宽与命中元素；附拖动中截图 | 同上；起点在抽屉把手命中区内 | 未拍板 |
+| 5 | 横屏 800×360：右栏底边 ≤ 视口高；导入页签内容超高时 `import-slot` 可滚动（`scrollHeight > clientHeight`），滚到底后提示行底边 ≤ 视口高；横竖两个方向都 `documentElement.scrollWidth == innerWidth` | [→ 用户原话 2026-12-13T20:20 第 7 条] | 真机 CDP 读 `content` / `side-column` / `import-slot` / `import-hint` 的 rect 与 scrollHeight，滚到底再读一次；附截图 | 同上；`settings put system accelerometer_rotation 0` + `user_rotation 1`，收尾恢复 | 未拍板 |
 | 6 | 已批样张不退化：竖屏选择器 / 竖屏结果 / 横屏结果三帧，实现截图与设计件渲染图逐帧对照无明显差异 | [→ 设计稿 mock.html] | 设计件渲染图与实现截图分别打开，由一次性看图助手给 ≤10 行差异表 | 视口 360×800 / 800×360，DPR 1，浅色主题 | 未拍板 |
 
-第 1、2 条是原话第 2 条的同一条需求（式子与它的直接后果），第 3 条对应原话第 3 条，第 4、5 条对应原话第 7 条，第 6 条是外观不退化。准入见 `references/contracts.md` §二。
+第 1–3 条是原话第 2 条的三项（式子、封顶与贴边、图片的后果），第 4 条对应原话第 3 条，第 5 条对应原话第 7 条，第 6 条是外观不退化。准入见 `references/contracts.md` §二。
 
 ### 1.8 参考与交付
 
-- 参考文档：`.docs/design/ui-design-spec/spec.md` §1.1 / §2.2 / §2.9 / §5.4（式子、图片适配、抽屉手势、结果态底层结构）；`.docs/tasks/ui-design-spec.md` 第 175–186 行（用户 2026-12-12T09:11 那条式子当年怎么被核对过）；`.docs/tasks/mobile-fixes.md` §2.8（本支要推翻的那两条验收细节）；`.docs/subagent-overlay.md`（门禁、设备、构建前置）。`.docs/STATUS.md` 只作背景（用户 20:21 原话：含大量过时内容）。
-- 交付物：`src/**` 代码改动 4 个文件；单测/集成测试改动 3 个文件；真机探针脚本与日志、拖动中与横屏截图（`.dsh-tmp/stage-geometry/`，不进 git）；任务文档 §1–§4。
-
+- 参考文档：`.docs/design/ui-design-spec/spec.md` §1.1 / §2.2 / §2.9 / §5.4（式子、图片适配、抽屉手势、结果态底层结构）；`.docs/tasks/ui-design-spec.md` 第 175–186 行（2026-12-12T09:11 那条式子当年怎么被核对过，含 basePad 的来历）；`.docs/tasks/mobile-fixes.md` §2.8（本支要保留的那两条验收细节）；`.docs/subagent-overlay.md`（门禁、设备、构建前置）。`.docs/STATUS.md` 只作背景（用户 20:21 原话：含大量过时内容）。
+- 交付物：`src/**` 代码改动 2 个文件；单测/集成测试改动 3 个文件；真机探针脚本与日志、拖动中与横屏截图（`.dsh-tmp/stage-geometry/`，不进 git）；任务文档 §1–§4。
 ---
 
 ## §2 编写结果
