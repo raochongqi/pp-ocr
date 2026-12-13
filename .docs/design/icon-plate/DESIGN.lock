@@ -1,0 +1,9 @@
+design: .docs/design/icon-plate/mock.svg
+sha256: 8f09a599a42e9fbf81ab4938be8e16e947c122778b70526df4e0d189a50dbebf
+viewport: 1024x1024
+dpr: 1
+theme: both
+coverage: 整幅 1024：满幅白底带圆角（rx = 224，边长 21.9%），字形以中心为原点缩到 94% 居中；深浅两种容器同用这一份（浅色容器 #f3f3f3 上白底与底色同属白色，实测对比度 1.11:1，等于不可辨，由用户 2026-12-13T23:2x 知情批准）。描边版本（变体 C）用户未选。
+approved_at: 2026-12-13T23:2x+08:00
+approved_by: 用户
+approved_quote: 「合并。图标批准B+验收指标」

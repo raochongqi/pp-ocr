@@ -1,18 +1,22 @@
 # 从设计源图生成一套应用图标（桌面 16 个 + 安卓 15 个），可选装回工程原位。
 #
-# 源图：.docs/design/app-icon/icon.svg（用户提供的单色路径，viewBox 1024，原色 #107CEE）。
+# 默认源图：.docs/design/icon-plate/mock.svg —— 满幅圆角白底（rx 224）+ 用户 2026-12-13 提供的字形
+# （缩到 94% 居中），viewBox 1024，白底 #FFFFFF，字形 #107CEE。
+# 字形原图（无底板）另存 .docs/design/app-icon/icon.svg，可用 -Source 指回去。
 # 图标文件本身不进 git（.gitignore 覆盖 src-tauri/icons/ 与 android res/mipmap-*/），
 # 所以换机器或新克隆要重跑本脚本，生成物才会回到原位。
 #
 # 用法：
-#   .\gen-app-icon.ps1                          # 原色 #107CEE，生成到 .dsh-tmp/app-icon/gen/107CEE
-#   .\gen-app-icon.ps1 -Ink "#FFFFFF"           # 深色容器（深色任务栏 / 深色壁纸）用的白色墨
-#   .\gen-app-icon.ps1 -Install                 # 生成并装到 src-tauri/icons 与安卓 res/mipmap-*
-#   .\gen-app-icon.ps1 -Ink "#FFFFFF" -Install  # 装白色版
+#   .\gen-app-icon.ps1                                         # 默认源图，原色 #107CEE，出到 .dsh-tmp/app-icon/gen/107CEE
+#   .\gen-app-icon.ps1 -Source .docs\design\app-icon\icon.svg   # 用无底板的旧源图
+#   .\gen-app-icon.ps1 -Install                                # 生成并装到 src-tauri/icons 与安卓 res/mipmap-*
+#
+# -Ink 只替换字形（id="plate" 的白底不换色）；白底与墨色同色时发警告、不拦。
 #
 # 依赖：node_modules 里的 @tauri-apps/cli（调用 npx tauri icon）。
 
 param(
+    [string]$Source = "",
     [string]$Ink = "#107CEE",
     [string]$Out = "",
     [switch]$Install
@@ -89,15 +93,37 @@ function Sort-IcnsEntries([string]$Path) {
 }
 
 $repo = Split-Path -Parent $PSScriptRoot
-$srcSvg = Join-Path $repo ".docs\design\app-icon\icon.svg"
+if ([string]::IsNullOrWhiteSpace($Source)) { $Source = ".docs\design\icon-plate\mock.svg" }
+$srcSvg = $Source
+if (-not [System.IO.Path]::IsPathRooted($srcSvg)) { $srcSvg = Join-Path $repo $srcSvg }
 if (-not (Test-Path $srcSvg)) { throw "源图不存在：$srcSvg" }
 
-# 换墨：把源图里每个 fill 换成目标色。
-# 源图声明 width/height 128、viewBox 1024；resvg 按 viewBox 栅格化，128 这个声明不影响输出
-# （实测：把声明改成 1024 重生成，15 个桌面文件与 12 个 icns 条目逐字节相同），所以这里不动尺寸声明。
+# 换墨：只替换字形，白底元素（id="plate"）原样保留。
+# resvg 按 viewBox 栅格化，源图里 width/height 的声明不影响输出（旧源图声明 128，实测与改成 1024 逐字节相同），
+# 所以这里不动尺寸声明。
 $text = [System.IO.File]::ReadAllText($srcSvg)
 if ($text -notmatch 'fill="') { throw "源图里没有 fill 属性，无法换色：$srcSvg" }
-$derived = $text -replace 'fill="[^"]*"', ('fill="' + $Ink + '"')
+$replInk = 'fill="' + $Ink + '"'
+
+# 先把白底元素整段摘出来，换色时跳过它，换完原样放回——否则白底也会变成墨色，字形与底同色就看不出字形。
+$platePattern = '<[a-zA-Z]+[^>]*\bid="plate"[^>]*/>'
+$plateMatch = [regex]::Match($text, $platePattern)
+$plate = ""
+if ($plateMatch.Success) {
+    $plate = $plateMatch.Value
+    $pm = [regex]::Match($plate, 'fill="([^"]*)"')
+    if ($pm.Success -and $pm.Groups[1].Value -eq $Ink) {
+        Write-Warning "字形墨色与白底同色（$Ink）：生成的图标看不出字形"
+    }
+    $head = $text.Substring(0, $plateMatch.Index) -replace 'fill="[^"]*"', $replInk
+    $tail = $text.Substring($plateMatch.Index + $plateMatch.Length) -replace 'fill="[^"]*"', $replInk
+    $derived = $head + $plate + $tail
+    if (-not $derived.Contains($plate)) { throw "换墨改动了白底元素：$srcSvg" }
+}
+else {
+    $derived = $text -replace 'fill="[^"]*"', $replInk
+}
+if ($derived -notmatch [regex]::Escape($replInk)) { throw "换墨后源图里找不到 $Ink：$srcSvg" }
 
 $slug = $Ink.TrimStart("#")
 if ([string]::IsNullOrWhiteSpace($Out)) { $Out = Join-Path $repo ".dsh-tmp\app-icon\gen\$slug" }
