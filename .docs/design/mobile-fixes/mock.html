@@ -28,7 +28,7 @@
   }
   .paper { position: absolute; left: 30px; top: 24px; width: 300px; height: 171px; background: var(--paper); box-shadow: 0 3px 5px rgba(0,0,0,0.2); }
   .t { position: absolute; color: var(--text); font-size: 13px; }
-  .region { position:absolute; border:1.5px solid var(--primary-light); pointer-events:none; }
+  .region { position:absolute; border:1px solid var(--primary-light); pointer-events:none; }
   .line { position:absolute; border:1px solid var(--primary-light); }
   .line.on { border:2px solid var(--error-main); background: var(--sel); }
   .region.on { border-color: var(--error-main); }
@@ -38,7 +38,7 @@
 </head>
 <body>
 <h1>A · 双线并列</h1>
-<p class="note">块框常显（1.5px 浅蓝，标结构），行框常显（1px 浅蓝，标可点）；选中某行时那一行变 2px 红框，块框不动。只画取景区与框线。</p>
+<p class="note">块框常显（1px 浅蓝，标结构），行框常显（1px 浅蓝，标可点）；选中某行时那一行变 2px 红框，块框不动。只画取景区与框线。</p>
 <div class="variants">
   <div class="state">
     <p class="cap">默认：块框 + 行框同时可见</p>

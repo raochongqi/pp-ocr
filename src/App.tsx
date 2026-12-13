@@ -81,6 +81,8 @@ export default function App() {
 
   /** 导入面板实测高（内容撑开，量多少算多少） */
   const [importPanelH, setImportPanelH] = useState(0);
+  // 拖动中的抽屉高度；null = 没在拖。只用来算取景区高，抽屉自己与导入面板都不动
+  const [dragDrawerH, setDragDrawerH] = useState<number | null>(null);
   /**
    * 当前挂载的导入面板盒子。
    *
@@ -95,9 +97,9 @@ export default function App() {
     () =>
       computeLayout(
         readLayoutEnv({ width: viewport.width, height: viewport.height, userAgent: navigator.userAgent }),
-        { importPanelH, insets },
+        { importPanelH, insets, dragDrawerH: dragDrawerH ?? undefined },
       ),
-    [viewport, importPanelH, insets],
+    [viewport, importPanelH, insets, dragDrawerH],
   );
 
   // 量导入面板：面板是内容撑开的，布局拿它的实测高算取景区与底层垫高。
@@ -723,9 +725,22 @@ export default function App() {
               <Box sx={{ position: "relative", flex: 1, minHeight: 0, display: "flex", flexDirection: "column" }}>
                 <Box
                   data-testid="base"
-                  sx={{ display: "flex", flexDirection: "column", minHeight: 0, flex: 1, pb: `${basePad}px`, transition: basePad > 0 ? "padding-bottom 220ms ease-out" : "none" }}
+                  sx={{ display: "flex", flexDirection: "column", minHeight: 0, flex: 1, position: "relative", pb: `${basePad}px`, transition: basePad > 0 ? "padding-bottom 220ms ease-out" : "none" }}
                 >
-                  <Box data-testid="stage-slot" data-stage-h={Math.round(stageH)} sx={{ height: stageH, flex: "0 0 auto", minHeight: 0, display: "flex", transition: "height 220ms ease-out" }}>
+                  <Box
+                    data-testid="stage-slot"
+                    data-stage-h={Math.round(stageH)}
+                    sx={{
+                      height: stageH,
+                      flex: "0 0 auto",
+                      minHeight: 0,
+                      display: "flex",
+                      // 结果态里取景区会长到抽屉上沿，压在导入面板之上才算「被盖住」
+                      position: "relative",
+                      zIndex: 1,
+                      transition: dragDrawerH == null ? "height 220ms ease-out" : "none",
+                    }}
+                  >
                     <Stage
                       screen={screen}
                       image={image}
@@ -755,12 +770,16 @@ export default function App() {
                       maxHeight: layout.importMaxH,
                       overflowY: "auto",
                       bgcolor: "background.paper",
+                      // 结果态（抽屉形态）：面板钉在静止态那条底边上，抽屉怎么拖它都不动
+                      ...(layout.mode === "drawer" && screen === "result"
+                        ? { position: "absolute", left: 0, right: 0, top: layout.stageRestH, zIndex: 0 }
+                        : {}),
                     }}
                   >
                     {running ? runningBlock : importPanel}
                   </Box>
                 </Box>
-                <Sheet height={drawerH} handle={drawerH > 0} onDragClose={reset}>
+                <Sheet height={drawerH} handle={drawerH > 0} onDragClose={reset} onDragHeight={setDragDrawerH}>
                   {resultPane}
                 </Sheet>
               </Box>

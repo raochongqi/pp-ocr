@@ -38,10 +38,12 @@ export type Layout = {
   bodyH: number;
   /** 右栏宽；抽屉形态为 0 */
   sideW: number;
-  /** 竖屏结果态抽屉高；非结果态由组件传 0 */
+  /** 竖屏结果态抽屉高 = 内容高 × 2/3；非结果态为 0，拖动中不变 */
   drawerH: number;
-  /** 竖屏结果态取景区高 */
+  /** 竖屏结果态取景区高；拖动中跟着抽屉上沿变 */
   stageH: number;
+  /** 抽屉静止时的取景区高：结果态导入面板钉在这条底边上，拖动时不挪 */
+  stageRestH: number;
   /** 竖屏结果态底层垫高 = 抽屉高 − 导入面板高 */
   basePad: number;
   /** 竖屏选择器 / 识别中态取景区高 = body − 导入面板实测高 */
@@ -72,6 +74,13 @@ export type LayoutInput = {
    * （用户 2026-12-12 裁决：值 > 0 才让位）。
    */
   insets?: { top: number; bottom: number; left: number; right: number };
+  /**
+   * 拖动中的抽屉当前高度（CSS px）。
+   *
+   * 只作用在取景区高上：给了就按它算，于是取景区底边恒等于抽屉上沿；不给仍按内容高 × 2/3。
+   * 抽屉本身的高度（{@link Layout.drawerH}）、底层垫高与导入面板的位置都不受它影响。
+   */
+  dragDrawerH?: number;
 };
 
 /**
@@ -81,11 +90,14 @@ export type LayoutInput = {
  * 抽屉高 = 内容高 × 2/3；取景区高 = body − 抽屉高；
  * basePad = 抽屉高 − 导入面板高，于是导入面板顶边恒等于抽屉顶边。
  *
+ * 拖动中只换取景区高：{@link LayoutInput.dragDrawerH} 有值时取景区底边跟着抽屉上沿，
+ * 抽屉高与 basePad 仍按静止值算，于是导入面板在整个拖动过程中不动。
+ *
  * 系统栏若没有让位（Android 15+ 强制 edge-to-edge），上边距由顶栏自己吸收（topBarH 里加），
  * 下边距由内容区让出（contentH 里减），两者都只在实测值 > 0 时生效。
  *
  * @param env 视口与平台事实
- * @param input 导入面板实测高、系统栏压住的高度
+ * @param input 导入面板实测高、系统栏压住的高度、拖动中的抽屉高
  * @returns 各块尺寸与形态
  */
 export function computeLayout(env: LayoutEnv, input: LayoutInput = {}): Layout {
@@ -112,7 +124,12 @@ export function computeLayout(env: LayoutEnv, input: LayoutInput = {}): Layout {
   const importPanelH = Math.min(Math.max(0, input.importPanelH ?? 0), bodyH);
   const drawer = mode === "drawer";
   const drawerH = drawer ? (contentH * 2) / 3 : 0;
-  const stageH = drawer ? Math.max(0, bodyH - drawerH) : bodyH;
+  // 拖动中的抽屉高夹在 [0, bodyH]：拖到比内容区还高时取景区变 0，不能变负
+  const dragH = input.dragDrawerH == null ? null : Math.min(Math.max(0, input.dragDrawerH), bodyH);
+  // 取景区底边跟着抽屉上沿走；静止时与 stageRestH 相同
+  const stageH = drawer ? Math.max(0, bodyH - (dragH ?? drawerH)) : bodyH;
+  // 导入面板钉在静止态那条底边上，抽屉怎么拖它都不动
+  const stageRestH = drawer ? Math.max(0, bodyH - drawerH) : bodyH;
   const basePad = drawer ? Math.max(0, drawerH - importPanelH) : 0;
   const pickerStageH = Math.max(0, bodyH - importPanelH);
   const importMaxH = (contentH * 2) / 3;
@@ -129,6 +146,7 @@ export function computeLayout(env: LayoutEnv, input: LayoutInput = {}): Layout {
     sideW,
     drawerH,
     stageH,
+    stageRestH,
     basePad,
     pickerStageH,
     importMaxH,

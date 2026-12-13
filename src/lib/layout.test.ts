@@ -58,6 +58,23 @@ describe("computeLayout 竖屏算式（设计稿 §5.4 + S1 顶栏）", () => {
     expect(l.drawerH).toBe(0);
   });
 
+  it("拖动中：取景区跟着抽屉上沿变，抽屉高、垫高与面板那条底边都不动", () => {
+    const rest = computeLayout(portrait(), { importPanelH: 100 });
+    const dragged = computeLayout(portrait(), { importPanelH: 100, dragDrawerH: 433 });
+    // 抽屉静止高 533.33、垫高按它算：导入面板顶边始终钉在 752 − 533.33 那条线上
+    expect(dragged.drawerH).toBeCloseTo(rest.drawerH, 5);
+    expect(dragged.basePad).toBeCloseTo(rest.basePad, 5);
+    expect(dragged.stageRestH).toBeCloseTo(rest.stageRestH, 5);
+    expect(rest.stageRestH).toBeCloseTo(752 - 533.33, 1);
+    // 取景区底边 = 抽屉上沿：752 − 433
+    expect(dragged.stageH).toBeCloseTo(319, 5);
+  });
+
+  it("拖动高越界（拖过整块内容区）时夹在 [0, bodyH]：取景区不会变负", () => {
+    expect(computeLayout(portrait(), { dragDrawerH: -80 }).stageH).toBe(752);
+    expect(computeLayout(portrait(), { dragDrawerH: 9999 }).stageH).toBe(0);
+  });
+
   it("导入面板是内容撑开的：面板高进算式，取景区与底层垫高跟着变", () => {
     const l = computeLayout(portrait(), { importPanelH: 367, insets: { top: 24, bottom: 48, left: 0, right: 0 } });
     expect(l.pickerStageH).toBe(728 - 48 - 367);

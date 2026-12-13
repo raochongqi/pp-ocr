@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { fireEvent, screen } from "@testing-library/react";
 import { Sheet, CLOSE_THRESHOLD } from "./Sheet";
@@ -46,12 +47,50 @@ describe("Sheet", () => {
     expect(onDragClose).not.toHaveBeenCalled();
   });
 
-  it("起点不在把手命中区时不算下拉", () => {
+  it("拖动中把当前高度报给上层，松手报 null；抽屉本身只位移不换高度", () => {
+    const onDragHeight = vi.fn();
+    renderWithTheme(<Sheet {...sheet({ onDragHeight })} />);
+    fireEvent.touchStart(document, { touches: [{ clientY: 10 }] });
+    fireEvent.touchMove(document, { touches: [{ clientY: 110 }] });
+    fireEvent.touchMove(document, { touches: [{ clientY: 210 }] });
+    // 533 − 100 / 533 − 200：位移从起点算总量，不拿上一次的读数再减一遍
+    expect(onDragHeight).toHaveBeenNthCalledWith(1, 433);
+    expect(onDragHeight).toHaveBeenNthCalledWith(2, 333);
+    // 抽屉仍是静止高度，只位移；取景区由上层拿报上去的数重算
+    expect(screen.getByTestId("sheet")).toHaveStyle({ height: "533px" });
+    expect(screen.getByTestId("sheet").style.transform).toBe("translateY(200px)");
+    fireEvent.touchEnd(document, { changedTouches: [{ clientY: 210 }] });
+    expect(onDragHeight.mock.calls.filter(([h]) => h === null)).toHaveLength(1);
+    expect(screen.getByTestId("sheet").style.transform).toBe("");
+  });
+
+  it("上层把报上去的高度回灌成 height 时，上报值仍按起点算", () => {
+    /** 模拟「抽屉高度跟着上报值变」的接法：位移必须从起点算，不能叠加上一次的读数 */
+    function Feedback() {
+      const [h, setH] = useState<number | null>(null);
+      return (
+        <Sheet height={h ?? 533} handle onDragClose={() => {}} onDragHeight={setH}>
+          <div>结果内容</div>
+        </Sheet>
+      );
+    }
+    renderWithTheme(<Feedback />);
+    fireEvent.touchStart(document, { touches: [{ clientY: 10 }] });
+    fireEvent.touchMove(document, { touches: [{ clientY: 110 }] });
+    expect(screen.getByTestId("sheet")).toHaveAttribute("data-sheet-h", "433");
+    fireEvent.touchMove(document, { touches: [{ clientY: 210 }] });
+    // 533 − 200 = 333；拿上一次的 433 再减 200 会得到 233（抽屉飞走）
+    expect(screen.getByTestId("sheet")).toHaveAttribute("data-sheet-h", "333");
+  });
+
+  it("起点不在把手命中区时不算下拉，也不上报高度", () => {
     const onDragClose = vi.fn();
-    renderWithTheme(<Sheet {...sheet({ onDragClose })} />);
+    const onDragHeight = vi.fn();
+    renderWithTheme(<Sheet {...sheet({ onDragClose, onDragHeight })} />);
     fireEvent.touchStart(document, { touches: [{ clientY: 400 }] });
     fireEvent.touchMove(document, { touches: [{ clientY: 600 }] });
     fireEvent.touchEnd(document, { changedTouches: [{ clientY: 600 }] });
     expect(onDragClose).not.toHaveBeenCalled();
+    expect(onDragHeight).not.toHaveBeenCalled();
   });
 });
