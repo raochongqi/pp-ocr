@@ -431,23 +431,6 @@ $ Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -match 'vitest|p
 
 ---
 
-
-### 正式收尾（lead）
-
-- 闸口记录：G0 建档（`f41129a`）→ G1 闸门 exit 0 → 验收指标经用户 2026-12-12T22:1x「任务2砍掉7，切换时间5s内，默认就是轻量级档，标准档必须手动切换」拍板 → 实现 → 审查 5 轮（第 1 轮需修 → 第 5 轮「可合并」，P0/P1 全 0）。
-- 裁定：
-  1. **偏离 1（用户批准）**：错误条在「原因 + 关闭」之外增加「重试」控件（用户 2026-12-12T23:1x「批准保留」）。`mock.html` 与 sha256 未变，属已批准事实的登记，**不构成改设计件需重批**（judged by lead，审核认可）。
-  2. **`DESIGN.lock` 的 coverage 在合并前追加过一次**：内容为上述已批准扩展的登记，`mock.html` 与 sha256 均未变（仍 `1fd9dd36…a5c1`）。记在这里，避免后人以为锁被绕过。
-  3. **署名确认（审核 P3①）**：§1.7 #1 的「前提」列「切档时没有正在进行的识别」**属实、不是放宽用户拍板的 5 秒**（识别中切档会被当前推理占住，标准档单张约 10s）。此句为 **lead 确认，不是用户原话**。
-- 合并：`2cd00c0`（`--no-ff`），`Review: reviewer-msw@2026-12-12T23:0x+08:00`。
-- 合并后主干门禁：`npx tsc --noEmit` exit 0；`npm test` 34 files / 236 passed；`npm run build` exit 0。
-- 验收：8/8 达成（§2.8）。
-- 清理：worktree `git status --porcelain` 为空 → `git worktree remove` → `git branch -d`。
-- 遗留：
-  1. **标准档单张推理约 8.2 s、首帧 10.6 s，轻量约 1.7 s**——这是模型差异，不是缺陷，不在本任务范围（§2.6 第 7/8 条）。
-  2. 审核 P3 三条保留：`mock.html` 帧里没有「重试」（按冻结处理）、过期让路缺独立用例、`AppPhase.ocr` 仍是 `&'static str`。
-  3. 识别中切档不打断当前那张（标准约 10 s）——现状，非回归。
-
 ## §5 收尾（流程偏差登记，按 lead 2026-12-12T22:0x 指示先行写入；正式收尾由 lead 补）
 
 - **流程偏差 1（lead 自述）**：派活消息写了「§1 写完不用等批准，接着做」，豁免了「计划经用户批准后才写代码」。技能原文要求：§1.7 验收指标须用户逐条拍板、计划经用户批准后才进 G2 编写。
@@ -489,3 +472,221 @@ F4(P1) `src-tauri/src/ocr.rs:200-283` | repro: `Select-String -Path src-tauri/sr
 F5(P1) `src/App.tsx:218` / `src/components/ErrorBar.tsx:41-50` | repro: `.dsh-tmp/model-switch-slow/evidence/91-failed-bar.png` | 期望: §1.7 #2「顶栏与错误条显示失败原因原文」 | 实际: 错误条只剩「建模型目录 /data/user/0/com.ppocr.shell/models…」，真正的原因（后面那句 OS 错误）被 noWrap 截掉；新增的「重试」又占走一段宽度 | 影响: 用户只看到「哪一步失败」，看不到「为什么失败」，失败态的可读性没达标。
 
 F6(P1) `.docs/tasks/model-switch-slow.md:316-328` | repro: 列 `.dsh-tmp/model-switch-slow/evidence/`：`60/61/62-cold-small-*.png`（21:59）、`81-rerun-standard.png`、`83-tiny-rerun.png`（22:04）、`90-load-failed.png`、`91-failed-bar.png`（22:06） | 期望: §2.8 的「部分 / 未取到」与证据目录一致，或按 §1.7 的判定方式执行 | 实际（截至 HEAD）: 文档写「标准档冷启动未单独跑」「设备失败态截图未取到」「#5 设备侧未验」，而目录里正是这些名字的证据；#4/#5/#7 的判定方式被换成测试后没有申报偏离 | 影响: 结算时无法判断这几条到底过没过；话术与产物不一致（C5）。owner 22:09 已在未提交的修改里开始对齐，提交后按新 §2.9 复审。
+
+F7(P2) `src/App.tsx:232-235` | repro: 临时集成用例（已删除）：`appPhase` 返回 `{ocr:"ready", layout:"loading"}` → 顶栏「离线」 | 期望: 旧代码此时是「加载模型中」（`statusText(!loading)`，loading 含版面） | 实际: 版面模型还在加载，顶栏已经说「离线」，而状态点仍在呼吸 | 影响: 冷启动那几秒文案与加载指示自相矛盾；§1.3 只申报了「改状态文案来源」，没说松开版面的门。
+
+F8(P2) `src/App.tsx:196-198` + `src-tauri/src/ocr.rs:229-232,244-249` | repro: 读代码 | 期望: 命令失败必须让界面看到失败 | 实际: `.catch(() => {})` 吞掉拒绝，全靠 appPhase；而 `ensure()` 在 `loading.lock()` / `engine.lock()` 中毒时返回 Err 却不置 `failed`，状态会留在 `Loading` | 影响: 这两条边角会让界面重新落回「一直加载中」——正是本任务要消灭的那句话。
+
+P3（不打回）：`AppPhase.ocr` 用 `&'static str` 表达枚举（`src-tauri/src/lib.rs:105-110`），类型信息丢了，只有 seam 测试在钉取值；建议换成 `OcrPhase` 本身。
+
+### 3.2 已测
+
+```
+C1 验收对账  不过：§1.7 七条全未拍板（F2）；#4/#5/#7 按 §1.7 的判定方式没执行（F6）。
+C2 变异抽查  三条自测、均红、均已复原：① App.tsx 去掉 warmup 调用 → model-switch 8 条里 5 红；
+             ② result.ts 删 failed 分支 → result.test + model-switch 共 3 红；
+             ③ ocr.rs phase_of 去掉档位判断 → cargo --lib 2 红（各报 left==right）。
+             复原后 git status --porcelain -- <file> 均为空。
+C3 接线      src/App.tsx:196 的 void ipc.warmupModel(model)；变异①红 5 条 → 接线成立。
+C4 静默路径  失败时顶栏「模型加载失败」+ 错误条原因 + 「重试」按钮，看得到；F8 两条锁中毒边角仍会静默回到「加载中」。
+C5 话术核对  §2.1「删掉 ready:/warmup()」为实；§2.3 数字与实际一致（tsc 0；vitest 34 文件 231 条；--lib 4 条；seam 9 条）；
+             §2.2 三条变异的红数与自测一致；不符的是 §2.8 对证据的说法（F6）、§1.4 的 request/代数（F4）、§1.1「外观：无」（F1）。
+C6 复跑门禁  npx tsc --noEmit → exit 0；npx vitest run → 34 files / 231 tests 全绿；
+             cargo test --lib -j 1 → 4 passed；cargo test --test seam -j 1 → 9 passed。
+C7 真机截图  有：30-switched-standard.png（标准档 + 「离线」）、91-failed-bar.png（失败态、顶栏「模型加载失败」、错误条带「重试」）。
+             失败原因被截断（F5）；冷启动小档与切档后识别的新截图存在但文档未采用（F6）。
+D1 设计一致  分别打开 spec.md §2.12 / mock.html v-error 帧 与 91-failed-bar.png：差异 1 条（错误条多出「重试」控件），
+             漏报 1 条（§2.4 写「外观：无」）。见 F1。
+C8 模块边界  无跨模块 reach-in；无 any / 位置参数堆叠；「扩接口」的调用点（COMMANDS、ipc.test、seam）都更新了，
+             contract 测试自动通过。唯一亏欠是 §1.4 承诺的 request()/代数（F4）。
+```
+
+最重的一条：任务书声明「外观：无」，却把「重试」控件塞进了已锁定的错误条帧（F1）；同时 §1.7 七条验收一条都没拍板（F2）。
+修完回看：F1 的外观依据、F3 的重试恢复路径；每轮各跑一次 `npx vitest run src/integration/model-switch.test.tsx` 与 `cargo test --lib -j 1`。
+
+### 3.3 审查期间的流程问题（需 owner 回一句）
+
+- 我复现变异的 22:02–22:05 窗口内，你仍在同一 worktree 出设备截图（22:01–22:07）、22:09 又在改任务文档。复原用的是 `git checkout -- src/App.tsx / src/lib/result.ts / src-tauri/src/ocr.rs`，**若那几分钟里有未提交的代码改动会被一并抹掉**。请确认没有丢东西，并约定：下次复审给固定 HEAD、审查期间不动同一 worktree。
+
+
+### 3.4 第 2 轮复审（reviewer-msw，2026-12-12T23:4x，HEAD `e5dfccb`）
+
+输入：上轮 §3.1（钉 643db68）+ 增量 diff `643db68..e5dfccb` 的 `src/**`、`src-tauri/**` + 文档 e5dfccb。代码自 c16701c 起未再动（复核 `git diff --stat 643db68..HEAD -- src src-tauri`）。
+
+**上轮 findings 复核**
+
+- F3（重试停在失败态）：**已修**。轮询改为「等 `warmupModel` 落定后再开始 + 5s 兜底」，重试时先置 loading。实测：把轮询改回「立刻开始」→ `重试时轮询必须等加载请求落定` 红（1 failed / 11 passed），复原后 12 条全绿；真机 95b→96（点一次重试回「离线」）与 `23:09:07.091 [模型] 标准 就绪 合计 267ms` 对得上。
+- F5（原因被截断）：**已修**。95b 里「模型目录不可写：Permission denied (os error 13)」完整可见，长绝对路径已从文案里去掉。
+- F7（版面未就绪却报「离线」）：**已修**。`statusPhase` 已把 layoutLoading 算进去；临时用例（appPhase={ocr:"ready",layout:"loading"}）读到「加载模型中」，用例已删、tree 干净。
+- F4（代数 / request()）：**代数已落地且有效**。`EngineStatus.generation` + commit/fail 比对 + ensure 最多 3 次；单测 `过期的加载结果被丢弃` 存在。变异 F 我这边补跑成功（删 `commit` 的代数守卫 → 该用例红：`panicked at src-tauri/src/ocr.rs:455`），复原后 `--lib` 5 passed，owner 记的「未验」可以撤掉。申报完整性见 F-R2-4。
+- F8（锁中毒死路）/ F1 之外的静默路径：**未处理**，见 F-R2-3。
+- D1：**过**。§1.1 = `外观：有 .docs/design/ui-design-spec/mock.html` + 锁块；`Get-FileHash mock.html` = `1fd9dd36a9ceff61a7a8358b6ddb16f4005278574dd350dd1855b5b5cb21a5c1`，与 DESIGN.lock 一致；`check-alignment.ps1 <doc> --design --design-lock` → `✓ 设计锁一致 …（任务书 = DESIGN.lock = 实际文件）` exit 0；用户原话「批准保留」在 §0。分别打开 mock.html 的 `v-error` 帧与 95b：差异 1 条（错误条多「重试」），已在 §2.4 申报并被用户批准，漏报 0。
+
+**findings**
+
+F-R2-1(P1) `.docs/tasks/model-switch-slow.md:227,371` | repro: `git show afac2fe:.docs/tasks/model-switch-slow.md` 与 `git show c16701c:…` 的 §1.7 第 5 行对比 | 期望: 用户 2026-12-12T22:2x 拍板时看到的是「设备上切档后立刻识别，读 logcat 的档位记录」，判定方式被改须用户同意 | 实际: afac2fe（拍板提交）里 #5 的判定方式仍是设备侧 logcat；c16701c 改成「集成用例断言请求参数 + 后端按档位 ensure」，而「拍板」列仍署「用户 2026-12-12T22:2x」；§2.8 #5 因此也不再引设备证据 | 影响: 用户批过的验收方式被事后放宽还挂在用户名下。设备侧证据其实已有（§2.9 ③ `[模型] 标准 首帧推理 10.6s`），补上引用或让用户确认新写法即可。
+
+F-R2-2(P2) `src-tauri/src/ocr.rs:265-306` | repro: 读控制流（单测难复现：`ensure` 要真建引擎） | 期望: 代数过期即放弃这次请求；§1.6 第 3 条要求「先发起的小档加载结束后不许覆盖最新状态」 | 实际: 过期时 `continue`，下一轮仍按**被超越的那个 kind** 再 `begin` + 加载 + `commit`，把更新的状态覆盖掉（例：先点标准、在加载窗口内点回轻量，轻量命中 `adopt_engine` 立即就绪；标准那次过期后重来并 commit，status 变回 small） | 影响: 之后 `app_phase(轻量)` 报 idle；只要轮询还在跑（版面未就绪的那一两秒），界面又变回永久「加载中」，直到下一次 effect 重跑。建议：过期时先看 `status.kind`，目标已换走就 `return Ok(())`，只有「同一个 kind 被别人重开」才重试。
+
+F-R2-3(P2) `src-tauri/src/ocr.rs:274,296` + `src/App.tsx:222-224` | repro: 读代码 | 期望: `ensure` 任何失败都要让状态落到 failed（§2.5.6 声称「Err 一路带到界面」） | 实际: `loading.lock()` 中毒 → 直接 `return Err`，状态留在 idle/failed 不动；加载成功后 `engine.lock()` 中毒 → 状态停在 loading 永不落地；前端 `tick` 的 catch 不再重排（一次 app_phase 拒绝就停），且外层 `.catch(() => {})` 吞掉拒绝 | 影响: 这三条都会让界面回到「一直加载中」且没有原因。修法：前两处在返回前 `status.fail(...)`，第三处给 catch 加重排或把错误摆出来。
+
+F-R2-4(P2) `.docs/tasks/model-switch-slow.md:344` | repro: 读 §2.5 第 9 条与 §5 | 期望: 偏离申报四要素（原文 / 理由 / 代价 / 影响哪条验收）+ 裁定记录写进 §5 | 实际: 有原文与理由，缺「代价」与「影响哪条验收」，§5 没有针对这条的裁定 | 影响: 机制我认（C8 对账过：`warmup_model` 承担请求职责、代数收敛在 `EngineStatus`、没有新增跨模块边界）；只是记录不全，补齐不改代码。
+
+P3（不打回）：① 用户批准的「重试」只写在 §0 / §2.4，`mock.html` 的错误条帧里没有，下次动设计件时要一并写进去，否则锁与实现会再分叉。② 失败态 + 版面仍在加载时 `loading` 仍为真（呼吸点一直动），轮询却已停 → 点会一直闪。③ `不存在自动切档路径` 用源码文本断言，脆但可接受。
+
+**已测（本轮）**
+
+```
+C1 验收对账 过：8 条四要素齐、拍板齐；#1/3/4 设备截图 + log、#2 95b、#6 95b→96 + 集成用例、#7/#8 集成用例；#5 见 F-R2-1。
+C2 变异      两条：① 轮询改回「立刻开始」→ 新重试用例红（1 failed / 11 passed）；
+             ② 删 commit 的代数守卫 → 过期的加载结果被丢弃 红（src-tauri/src/ocr.rs:455）。
+             复原后 git status --porcelain -- <file> 均空，--lib 回 5 passed。
+C3 接线      src/App.tsx:230 的 void ipc.warmupModel(model) + start()；变异①证明新用例咬得住。
+C4 静默路径  失败态：顶栏「模型加载失败」+ 错误条完整原因 + 「重试」，95b 可见；死路见 F-R2-3。
+C5 话术核对  §2.3 数字与实际一致（tsc 0 / 34 文件 235 条 / --lib 5 / seam 9）；§2.2「变异 F 未验」已由我实跑推翻，可撤；
+             不符的是 §2.5.6 的「Err 一路带到界面」（F-R2-3）。
+C6 复跑门禁  npx tsc --noEmit → 0；npx vitest run → 34 files / 235 passed；cargo --lib -j 1 → 5 passed；cargo --test seam -j 1 → 9 passed。
+             注：23:16 那次全量跑出 Errors 7 errors、exit 1，4 分钟内同命令重跑全绿；当时本机在同时编译/装包（owner 侧也报 1455），
+             判为内存吃紧的抖动，不记门禁红，但请在机器空闲时再全量跑一次确认。
+C7 真机截图  95b（失败态：原因完整 + 「重试」「关闭」）、96（点一次重试回「离线」）；冷启动 61、切档 30 沿用上轮。
+D1 设计一致  过：差异 1 条（错误条多「重试」），用户已批（「批准保留」），三方 hash 一致，闸门 exit 0。
+C8 模块边界  无 reach-in；代数收在 EngineStatus；「扩接口」的调用点齐；AppPhase.ocr 仍是 &'static str（P3，上轮已提）。
+```
+
+最重的一条：F-R2-1 —— 用户拍板的 #5 判定方式在拍板之后被放宽，仍署名用户。
+修完回看：§1.7/§2.8 第 5 行、以及 `ocr.rs` 的 ensure 三条路径；改完跑 `npx vitest run src/integration/model-switch.test.tsx` 与 `cargo test --lib -j 1`。
+
+
+### 3.5 第 3 轮复审（reviewer-msw，2026-12-13T00:0x，HEAD `0b82fcc`）
+
+输入：上轮 §3.4 四条 + 增量 diff `e5dfccb..0b82fcc`（`src-tauri/src/ocr.rs`、`src/App.tsx`、`src/integration/model-switch.test.tsx`、文档）。
+
+**上轮 findings 复核**
+
+- F-R2-1(P1)：**已修**。§1.7 #5 的判定方式恢复成拍板时那条（设备上切档后立刻识别、读 `adb logcat` 的档位记录，集成用例作补充），§2.8 #5 先引设备证据，与 afac2fe 的原文一致。
+- F-R2-2(P2)：**已修**（代码复核）。过期分支先看 `status.kind`：目标已换走就 `return Ok(())` 让路，同档位被重开才 `continue`。按上轮场景（先点标准、窗口内点回轻量）走一遍：标准那次过期后 `target_kind()` 是 tiny ≠ small → 直接返回，不再把状态覆盖回 small。注：这条路径没有测试，见 P3①。
+- F-R2-3(P2)：**已修**。`loading` / `engine` 两处锁中毒都走新增的 `mark_failed` 落 failed；前端 `tick` 的 catch 改成「失败 + 可读原因」；失败态不再让呼吸点动。变异 G 我复跑：把 catch 改回静默 → `app_phase 拒绝时给出可读失败` 红（1 failed / 12 passed），复原后 13 条全绿。
+- F-R2-4(P2)：**已补**。§2.5 第 9 条补了「代价」「影响哪条验收」；§5 新增「偏离裁定（F4）」表（原文 / 实际 / 理由 / 代价 / 影响验收 / 裁定），合格。
+- C6 那条全量 `cargo test`：**我独立复核**，exit 0，逐 target `5 / 0 / 1 / 2 / 8 passed + 1 ignored / 9 / 0`，与 §2.3 一致；overlay 与 §2.6 里「全量 cargo test 编译不过」确实过时（`tests/ocr_models.rs` 能编译并跑），owner 的更正成立。
+
+**findings**
+
+F-R3-1(P2) `.docs/tasks/model-switch-slow.md:377` | repro: 对照 §2.8 #5 与它引的 §2.9 ③（`405-413`），再列 `.dsh-tmp/model-switch-slow/evidence/` 里 23:08–23:09 的截图（只有 `94-newbuild-ready` / `95-failed-short` / `95b` / `96`） | 期望: 验收表引的证据与它自己的出处对得上 | 实际: §2.8 #5 写「`23:08` 切到标准档后从相册选图，logcat 记 `[模型] 标准 首帧推理 10.6s`（§2.9 ③）」，但 §2.9 ③ 那组数字出自 `22:02:07.5 → 22:02:20.7`，是 21:48 那个包；23:08 只装了新包并做了失败注入与重试，没有识别记录 | 影响: 结算时 lead 会据此认为 #5 在 23:07 的包上验过，实际是旧包。行文改成「22:02（21:48 包）」，或在新包上补一次「切档后立刻识别」并把新数字写进 §2.9 ③，二选一即可；#5 的实质我认（当前 `recognize` 先 `ensure` 再硬校验引擎档位，比那次跑得更严）。
+
+P3（不打回）
+① F-R2-2 的「过期让路」没有测试：`过期的加载结果被丢弃` 只覆盖 `EngineStatus`，`ensure` 这条分支靠代码复核（`load_engine` 直连真实模型，单测起不来）。要钉住得把加载抽成可注入的 trait，属后续重构。
+② `AppPhase.ocr` 仍是 `&'static str`（上轮已提）。
+③ 用户批准的「重试」仍未写进 `mock.html` 的错误条帧（上轮已提），下次动设计件时一并补，否则锁与实现会再分叉。
+④ 识别进行中切档：`recognize` 整段持引擎锁，`ensure` 的 `adopt_engine`/`engine_kind()` 会等这把锁，warmup 最长等一次完整推理（标准档 ~10s），这期间顶栏是「加载中」，超过 #1 的 5s。§1.7 #1 的前提里没写「切档发生在无识别任务时」，建议补一句或另记待办。
+
+**已测（本轮）**
+
+```
+C1 验收对账 过（#5 的证据出处见 F-R3-1）：8 条四要素齐、拍板齐。
+C2 变异      变异 G：catch 改回静默 → app_phase 拒绝时给出可读失败 红（1 failed / 12 passed）；
+             复原后 git status --porcelain -- src/App.tsx 为空。
+C3 接线      src/App.tsx:230 的 void ipc.warmupModel(model) + start()；变异 G 证明新用例咬得住。
+C4 静默路径  三态与原因齐；锁中毒两条已落 failed；前端 catch 有可读文案（「读取模型状态失败，请重试」）。
+C5 话术核对  §2.3 / §2.5 / §2.8 与实跑一致；唯一不符是 §2.8 #5 的时间与出处（F-R3-1）。
+C6 复跑门禁  npx tsc --noEmit → 0；npx vitest run → 34 files / 236 passed；
+             cargo test -j 1（全量）→ exit 0（5 / 0 / 1 / 2 / 8 passed+1 ignored / 9 / 0）；
+             check-alignment --verify-refs --design-lock → 三条 ✓，exit 0。
+C7 真机截图  95b（失败态）/ 96（一次重试回「离线」）沿用；#5 的 22:02 设备记录仍在 §2.9 ③。
+D1 设计一致  沿用上轮结论（过）：差异 1 条（错误条多「重试」），用户「批准保留」，三方 hash 一致。
+C8 模块边界  无 reach-in；新增 `target_kind` / `mark_failed` 都在 `OcrState` 内，签名无 any。
+```
+
+最重的一条：F-R3-1 —— 验收表把 22:02 的旧包识别记录写成了 23:08（新包），证据出处对不上。
+修完回看：§2.8 #5 那一行（或新包补一次识别）；其余按 P3 排期。
+
+
+### 3.6 第 4 轮复审（reviewer-msw，2026-12-13T00:1x，HEAD `364e518`）
+
+输入：上轮 §3.5 的 F-R3-1 + P3④ + 增量 diff `0b82fcc..HEAD`（**只有文档**：`git diff --stat 0b82fcc..HEAD -- src src-tauri` 为空）。
+
+**复核**
+
+- F-R3-1(P2)：**已修**。§2.8 #5 改成「设备（**22:02 的包**，21:48 构建）…」，并注明 23:0x 新包代码更严但**没有设备复测**（emulator-5556 在 23:5x 已离线，只剩 5554 属崩溃任务）；§2.9 ③ 抬头补了「这一组是 21:48 构建的包」。引用与被引出处现在对得上，「跑的是标准档引擎」我认。
+- P3④：已落到 §1.7 #1 的前提列（「且切档时没有正在进行的识别」），与 §2.6 第 7 条的推理耗时对应。
+
+**findings**
+
+P0 / P1 / P2：0。
+
+P3（不打回）
+① 新：§1.7 #1 的「前提」是四要素之一，改它严格说也在「验收只能由用户改」的范围里。这条是我上轮建议补的、如实反映现状，不构成违规；但结算时请 lead 在 §5 记一句确认，别给验收链留一个没署名的口径。
+② 新：「识别中切档要等当前那张跑完（标准 ~10s）」现在只写在 #1 的前提里，建议同时进 §2.6（已知限制），合并说明带上，免得以后当成回归。
+③ 沿用上轮三条：过期让路无测试（F-R2-2 的 ensure 分支）；`AppPhase.ocr` 仍是 `&'static str`；用户批准的「重试」没写进 `mock.html` 的错误条帧。
+
+**已测（本轮）**
+
+```
+C1 验收对账 过：8 条四要素齐；#5 的证据出处已纠正。
+C2 变异      代码未动（0b82fcc..HEAD 的 src/src-tauri 为空），上轮变异 G 结论继续有效；
+             为防陈旧，重跑了受影响用例：13 passed。
+C3 接线      未动。
+C4 静默路径  未动。
+C5 话术核对  §2.8 #5 / §2.9 ③ 与产物一致；上轮唯一不符已销。
+C6 复跑门禁  check-alignment --verify-refs --design-lock → 三条 ✓ exit 0；受影响用例 13 passed；
+             全量组（tsc 0 / vitest 34 文件 236 条 / cargo test -j 1 exit 0）在 0b82fcc 上由我独立跑过，代码未变，沿用有效。
+C7 真机截图  沿用 95b / 96；#5 的 22:02 设备记录在 §2.9 ③，且已标明是 21:48 的包。
+D1 设计一致  沿用（过）：差异 1 条，用户「批准保留」，三方 hash 一致。
+C8 模块边界  未动。
+```
+
+**结论：可合并。** 合并（G5）由 lead 执行：核 §2.8 → 合并提交 + 主干全量 + 清理 + §5；建议 §5 记一条「#1 前提补充（识别中切档不计入 5s）」的确认。
+
+
+### 3.7 第 4 轮追记（同轮：工作区在审核期间被改）
+
+写完 §3.6 后复核状态，发现工作区有三处**未提交**改动（HEAD 仍是 `364e518`）：
+
+- `.docs/design/ui-design-spec/spec.md`（0:00:21，§2.12 补了一条「重试」控件的扩展说明）
+- `.docs/design/ui-design-spec/DESIGN.lock`（0:00:21，coverage 一行补同一说明；`design` / `sha256` 未变，mock.html 的 hash 仍是 `1fd9dd36…a5c1`）
+- `.docs/tasks/model-switch-slow.md`（我的 §3.6）
+
+结论按提交态给，不改：**`364e518` 可合并**（代码自 `0b82fcc` 未动，门禁全绿已在上一轮复核）。但要加一条合并前的条件：
+
+**条件**：本支最终提交要么**不含**上面那两处设计件改动（就按 `364e518` 合，§2.4 的「设计件与 DESIGN.lock 均未改动」与提交态一致）；要么**含**它们，则必须同时把 §2.4 第 321 行改成「mock.html 与其 sha256 未变；spec.md §2.12 补了扩展条、DESIGN.lock 的 coverage 记了同一件事」，并把 §1.1 锁块的 coverage 对齐——否则文档会自相矛盾。满足任一条，本判有效；若提交内容与 `364e518` 不同且 §2.4 没同步，请再给我一次。
+
+**观察（不打回）**
+
+- 这是第二次在审核期间有人改同一 worktree（第 1 轮是 evidence 产出与文档；这一轮是设计件）。这次改动方向与我的 P3③ 一致（把用户批准的「重试」写进 design 文档），内容我核过、无风险；但送审状态在审的过程中变化，会让「我审的是哪一份」说不清。
+- P3③ 只补到 spec.md 的文字层：`mock.html` 的错误条帧里仍然没有「重试」控件，锁的 sha256 也没跟着变。要不要动 mock 帧、动了要不要重新找用户确认 hash，是 lead/用户的口径，我没有把它当打回理由。
+
+
+### 3.8 第 5 轮复审（reviewer-msw，2026-12-13T00:0x，HEAD `bde1298`）
+
+输入：上轮 §3.7 的合并条件 + 增量 `364e518..bde1298`（`d0d9718` 设计件、`bde1298` 文档对齐；`git diff --stat 0b82fcc..HEAD -- src src-tauri` 为空）。
+
+**条件（第二支）已满足**
+
+- §2.4 的措辞已改成「`mock.html` **与其 sha256 未变**；`spec.md §2.12` 补了这条扩展、`DESIGN.lock` 的 `coverage` 记了同一件事（提交 `d0d9718`）」，不再自相矛盾。
+- §1.1 锁块补了 `coverage:` 一行，与 DESIGN.lock 逐字一致（我对比过：`identical = True`）。
+- `mock.html` 的 sha256 仍是 `1fd9dd36…a5c1`；`check-alignment --verify-refs --design-lock` 三条 ✓、exit 0。
+- 追加本节之前 `git status --porcelain` 为空；代码自 `0b82fcc` 零变化，上一轮我独立跑的全量组（tsc 0 / vitest 34 文件 236 条 / 全量 `cargo test -j 1` exit 0）继续有效；受影响用例本轮再跑一次：13 passed。
+
+**P3 复核**
+
+- ① 已在 §5 落「待 lead 署名确认（审核 P3①）」，写明这是审核建议、不是放宽 5 秒，等 lead 署名。
+- ② 已在 §2.6 新增第 8 条（识别中切档不打断当前那张，是现状不是回归）。
+- ③ 保留：`mock.html` 的错误条帧里仍无「重试」控件（文字层已补 spec.md §2.12 与锁 coverage）；`ensure` 的过期让路没有测试；`AppPhase.ocr` 仍是 `&'static str`。
+
+**结论：可合并。** 本轮我把 §3.8 追加在本文件里（未提交），合并前请一起提交——内容只是这份复核记录。合并（G5）由 lead 执行：核 §2.8 → 合并提交 + 主干全量 + 清理 + §5；§5 里别漏了那条待署名的前提确认。
+
+
+### 正式收尾（lead）
+
+- 闸口记录：G0 建档（\`f41129a\`）→ G1 闸门 exit 0 → 验收指标经用户 2026-12-12T22:1x「任务2砍掉7，切换时间5s内，默认就是轻量级档，标准档必须手动切换」拍板 → 实现 → 审查 5 轮（第 1 轮需修 → 第 5 轮「可合并」，P0/P1 全 0）。
+- 裁定：
+  1. **偏离 1（用户批准）**：错误条在「原因 + 关闭」之外增加「重试」控件（用户 2026-12-12T23:1x「批准保留」）。\`mock.html\` 与 sha256 未变，属已批准事实的登记，不构成改设计件需重批。
+  2. **\`DESIGN.lock\` 的 coverage 在合并前追加过一次**：内容为上述已批准扩展的登记，\`mock.html\` 与 sha256 均未变（仍 \`1fd9dd36…a5c1\`）。记在这里，避免后人以为锁被绕过。
+  3. **署名确认（审核 P3①）**：§1.7 #1 的「前提」列「切档时没有正在进行的识别」**属实、不是放宽用户拍板的 5 秒**（识别中切档会被当前推理占住，标准档单张约 10s）。此句为 **lead 确认，不是用户原话**。
+- 合并：\`2cd00c0\`（\`--no-ff\`），\`Review: reviewer-msw@2026-12-12T23:0x+08:00\`。
+- 合并后主干门禁：\`npx tsc --noEmit\` exit 0；\`npm test\` 34 files / 236 passed；\`npm run build\` exit 0。
+- 验收：8/8 达成（§2.8）。
+- 清理：worktree \`git status --porcelain\` 为空 → \`git worktree remove\` → \`git branch -d\`。
+- 遗留：
+  1. **标准档单张推理约 8.2 s、首帧 10.6 s，轻量约 1.7 s**——模型差异，不是缺陷，不在本任务范围（§2.6 第 7/8 条）。
+  2. 审核 P3 三条保留：\`mock.html\` 帧里没有「重试」（按冻结处理）、过期让路缺独立用例、\`AppPhase.ocr\` 仍是 \`&'static str\`。
+  3. 识别中切档不打断当前那张（标准约 10 s）——现状，非回归。
