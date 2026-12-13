@@ -494,15 +494,19 @@ P3（不打回，不构成打回理由）：
 
 ## §5 收尾
 
-<!-- lead 写。 -->
+- 闸口记录：G0 建档 `f33ce5d` → §1 与两份样张 `a72e52e`（闸门 exit 0）→ 用户 21:0x「批准owner建议值 / 批准验收条目 / 批准建议1和建议2的扩范围」→ 实现 `f506709`、第 1 轮审核 F1–F6 → 用户 21:4x「O2」+ 第 6/7 条拍板 + 顶栏文案留 → `bfd9563`（O2 落地）→ 第 2/3 轮 F7–F9 → 用户 22:2x「theme-contrast这个行」→ 第 5 条记达成 `affdddf` → 第 4 轮判**可合并** `259d0df`。
+- 裁定：① 用户 21:0x 批准 owner 建议值 **A1 + P2 + 乙**；② 用户 21:4x 把建议②的色组定为 **O2**（页面 `#1b1b1b` / 面板 `#2b2b2b`），第 6、7 条验收拍板；③ 顶栏「离线」文案保留继承顶栏前景色（4.60:1）——这是 owner 主动报备的超出 §1.1 的一处改动，用户未否决，故保留；④ 设计件 hash 两次变更（`12feb0b2` → `c4ac13ba` → `f13914eb`）均为标注/绘图错误与并入 O2，**拍板值未变**；⑤ owner 编辑 §2.8 时误删 §1.2–§2.7 并自行用 `git show HEAD:` 复原，审核四轮均覆核该文档；⑥ 无其它越界。
+- 合并：`0bdf429`（`--no-ff`，`src/App.tsx` 自动合并，无冲突），`Review: review-theme@2026-12-13T21:31+08:00`
+- 合并后门禁（主干实测）：`npm test` 35 files / **273 tests passed**、`npx tsc --noEmit` exit 0、`npx playwright test` **2 passed**、`cargo test --manifest-path src-tauri/Cargo.toml --test merge -j 1` **2 passed**。全绿。
+- 验收：**7/7 达成**（§2.8 七行逐行「达成」：4.60 / 8.09 / 5.39 / 4.60+269 / 用户认可截图 / 扫光条 4.60·8.09 / 面板 1.22）。
+- 清理：worktree `git status --porcelain` 为空、无 junction → `git worktree remove F:\programing\ocr2_wt\theme-contrast` → `git branch -d task/theme-contrast`（was `259d0df`）。`git worktree list`：
 
-- 闸口记录：<G1 通过 … G3 第 n 轮可合并>
-- 裁定：<偏离申报 / 越界 / 无>
-- 合并：`<commit>`，`Review: <审核者标识，从 §3 标题抄：优先会话 id，否则 名字@时间>`
-- 合并后门禁：<绿 / 红 + 处置>
-- 验收：<n>/<n> 达成（未达成的照抄 §2.8；用户接受了的写「用户接受第 k 条未达成」）
-- 清理：worktree 的 `git status --porcelain` 为空 → `git worktree remove` → `git branch -d`，附 list 输出
-- 遗留：<进队列的编号 + 去向>
+```
+F:/programing/ocr2                0bdf429 [main]
+F:/programing/ocr2_wt/zoom-input  9253b4e [task/zoom-input]
+```
+
+- 遗留：① 夜里面积最大的是图片本身的白纸，配色管不到，「不刺眼」靠用户肉眼（已 22:2x 认可）；② 深色下面板与页面同色的 MUI 默认层次问题由 O2 解决（1.22:1），若日后要更明显需再决策；③ `spec.md:391 / :568`「不自造配色、深色对比交 MUI」被本支部分推翻，推翻范围仅限深色 palette，已在此留痕。
 
 ### 交接块（lead 换人/上下文耗尽时接这五行）
 
