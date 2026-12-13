@@ -4,6 +4,9 @@ import { fireEvent, screen } from "@testing-library/react";
 import { Sheet, CLOSE_THRESHOLD } from "./Sheet";
 import { renderWithTheme } from "../test/render";
 
+/** 等一帧：松手后的清位移与「结束」上报推迟到补间重新打开的那一帧 */
+const nextFrame = () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+
 /** 默认 props */
 const sheet = (over: Partial<Parameters<typeof Sheet>[0]> = {}) => ({
   height: 533,
@@ -47,7 +50,7 @@ describe("Sheet", () => {
     expect(onDragClose).not.toHaveBeenCalled();
   });
 
-  it("拖动中把当前高度报给上层，松手报 null；抽屉本身只位移不换高度", () => {
+  it("拖动中把当前高度报给上层，松手报 null；抽屉本身只位移不换高度", async () => {
     const onDragHeight = vi.fn();
     renderWithTheme(<Sheet {...sheet({ onDragHeight })} />);
     fireEvent.touchStart(document, { touches: [{ clientY: 10 }] });
@@ -60,6 +63,10 @@ describe("Sheet", () => {
     expect(screen.getByTestId("sheet")).toHaveStyle({ height: "533px" });
     expect(screen.getByTestId("sheet").style.transform).toBe("translateY(200px)");
     fireEvent.touchEnd(document, { changedTouches: [{ clientY: 210 }] });
+    // 松手当帧不能清位移：那一刻 transition 还是 none，清了抽屉就瞬回、和取景区的 220ms 对不上
+    expect(screen.getByTestId("sheet").style.transform).toBe("translateY(200px)");
+    expect(onDragHeight.mock.calls.filter(([h]) => h === null)).toHaveLength(0);
+    await nextFrame();
     expect(onDragHeight.mock.calls.filter(([h]) => h === null)).toHaveLength(1);
     expect(screen.getByTestId("sheet").style.transform).toBe("");
   });

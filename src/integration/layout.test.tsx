@@ -117,9 +117,10 @@ describe("三种视口的布局算式（设计稿 §5.4 / §1.2）", () => {
       expect(getComputedStyle(screen.getByTestId("import-slot")).top).toBe(panelTop);
     }
 
-    // 松手 ≤ 60：回弹到静止态（不关抽屉）
+    // 松手 ≤ 60：回弹到静止态（不关抽屉）。清位移与「拖动结束」推迟到补间重新打开的那一帧
     fireEvent.touchEnd(document, { changedTouches: [{ clientY: 70 }] });
-    expect(screen.getByTestId("stage-slot")).toHaveAttribute("data-stage-h", "219");
+    expect(screen.getByTestId("stage-slot")).toHaveAttribute("data-stage-h", "279");
+    await waitFor(() => expect(screen.getByTestId("stage-slot")).toHaveAttribute("data-stage-h", "219"));
     expect(screen.getByTestId("app")).toHaveAttribute("data-screen", "result");
   });
 

@@ -30,7 +30,7 @@ export type SheetProps = {
  *
  * 触摸监听挂在 document 上：Android WebView 里元素级手势收不到，这是现状实现
  * 踩过的坑。下拉只位移抽屉，抽屉自己的高度不变；位移折算成当前高度报给上层，
- * 由上层让取景区长到抽屉上沿。松手 ≤ 阈值回弹、> 阈值收起。
+ * 由上层让取景区长到抽屉上沿。松手 ≤ 阈值回弹、> 阈值收起，两者都走 MUI 的 220ms 补间。
  *
  * @param props 高度、把手、收起回调和拖动高度回调
  */
@@ -80,7 +80,14 @@ export function Sheet(props: SheetProps) {
       setDragging(false);
       const touch = event.changedTouches[0];
       const moved = Math.max(0, (touch ? touch.clientY : startRef.current) - startRef.current);
-      applyDrag(0);
+      // 等这一帧把补间重新打开再清位移与上报结束：同步清会撞在 transition: none 上，
+      // 抽屉瞬回、取景区却按 220ms 补间，两边对不上（松手后图片会缩一下）
+      requestAnimationFrame(() => {
+        if (activeRef.current) return;
+        const el = sheetRef.current;
+        if (el) el.style.transform = "";
+        onDragHeightRef.current?.(null);
+      });
       if (moved > CLOSE_THRESHOLD) props.onDragClose();
     };
     document.addEventListener("touchstart", onStart, { passive: true });
