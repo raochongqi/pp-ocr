@@ -174,69 +174,132 @@ worktree：`F:/programing/ocr2_wt/select-copy`
 
 | 文件:行 | 为什么 |
 |---|---|
+| `src/lib/result.ts:85` | 新增 `toggleGroup(selected, ids)`：整段全选 / 取消的唯一判别式，三个使用处共用（建接口，见 1.4） |
+| `src/lib/result.ts:93` `:109` `:132` | `CopyInput` 类型、`regionIndexOf`（行 id → 段落下标）、`copyPayload` 新实现：开关关掉走旧的逐行换行，勾上时同段相连、段间一个换行 |
+| `src/App.tsx:65` | `stripLineBreaks` 状态，默认 true、不写 localStorage（用户 2026-12-14T00:1x「不用」） |
+| `src/App.tsx:424` `:428` `:437` | `toggleAll` 改用 `toggleGroup`；新增 `toggleLines`（段落勾选框）与 `pickRegion`（图片上的段落框，替掉两处内联 forEach） |
+| `src/App.tsx:468` | `copyAll` 传 `{ selected, regions, stripLineBreaks }` |
+| `src/App.tsx:638` `:656` `:738` `:783` `:819` `:822` | 接线：`onToggleGroup` 透到结果列表两处、`onPickRegion={pickRegion}` 两处、设置浮层的两个新 prop |
+| `src/components/ResultList.tsx:22` `:65` | 新增 `onToggleGroup` prop 并透给段落块 |
+| `src/components/ParagraphBlock.tsx:23` `:83` | 勾选框从「逐行 onToggle」改成「整段一次 onToggleGroup」；文档注释同步 |
+| `src/components/SettingsPopover.tsx:20-31` `:92-98` | 两个新 prop + 第三行「移除末尾换行符」开关（`data-testid` = settings-strip-breaks，无副文案） |
+| `src/theme.ts:26` | `MuiCssBaseline` 在 body 上设 `user-select: none`（含 `-webkit-` 前缀）。落 body 是因为设置浮层 / 相机层 Portal 到 body |
+| `src/components/Stage.tsx:211` `:213` | 选中行框 `border: on ? 2 : 1` → `border: 1`；加注释说明选中态靠颜色与浅底分辨，不再靠线宽 |
+| `src/components/Stage.test.tsx:119-121` | 断言从「选中行 2px」改成 1px |
+| `src/lib/result.test.ts` | `toggleGroup` 4 条 + `copyPayload` 5 条（2 条改写、3 条新增） |
+| `src/components/ParagraphBlock.test.tsx` | 旧的「逐行交给回调」换成 2 条：整段没选时一次交出全部行 id；部分选中时也是整段 |
+| `src/components/SettingsPopover.test.tsx` | 首条改成「三项」；新增第三项默认勾上 + 可见文案 + 点一下交回 false |
+| `src/components/ResultList.test.tsx:26` | 默认 props 补 `onToggleGroup`（类型要求） |
+| `src/integration/results.test.tsx` | 4 条新增（段落框两下、段落勾选框三态、界面不可选、正文仍可选），2 条改写（剪贴板 14 行 → 段内相连 / 段间一个换行；关掉开关后回到 14 行） |
+
+净行（`git diff --numstat main..HEAD -- src` 逐文件相加）：+253 / −32，改 13 个源文件（其中 6 个是测试）。
 
 ### 2.2 新增/修改的测试及其守住的行为
 
 | 测试 | 守住什么 | 变异证据（改坏后红在哪条） |
 |---|---|---|
+| `src/lib/result.test.ts`「整段已全选时点一下 = 整段取消」 | 再点一下必须取消（第 1、3 条的核心） | M1：`all = false` ⇒ `× 整段已全选时点一下 = 整段取消`，`expected [ 1, 2, 3 ] to deeply equal [ 3 ]` |
+| 「只选了部分行时点一下 = 整段全选，不是逐行取反」 | 部分选中 ⇒ 全选（第 2 条） | M1 下仍绿（`all=false` 时本来就加法），由 M7 / M14 咬住「不是反选」；另见 M6 |
+| 「不动入参」 | 调用方的 Set 不能被就地改掉（否则 React 不重渲染） | M2：`const next = selected` ⇒ `expected [ 1, 2 ] to deeply equal [ 1 ]` |
+| 「开关勾上：段内各行直接相连，段与段之间留一个换行」 | 勾上的语义（第 4 条乙档） | M3：`if (!input.stripLineBreaks)` 改成 `if (true)` ⇒ `expected '第一行\n第二行\n第三行' to be '第一行第二行\n第三行'`；M4：不判段边界 ⇒ `expected '第一行第二行第三行' to be '第一行第二行\n第三行'` |
+| 「开关勾上且只勾了段内一行：不因为段边界凭空多出换行」 | 只勾一行时不能有前导换行 | M5：把 flush 条件改成 `if (region !== currentRegion)` ⇒ `expected '\n第二行' to be '第二行'` |
+| 「开关勾上且没有版面区域：全文连成一串」 | 关掉版面识别时不凭空造段 | M4 下绿（本就无段）；由 M3 咬住（恒走旧分支时红） |
+| 「开关关掉时只复制勾选的，保持原顺序」 | 勾选过滤没被新参数打坏 | M6：`input.selected.size > 0` 改 `false` ⇒ `expected '第一行\n第二行\n第三行' to be '第一行\n第三行'` |
+| `ParagraphBlock.test.tsx`「整段没选时点勾选框：整段的行 id 一次性交给回调」 | 勾选框不再逐行发指令 | M7：退回逐行 forEach ⇒ `expected [] to deeply equal [ [ [ 1, 2 ] ] ]` |
+| 「部分选中时点勾选框也是整段（不是逐行反选）」 | 第 2 条在组件层 | 同 M7 |
+| `SettingsPopover.test.tsx`「打开时显示三项设置」 | 第三项真的在浮层里 | M11：把标题文案改掉 ⇒ `Unable to find an element with the text: 移除末尾换行符` |
+| 「第三项『移除末尾换行符』默认勾上，点一下把 false 交回去」 | 默认勾上 + 开关接线（第 3 条验收） | M11 同上（首版只按 aria-label 找开关，改文案仍绿 —— 补了可见文案断言才红） |
+| `integration/results.test.tsx`「点图片上的段落框：第一下整段全选，第二下整段取消」 | 第 1、3 条端到端（含 App 接线） | M10：`pickRegion` 退回只加不减 ⇒ `expected 'rgb(211, 47, 47)' not to be 'rgb(211, 47, 47)'` |
+| 「段内视图：只选了一部分行时点段落勾选框 = 整段全选，再点一次整段取消」 | 第 2 条端到端 | M14：`ParagraphBlock` 退回逐行 forEach ⇒ `expected false to be true` |
+| 「全选后复制全部：14 行都进剪贴板（默认段内相连、段间一个换行）」 | 第 4 条默认档的剪贴板内容 | M15：不判段边界 ⇒ `expected [ Array(1) ] to have a length of 2 but got 1` |
+| 「关掉『移除末尾换行符』后复制全部：每行之间都是换行（旧行为）」 | 开关真的能关掉（第 4 条另一半） | M13：App 把开关写死 true ⇒ `expected [ '关于调整园区门禁时段的通知各入驻单位：', …(1) ] to have a length of 14 but got 2` |
+| 「界面文字一律不可选：body 上是 user-select none」 | 第 5 条的全局规则落到了 body | M8：删掉 CssBaseline 的 body 覆盖 ⇒ `expected 'auto' to be 'none'` |
+| 「结果正文仍可选：行文本与段落视图的整段正文都是 user-select text」 | 第 5 条的例外（裁定乙：段落正文也算段内文本） | M12：去掉 Row 的 `userSelect: "text"` ⇒ `expected 'auto' to be 'text'` |
+| `Stage.test.tsx`「段内选中一块里的某行：该行框为红，块框不动」 | 第 6 条：选中行框 1px | M9：改回 `border: on ? 2 : 1` ⇒ `expected '2px' to be '1px'` |
+
+13 条新用例（19 条 `+it(` 里 6 条是改写既有用例）与上面 15 个变异一一对上；每条都「先红后绿」，红的是断言不是编译错误（除 M7 的 `expected []`，那是回调一次都没被调用）。
 
 ### 2.3 门禁输出
 
 ```
-$ <命令>
-<最后一行>
-exit <code>
+$ npm test
+ Test Files  39 passed (39)
+      Tests  309 passed (309)
+exit 0
 ```
 
-### 2.4 设计一致性（有设计稿时）
+```
+$ npx tsc --noEmit
+(无输出)
+exit 0
+```
 
-<!-- 这张表来自 §五 的看图助手（≤10 行那张）；图片不进 owner 上下文。
-     不一致的项自己先修，修完重拍受影响的状态、再问一次。不拼并排图。 -->
+```
+$ npx playwright test
+  ok 1 [chrome] › e2e/boot.spec.ts:13:1 › 应用能在浏览器里启动，顶栏与三个导入入口可见 (702ms)
+  ok 2 [chrome] › e2e/boot.spec.ts:22:1 › 主题按钮切换后记住选择 (817ms)
+  2 passed (1.7s)
+exit 0
+```
 
-| 项 | 设计件 | 实现 | 状态 |
+未跑：Rust 单测（本支没碰 `src-tauri/**`）、Tauri 构建 / 真机包（8–12 分钟，属 G5 与发版口径；用户 2026-12-14T00:1x 明确不做真机复验）、层依赖门禁（本项目无此门禁）。
+
+### 2.4 设计一致性
+
+外观声明是「无」，所以没有设计件渲染图可对（第 6 条的数值就是用户原话给的，按 visual-design.md 第一节不需要样张）。下表是与「用户给的数值 + 已批 spec 的细线条文 + 状态可辨认性」逐项核的结果。
+
+看图助手：派了一次只读助手（`shot-reader`）比对五张截图，它的 9 行表没经消息通道送到（只在停手时的收尾摘要里），所以下面的结论取那 9 行摘要 + 我自己打开的两张关键图（`after-row-selected.png`、`after-panes-inside-selected.png`）。这是本次流程上的一处损耗，已如实记在这里。
+
+| 项 | 依据 | 实现 | 状态 |
 |---|---|---|---|
+| 选中行框线宽 = 1 css px | 用户原话 2026-12-13T23:5x「改为1px」；spec §5.9「细线 1 个物理像素级」 | 探针 `a6_boxes` = `1px / rgb(211,47,47)`（选中）、`1px / rgb(66,165,245)`（未选中）；分栏态 2× 截图里红框与蓝框同宽 | 一致 |
+| 1px 之后选中行仍认得出 | §1.7 第 6 条末句（用户要的效果是「不被遮挡又能看见选中」） | 图上：细红框 + 浅底，框线不再压住笔画；列表里：左侧红条 + 灰底 + 勾选框；分栏态截图 514×728 的图片区上一眼能指到那一条 | 一致 |
+| 段落定位框的全选态 / 未选态可区分 | spec §2.2 第 111 行的状态表 | 探针 `a1`：蓝 `rgb(66,165,245)` ⇄ 红 `rgb(211,47,47)`；只换颜色不换线宽 | 一致 |
+| 设置浮层三项排布 | 用户原话第 4 条（新增项，无设计件） | 三项竖排，文字无挤压 / 截断，开关上下对齐；切换截图 `after-settings.png` | 一致（一处既有偏差见下） |
+| 浮层右侧对齐 | —— | 看图助手与我自己都看到：第一行的「轻量 / 标准」段控右缘比下面两个开关的外缘多出 8px。**这是既有几何**（版面识别开关在上一轮就在，段控的 MUI 内边距决定），不是本支引入，本支没动（改它属于未被要求的外观改动） | 既有偏差，未处理 |
+| 无布局破损 | 看图 | 五张截图里没有重叠、溢出、错位或被裁掉的元素 | 一致 |
 
-截图（各自一张，供审核者分别看）：
-- 设计件渲染：`F:/programing/ocr2_wt/select-copy/.dsh-tmp/select-copy/evidence/design.png`
-- 实现：`F:/programing/ocr2_wt/select-copy/.dsh-tmp/select-copy/evidence/after-<state>.png`
+截图（各自一张，供审核者分别打开；`after-row-selected.png` 的文本高亮与勾选框圆盘是探针拖选动作造成的瞬态，不是样式）：
+- 抽屉态（412×915、dpr 2.625）：`F:/programing/ocr2_wt/select-copy/.dsh-tmp/select-copy/evidence/after-para-region-all.png`、`after-para-region-none.png`、`after-inside-partial.png`、`after-row-selected.png`、`after-settings.png`
+- 分栏态（1280×800、dpr 2）：`F:/programing/ocr2_wt/select-copy/.dsh-tmp/select-copy/evidence/after-panes-para.png`、`after-panes-inside-selected.png`（图片区 514×728，红框在图上直接可读）
+### 2.5 自审（T2/T3 八条）
 
-### 2.5 自审（T2/T3 八条；T1 只做 1/5/6）
+> 级别：T2　跳过：无（I0、规划批准、C3–C6、G4 循环全走；外观批准不适用——外观声明是无，见 1.1）
 
-> 级别：<T1 / T2 / T3>　跳过：<I0、规划批准、C3–C6…，附理由；外观批准不在可跳项里>
-
-1. 变异：<变异 / 期望红 / 实际红在哪条>
-2. 接线：<哪一行，删掉哪条测试红>
-3. 用例名 vs 断言：<…>
-4. 注释 vs 事实：<grep 了什么>
-5. 静默路径：<失败时用户看到什么>
-6. 最薄弱的一处：<如实写>
-7. 边界：<reach-in / 重构触发 / 格式三件 / 越界申报>
+1. **变异**：15 个变异，逐个改坏实现、跑对应用例、复原；全部按预期红，失败原文抄在 2.2 那张表里（M1–M15）。**有一条被变异抓出真缺陷**：`SettingsPopover` 第三项的用例第一版只按 aria-label 找开关，把可见文案改掉仍然绿（M11 首轮 `1 passed`），补了可见文案断言后才是红——已按缺陷处理，见第 3 条。复原后全量 39 文件 / 309 用例全绿（2.3）。
+2. **接线**：`src/App.tsx:738`、`:783`（`onPickRegion={pickRegion}`）删掉任一处，那个视口的段落框就点不动，`integration/results.test.tsx` 的「点图片上的段落框」红（M10 证明了回调体，这两行证明调用点）；`src/theme.ts:28` 是全局规则的唯一落点（M8）；`src/components/Stage.tsx:211` 是线宽唯一落点（M9）；`src/components/SettingsPopover.tsx:96` 是开关唯一落点（M11）；`src/components/ParagraphBlock.tsx:83` 是勾选框唯一落点（M7 / M14）；`src/App.tsx:468` 是复制参数唯一落点（M13）。
+3. **用例名 vs 断言**：M11 那个漏洞已补（见上）。另一处限制写明：「界面文字一律不可选」只断言 `document.body` 的 computed 值，因为 jsdom 不做 `user-select` 的继承计算；「顶栏 / 结果头部 / 设置浮层真的不可选」由浏览器探针的 a5 组验（三处都是 none，见 2.8 第 5 条），不是单测。
+4. **注释 vs 事实**：`grep -n 'MuiCssBaseline|userSelect' src/theme.ts` → 26/28 行确在；`grep -n 'border: 1' src/components/Stage.tsx` → 三处（51 空态虚框、183 块框、211 行框）都对得上；`.docs/design/ui-design-spec/spec.md:111`（2px）、`:170`（界面其他文字不可选）、`:449`（细线 1 物理像素级）、`:185`（设置两项）逐行打开看过原文；§1.1.1 的三条用户原话与 lead 转达逐字一致；`pxHits` 白名单没动，style-guard 用例仍绿。
+5. **静默路径**：开关关掉 = 旧行为，不额外提示（用户选的就是这个，设置项本身可见）；复制失败仍有「复制失败」错误条（既有用例绿）；`toggleGroup` 收到空 ids 原样返回，`region.lines` 里出现越界下标时不会把别的段勾选清掉；探针六条全部判出，没有静默跳过的项。
+6. **最薄弱的一处**：第 5 条只有浏览器级联证据 + jsdom 的 body 断言，没有真机（Android WebView 69）证据。用户明确不做真机复验，且上一轮已记「注入长按在两台模拟器上都复现不出选区」；所以「长按 / 拖选在真 WebView 上真的选不到界面文字」本支只能给到 Chromium 级别。第 6 条同理——1px 是 computed style 与 dpr2.625 截图，真机屏幕上的观感没拍照。
+7. **边界**：没有 reach-in（组件只吃 props，App 吃 `lib/result` 的纯函数）；命中重构触发条件「同一判别式出现第 2、3 份」⇒ 已建 `toggleGroup`（1.4），没有选「不建」；无落盘格式变更（没有版本 / 双读 / 回退三件）；未越过 px 守卫白名单；未碰 §1.3 的禁区（`src-tauri/**`、已批设计件、任务文档 §0/§5）。
 
 ### 2.6 顺带发现（不在本支修）
 
-- <…>
+- `.docs/design/ui-design-spec/spec.md:111`（「该行 2px 红框」）与 `:185`（「两项」）现在与实现不一致：它们记的是当时的现状，本支按用户更晚的两条原话改了实现，没改已批设计件（§1.3 禁区）。要不要回写设计件，由 lead 报用户定。
+- `.docs/design/mobile-fixes/mock.html` 的样张 A 也画着「选中行 2px」，同样过时（同上一条口径）。
+- `src/App.css` 没有任何地方 import，`index.html` 也没引用它（死文件）；本支没动，免得混进无关 diff。
+- overlay 的门禁表已过期：`npm test` 实际 39 文件 / 309 用例（表里写 296），e2e 实际 2 条（表里写 6 条）。本支没改 overlay（不在我的文件所有权里）。
 
 ### 2.7 收尾证据
 
 ```
-# POSIX
-$ ps -eo pid,ppid,args | grep -E '<测试/构建/浏览器进程名>'
-# PowerShell
-$ Get-CimInstance Win32_Process | Where-Object CommandLine -match '<同上>'
-<输出：应只有这条命令自己>
-```
+$ Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -match 'vite|playwright|chrome.exe.*--headless' -and $_.CommandLine -notmatch 'Get-CimInstance' }
+(无输出：dev server、playwright、headless chrome 全部已停；探针脚本与截图都在 .dsh-tmp/select-copy/ 里，随 worktree 消失)
+```### 2.8 验收对照
 
-### 2.8 验收对照
-
-<!-- owner 写，G2 报告前必须填完。§1.7 有几条这里就有几行；编号与指标原文照抄，不重新措辞。 -->
+判定脚本：`node .dsh-tmp/select-copy/probe.mjs`（playwright + 系统 Chrome，视口 412x915、`devicePixelRatio` 2.625、demo 数据 2 段 14 行），原始输出存档 `.dsh-tmp/select-copy/evidence/probe.json`；截图在 `.dsh-tmp/select-copy/evidence/after-*.png`。
 
 | # | 指标（抄 §1.7） | 判定方式实测 | 结果 |
 |---|---|---|---|
-| 1 | <同 §1.7 原文> | `<命令>` → `<最后一行>`，exit <code> | 达成 |
+| 1 | 段落模式下点图片上某段的定位框：第一次让该段全部行选中，第二次让该段全部行取消（其它段不受影响） | `a1_initial` = `rgb(66, 165, 245)`（蓝）→ 第一次点后 `a1_after1` = `rgb(211, 47, 47)`（红），`a1_after1_rows` = 前两行 true、后十二行 false → 第二次点后 `a1_after2` = `rgb(66, 165, 245)`，`a1_after2_rows` 全 false（勾选数 0） | 达成 |
+| 2 | 段内模式下某段只有部分行选中时点该段段落勾选框：该段全部行选中；再点一次全部取消 | 先点该段第 1 行 → `a2_partial` = `[true, false]`；点段落勾选框 → `a2_after1` = `[true, true]`、`a2_paraCheck1` = true；再点 → `a2_after2` = `[false, false]` | 达成 |
+| 3 | 设置浮层里出现第三项「移除末尾换行符」，打开设置时它是勾上的 | `a3_rows` = `[识别模型, 版面识别, 移除末尾换行符]`；`a3_switchChecked` = true；`a3_switchAria` = `移除末尾换行符`；截图 `after-settings.png` | 达成 |
+| 4 | 该开关勾选时点「复制全部」（14 行、无勾选）→ 同一段内的行直接相连（段内 0 个换行），段与段之间恰好 1 个换行（demo 两段 ⇒ 全文 1 个换行）；关掉后 → 14 行以换行相连（与现在一致，13 个换行） | 先读剪贴板再把 CRLF 归一：勾选时 `a4_on_parts` = 2、`a4_on_length` = 199，正文「关于调整园区门禁时段的通知各入驻单位：」+ 换行 + 「经研究决定…张贴于各楼栋大厅」（段内相连、段间 1 个换行）；关掉后 `a4_off_parts` = 14、`a4_off_length` = 211 | 达成 |
+| 5 | 界面不可选：顶栏、结果头部、导入面板、设置浮层的文字 computed user-select 均为 none；结果行文本为 text；在页面空白处拖选后 window.getSelection() 为空 | `a5_usBody` / `a5_usTopbarStatus` / `a5_usResultCount` 都是 none，`a5_usSettingsText` = `[none, none, none]`；`a5_usRowText` = `a5_usParaText` = text；顶栏按住拖到另一处后 `a5_selection` 为空串，而在行文本上拖选能得到「的通知」（说明例外真的生效，不只是 computed 值） | 达成 |
+| 6 | 选中行框与未选中行框的 computed border-top-width 都是 1px；选中行仍是 error.main 红边 + action.selected 底色，截图上能从其余行里辨认 | `a6_boxes` = `1px / rgb(211, 47, 47) / rgba(0, 0, 0, 0.08)`（选中行）、`1px / rgb(66, 165, 245) / rgba(0, 0, 0, 0)`（未选中行）；`a6_rowBg` 同上；抽屉态截图 `after-row-selected.png`（dpr 2.625 ⇒ 1 css px 落 2.6 物理像素），分栏态 `after-panes-inside-selected.png`（1280×800 dpr 2，图片区 514×728，选中行框 319px 宽同样是 1px 红） | 达成 |
 
-结果只许四种：**达成 / 未达成 / 没法验 / 不适用**。
-没法验写清缺什么前提（网络、端口、设备、系统时间）；不适用写清哪条需求被用户撤了。
-「跑过了」「应该没问题」不算实测——要命令、要最后一行输出、要截图路径。
+第 4 条的 199 与 211 差 12，正是少掉的 12 个换行（14 行 2 段：13 个换行变 1 个），与指标自洽。
 
 ---
 
