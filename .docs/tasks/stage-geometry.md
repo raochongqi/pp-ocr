@@ -299,7 +299,9 @@ $ git status --porcelain                                 # 提交后应为空
 | 3 | 图片渲染高 == 按 contain 适配「图片区高 − 32」的值（≤1px）；到封顶点后不再变大 | 6 次读数图片都是 **328×148**；样张图 3264×1472，`scale = min((360−32)/3264, (208−32)/1472, 1) = 0.1005` ⇒ 328×148 ✓；封顶后仍是 328×148（宽度先到上限，没有再放大） | 达成 |
 | 4 | 快速下拉且抽屉高 ≥ 导入面板高 + 1px 的采样点上，[图片区底边, 抽屉顶边] 区间内 `elementFromPoint` 命中元素不得是导入面板及其子元素；该子集 ≥ 12 次采样 | `fast`：12 次 `touchMove`（每次 10px），页内同帧采样得 24 个点，抽屉高 512→392 全程 ≥ 370，其中 12 个点有缝（10.00px）、12 个点无缝；**12 个有缝点命中全是 `base-pad < base < content < app`**，0 次命中 `import-*`；截图 `device-portrait-fastdrag.png` | 达成 |
 | 5 | 横屏 800×360：右栏底边 ≤ 视口高；导入页签内容超高时 `import-slot` 可滚动，滚到底后提示行底边 ≤ 视口高；横竖两个方向都 `documentElement.scrollWidth == innerWidth` | `landscape`：视口 800×360、`colBottom 360`（= 视口底）；`slotClientH 252 < slotScrollH 369`、`overflowY: auto`；提示行滚动前底边 475.83、`scrollTop = 117` 后 **358.83 ≤ 360**；`scrollW 800 == innerW 800`。竖屏：`innerWidth 360 == scrollWidth 360`（`probe` 的 viewport 读数）。截图 `device-landscape-import.png` | 达成 |
-| 6 | 已批样张不退化：竖屏选择器 / 竖屏结果 / 横屏结果三帧，实现截图与设计件渲染图逐帧对照无明显差异 | 看图助手表见 §2.4：第 2、3 组（结果帧）全部一致；第 1 组的三处差异都是「线框遗留（顶栏 53）」或「spec 明确不按样张（虚框 300×200）」或「文案折行导致面板高不同」，无本支引入的布局变化 | 达成 |
+| 6 | 已批样张不退化：竖屏选择器 / 竖屏结果 / 横屏结果三帧，实现截图与设计件渲染图逐帧对照无明显差异 | 看图助手表见 §2.4：第 2、3 组（结果帧）全部一致；第 1 组的三处差异都是「线框遗留（顶栏 53）」或「spec 明确不按样张（虚框 300×200）」或「文案折行导致面板高不同」，无本支引入的布局变化 |
+
+**更正（2026-12-13T22:0x，回应审核 F1）**：第 4 条当时报的是「12 次 × 10px」，比 §1.7 拍板的判定方式「8 次 × 30px」细一档；两种位移都实测过，结论一致，拍板口径的读数补在这里 —— 真机 8 次 `touchMove` × 30px：有效采样（实时抽屉高 ≥ 面板高 + 1px = 370）10 个（5 个位置 × 2 次采样），其中 4 个有缝 30.00px，`elementFromPoint` 4/4 命中 `base-pad < base < content < app`，**0 次命中 `import-*`**；抽屉高降到 362（< 369）之后才开始命中 `import-rerun` —— 这正是「抽屉高 < 选图区高 才露出来」的预期边界。两种位移的读数与截图都在 `.dsh-tmp/stage-geometry/evidence/`（`device-portrait-fastdrag.png` / `device-fast30.png`）。 达成 |
 
 ---
 
@@ -309,13 +311,37 @@ $ git status --porcelain                                 # 提交后应为空
      合并提交的 `Review:` 从这里抄，是审核者的会话 id，不是审核提交号。
      审核者写下面各轮，逐条编号，四要素：位置 / repro / 期望 / 实际（+影响）。 -->
 
-### 3.1 第 1 轮
+### 3.1 第 1 轮（T2）
+
+判定：**可合并**（P0 0 / P1 0 / P2 0 / P3 3）
+
+审了哪些项（T2 全测）：C1 验收对账、C2 变异 3 条、C3 接线、C4 静默路径、C5 话术核对、C6 复跑、C7 真机、D1 设计一致、C8 模块边界。下面都是我当场跑/当场看的结果，没有引用 §2 的声明。
+
+**C2 变异**（三处都复现，每处 `git checkout -- <文件>` 后 `git status --porcelain -- <文件>` 为空）
+
+- M1 删 `src/lib/layout.ts:130` 的 `Math.min(…, pickerStageH)` → `layout.test.ts` 两条红（`expected 702 to be close to 652`、`expected 742 to be +0`），`drawer-drag.test.tsx` 一条红（`Expected the element to have attribute`）。
+- M2 删 `src/App.tsx:772` 的 `<Box data-testid="base-pad">` → `Unable to find an element by: [data-testid="base-pad"]`。
+- M3 删 `src/App.tsx:726` 分栏 import-slot 的 sx → `expected 'visible' to be 'auto'`。
+
+**C6** `npx vitest run` 全量 35 files / 261 tests passed，exit 0；`npx tsc --noEmit` 无输出 exit 0。与 §2.3 一致。
+
+**C1** §1.7 六条四要素齐全（来源 / 判定方式 / 前提 / 拍板 21:0x），每条都能被一条可复现命令或一条测试钉住；反向核没找到「删掉也不会有验收变红」的多余功能——垫层的消费者是验收 4（M2 已证）、分栏可滚动的消费者是验收 5（M3 已证）、封顶的消费者是验收 1/2（M1 已证）。新增测试没有测私有函数、常量或日志文案。
+
+**C3** 跟手 = `Sheet.onDragHeight → dragDrawerH → src/lib/layout.ts:126/130`；封顶 = `:130` 的 min；贴底 = `src/App.tsx:772` 的垫层；横屏可滚 = `src/App.tsx:726`。核了父链：`src/components/SideColumn.tsx:39` 那层真是 `flex: 1 / minHeight: 0 / column`，`flex: 1 1 0` 不是写了没人认的样式。
+
+**C4** 唯一的静默路径是「量不到面板高 ⇒ 封顶失效」，§2.5 第 6 条已自述，且只持续到第一次 measure；没发现新的静默失败/拒绝/跳过路径。
+
+**C7 / D1** 三对设计件与实现截图分别打开比对（design-v-picker ↔ after-picker-portrait、design-v-result ↔ after-result-portrait、design-v-landscape ↔ after-result-landscape）：结果帧的图片区高、抽屉顶边、右栏起 x480 占 40% 一致；差异只有 §2.4 已报的三处，且三处都是既有——顶栏按 spec §5.9 / §7.4 作废了样张的 53、空态虚框 spec §2.2 明写不按样张 300×200、面板高差 24 由提示行折行决定；本支 diff 没有碰这三处。真机四张截图分别能证明贴边、封顶、快拖无面板像素、横屏滚到底提示行仍在视口内。设计锁实测 sha256 `1FD9DD36…A5C1`，与 `DESIGN.lock` 一致。
+
+**设备侧自己复跑**（`3460316519002W0`，脚本 `.dsh-tmp/stage-geometry/review-fast30.mjs`，截图 `.dsh-tmp/stage-geometry/evidence/review-fast30.png`）：按 §1.7 #4 拍板的口径（8 次 touchMove × 30px）重跑——静止读数 content 720 / panel 369 / drawer 512 / panelTop 431.17 与 §2.8 完全一致；14 个有效采样（实时抽屉高 ≥ 370）里 4 个有缝（30.00px），`elementFromPoint` 4/4 命中 `base-pad < base < …`，0 次命中 `import-*`。该项达成。设备已恢复 `accelerometer_rotation=1` / `user_rotation=0`，`adb forward --remove tcp:9333` 已撤。
+
+P3（不打回；前两条给 lead，第三条留档）：
 
 ```
-F1(P0) <file:line> | repro: <命令/测试> | 期望: <…> | 实际: <…> | 影响: <用户会怎样>
+F1(P3) .docs/tasks/stage-geometry.md:300 | repro: node .dsh-tmp/stage-geometry/device.mjs 3460316519002W0 fast（脚本 155 行 i*10） | 期望: 与 §1.7 #4 的判定方式同口径（8 次 × 30px） | 实际: §2.8 记的是 12 次 × 10px | 影响: 无行为影响（我按 30px 重跑仍 4/4 命中垫层），但证据口径与拍板对不上，建议补记两种位移读数。
+F2(P3) .docs/tasks/stage-geometry.md:66 / :68 / :137 | §1.1 第 2 条来源写「用户原话 2026-12-13T20:5x」、§1.5 写「用户 2026-12-13T20:58」，而 §0 只落了 20:20 / 20:21 / 20:27 三条 | 期望: 每条需求的来源都能在 §0 逐字查到 | 实际: 封顶边界还能从 20:27 的 min 式子追回，垫层方案的 20:58 追不到 | 影响: §0 归 lead，建议补录原话或把来源改指 20:27——用户在意「阳奉阴违」，这条别长期悬着。
+F3(P3) 已声明、留给用户裁定的现象：拖动中图片区与抽屉之间仍有一帧（30px/帧时实测 30px）页面底色的缝。它不含选图区像素（验收 4 的口径正是这条），但 §1.1 第 3 条「实时跟随，误差 ≤1px」只在静止读数上成立。要连这一帧也消掉必须动 src/components/Sheet.tsx（§1.3 禁区），不在本支。
 ```
-
-没有 finding 就写「无」。判定：<可合并 / 需修>（不要预填一个结论；预填的 finding 和结论会被当成真的读）
 
 ---
 
@@ -325,6 +351,9 @@ F1(P0) <file:line> | repro: <命令/测试> | 期望: <…> | 实际: <…> | �
 
 | F | 改了什么 | 钉住它的测试 | 变异证据 |
 |---|---|---|---|
+| F1(P3) 证据口径 | §2.8 补记拍板口径（8 次 × 30px）的实测：有效采样 10 个、4 个有缝 30.00px、命中全是 `base-pad`、0 次 `import-*`；两种位移（12×10px 与 8×30px）结论一致 | `src/integration/drawer-drag.test.tsx:96`（垫层在、选图区不在流里） | M2（删垫层）→ 该条红；真机两种位移各自 0 次命中 `import-*` |
+| F2(P3) 来源可追 | 本支**不改 §0**（归 lead）：已请 lead 把用户 2026-12-13T20:5x（封顶边界）与 20:58（垫层方案）的原话补进 §0；在补录之前，§1.1 / §1.5 里这两处来源的口径是「lead 原样转达的用户原话」，不是本支自拟 | — | — |
+| F3(P3) 一帧底色缝 | 接受、不改：缝隙里是页面底色（垫层），不含选图区像素；要连这一帧也消掉必须改 `src/components/Sheet.tsx`（§1.3 禁区）。已留在 §2.5 第 6 条与本行，供用户裁定 | — | — |
 
 ---
 
