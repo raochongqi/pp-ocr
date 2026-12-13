@@ -62,6 +62,14 @@ describe("Stage 图片与框线", () => {
     expect(screen.queryByTestId("stage-empty")).toBeNull();
   });
 
+  it("图片与框线外面必须包着可缩放层（删掉这层双指/滚轮就没了）", () => {
+    renderWithTheme(<Stage {...stage({ screen: "result", image: "data:image/png;base64,AA", lines, regions })} />);
+    const zoom = screen.getByTestId("zoom");
+    expect(zoom).toContainElement(screen.getByTestId("stage-image"));
+    expect(zoom).toContainElement(screen.getByTestId("box-region"));
+    expect(screen.getByTestId("zoom-inner")).toHaveAttribute("data-zoom-scale", "1");
+  });
+
   it("结果态有版面区域时画区域框，点一下勾选整段", async () => {
     const onPickRegion = vi.fn();
     renderWithTheme(

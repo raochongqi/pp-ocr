@@ -3,6 +3,7 @@ import Box from "@mui/material/Box";
 import Typography from "@mui/material/Typography";
 import type { Line } from "../data";
 import type { Region } from "../ipc";
+import { ImageZoom } from "./ImageZoom";
 
 /** 空态取景框宽：min(容器宽 × 70%, 37.5μ)（设计稿 §2.2） */
 const FRAME_MAX = 300;
@@ -151,7 +152,8 @@ export function Stage(props: StageProps) {
   return (
     <Box ref={wrapRef} data-testid="stage" sx={{ position: "relative", flex: 1, minHeight: 0, bgcolor: "background.default", overflow: "hidden" }}>
       <Corners />
-      <Box sx={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0, display: "flex", alignItems: "center", justifyContent: "center" }}>
+      {/* 图片与框线一起缩放、一起平移（同一个坐标系）；key 用屏幕态，换图/重跑后自动回到 1× */}
+      <ImageZoom key={props.screen} contentW={w} contentH={h} viewportW={cw} viewportH={ch}>
         <Box data-testid="stage-image" sx={{ position: "relative", width: w, height: h, boxShadow: 3 }}>
           {props.image ? (
             <Box component="img" src={props.image} alt="" sx={{ display: "block", width: w, height: h, objectFit: "contain" }} />
@@ -217,7 +219,7 @@ export function Stage(props: StageProps) {
             </Box>
           )}
         </Box>
-      </Box>
+      </ImageZoom>
     </Box>
   );
 }
