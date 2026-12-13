@@ -8,22 +8,6 @@ worktree：`F:/programing/ocr2_wt/rotation-layout`
 
 ## §0 原始材料
 
-<!-- lead 贴：用户原话逐字 + 时间 + 作品件路径 + 完成判据。不写需求、不写方案、不做事实核对。
-     owner 只读这一节，别改它。
-     用户什么都没说 → 删掉下面整块，只写一行「任务：rotation-layout」。
-     完成判据必须引得出原话；引不出来就问用户，别自己补。 -->
-
-```
-用户原话（2026-11-12T23:20）：
-「<逐字复制，不要改写>」
-
-作品件：<路径 / 无>
-
-完成判据：「<用户怎么判断这件事做完了；逐字原话，或从 lead 给的选项里选的那一项>」
-```
-
-## §0 原始材料
-
 ```
 用户原话（2026-12-13T09:55）：
 「然后处理图2的布局错乱问题，实测在平板或手机模拟器上，冷启动应用，然后连续旋转屏幕4次（转一圈回来），底部ui就会卡出去。模拟器分配好」
@@ -411,3 +395,21 @@ F7(P3) `.docs/tasks/rotation-layout.md` §4.1 附注 | repro: `pwsh -NoProfile -
 - **F7(P3) 已修**：§4.1 附注里引用原文时写出了「文件名 + 行号」，被 `--verify-refs` 当成文件引用（`✗ 引用指向不存在的文件：App.tsx`，exit 3）；改成不带行号的描述，行号与内容都不再出现。修后 `check-alignment.ps1 ... --verify-refs` → `✓ 引用目标都存在`，exit 0。
 - 本轮重跑：`npx vitest run src/integration/layout.test.tsx` → `Tests 10 passed`，exit 0；`npx tsc --noEmit` → 无输出 exit 0；`npm test` → `34 passed` / `237 passed`，exit 0。
 - 留给 G5 的一条：审核者 4 次全量里 1 次出现「1 file failed / 13 failed」整片红、未捕到文件名；我这一支两次全量都是 34 / 237 通过，未复现。`8fa9d30..HEAD` 在测试里只动了一个 `finally`，与那条红无关——请在主干那一跑确认真实状态。
+
+## §5 收尾
+
+- 闸口记录：G0 建档 `e997300` → 用户 2026-12-13T10:2x「旋转任务5条批准」拍板 §1.7 五条 → 实现 `56a12a1` → 审查 2 轮（第 1 轮需修 P1×2/P2×2/P3×2 → 第 2 轮「可合并」，P0/P1/P2 全 0，P3 一条已修）→ 合并。
+- 合并：`c1533d5`（`--no-ff`），`Review: reviewer-1@2026-12-13T10:56:03+08:00`（从 §3 标题抄）。
+- 合并后门禁（主干实测）：
+  - `npx tsc --noEmit` → 无输出，exit 0
+  - `npm test` ×3 → `34 passed` / `237 passed`，exit 0（29.3 / 29.5 / 29.3 s）
+  - `npm run build` → exit 0（`dist/assets/index-*.js 484.19 kB │ gzip 151.52 kB`）
+  - `npx playwright test` → `2 passed`（16.0 s），exit 0
+  - `cargo test --manifest-path src-tauri/Cargo.toml -j 1` → 全 target ok（5 / 1 / 2 / 8 / 9 passed），322.6 s，exit 0
+- 审核者报的「4 次全量里 1 次整片红」未复现：主干连跑 3 次全绿，记为偶发，不作阻断（§4.2 末条）。
+- 验收：5/5 达成（§2.8）。**偏离：无**——F2 补的 `repro.ps1` 落在 §1.7 原判定方式「同一条命令」之内，判定口径一个字未改（§4.1）。
+- 文档修正（lead 自己造成的）：本文件曾有**两个** `## §0 原始材料`，第一个是我 G0 建档时把模板原样留着、直接在后面追加真内容。合并时删除占位块；`safe-area` 与 `fast-build` 两支的 §0 要同样处理。
+- 遗留：
+  1. 设备可见区与 `innerHeight` 差 48 CSS 靠原生 insets 补，只在本机自洽（设备 800×1232 / bodyH 1160），换机型要复看。
+  2. **与 `safe-area` 的交叉**：两支都改 `src/App.tsx` 与 `src/integration/layout.test.tsx`。本支的设备数字（顶栏 72、内容高 1160、取景 887）是在没有 `safe-area` 的几何上量的；`safe-area` 合并后必须在新几何上重跑本条验收，否则两边的 5/5 拼在一起不成立。
+- 清理：worktree `git status --porcelain` 为空 → `git worktree remove` → `git branch -d task/rotation-layout`。
