@@ -16,7 +16,7 @@ worktree_list:   git worktree list --porcelain
 worktree_remove: git worktree remove <dir>
 
 # 建 worktree 并挂 node_modules（Rust 的 target 不要共享，见下）
-worktree_create_ps1: git worktree add -b task/<slug> <dir> <base>; cmd /c mklink /J "<dir>\node_modules" "F:\programing\ocr2\node_modules"
+worktree_create_ps1: git worktree add -b task/<slug> <dir> <base>; New-Item -ItemType Directory -Force "<dir>\node_modules" | Out-Null; Get-ChildItem "F:\programing\ocr2\node_modules" -Force | ForEach-Object { if ($_.PSIsContainer) { cmd /c mklink /D "<dir>\node_modules\$($_.Name)" "$($_.FullName)" | Out-Null } else { cmd /c mklink "<dir>\node_modules\$($_.Name)" "$($_.FullName)" | Out-Null } }
 ```
 
 worktree 根固定 `F:\programing\ocr2_wt\<slug>`。删除分支另做 `git branch -d task/<slug>`。
@@ -97,18 +97,35 @@ ref_exts: ts tsx rs css json md ps1 html
 
 `.docs/design/ui-design-spec/`（spec.md / mock.html / motion.html / edges.html / DESIGN.lock）在 `ui-design-spec` 任务合并后生效；
 此前本节写“本轮无外观改动”。
-### worktree 的依赖目录（重要，2026-12-12 修订）
+### worktree 的依赖目录（2026-12-13 三次修订，按技能 lead 卡）
 
-**node_modules 用 junction 共享；`src-tauri/target` 一律各自独立。**
+**做法只有一个：worktree 里的 `node_modules` 是真实目录，里面每一项是指回主仓的绝对软链。**
+不用 junction，也不用「整个 node_modules 一个目录链接」——那是前三次事故的共同原因。
 
 ```powershell
-cmd /c mklink /J "$wt\node_modules" "F:\programing\ocr2\node_modules"
+# 由 overlay 的 worktree_create_ps1 自动做，正常不需要手敲
+New-Item -ItemType Directory -Force "<wt>\node_modules" | Out-Null
+Get-ChildItem "F:\programing\ocr2\node_modules" -Force | ForEach-Object {
+  if ($_.PSIsContainer) { cmd /c mklink /D "<wt>\node_modules\$($_.Name)" "$($_.FullName)" | Out-Null }
+  else                  { cmd /c mklink    "<wt>\node_modules\$($_.Name)" "$($_.FullName)" | Out-Null }
+}
+# 验落点（--preserve-symlinks 才看得到 worktree 那一侧）
+node --preserve-symlinks -e "console.log(require.resolve('vitest'))"   # 必须在 <wt> 内
 ```
 
-- `node_modules` 一份约 200 MB、`npm ci` 要 8 分钟；各装一份纯属浪费。前提是 `package.json`/`package-lock.json` 没改——**改了依赖的任务必须自己装一份**（先 `cmd /c rmdir "$wt\node_modules"` 再 `npm ci`）。
-- **`src-tauri/target` 绝不能共享**：cargo 的指纹按源码内容算，两条分支的 Rust 代码不同，共享一个 target 会让彼此的产物反复失效——A 编译完 B 要全量重编，反过来再一遍，每次 8–10 分钟。外加共享时两个 cargo 会在锁上排队。独立 target 各占十几 GB，但磁盘够用。
-- 想省重复编译就用 `sccache`（跨 target 复用编译结果），而不是共享 target 目录。
-- **删除 worktree 前先确认 junction**：对 junction 做 `Remove-Item -Recurse` 会删到主仓里去。用 `git worktree remove`；要单独删 junction 用 `cmd /c rmdir <路径>`（只删链接，不删内容）。
+为什么逐项、而不是整目录一个链接：
+
+| 场景 | 整目录链接（junction 或 `/D`） | 真实目录 + 逐项软链 |
+|---|---|---|
+| worktree 里跑 `npm ci` | 清空主仓那份（npm 先删后装） | 只动本 worktree 的真实目录 |
+| `git worktree remove` | junction 会穿透到主仓（2026-12-13 实测：目标被清空） | 删的是链接，主仓不受影响 |
+| 换依赖版本 | 牵连主仓 | 只重装本 worktree |
+
+- `src-tauri/target` 绝不能共享：cargo 指纹按源码内容算，两条分支代码不同，共享会让彼此产物反复失效（每次 8–10 分钟），外加两进程抢锁。独立 target 各占十几 GB，磁盘够用。
+- 想省重复编译用 `sccache`（跨 target 复用），不要共享 target 目录。
+- `package.json`/`package-lock.json` 改了的任务**必须自己装一份**：先删掉 `node_modules` 这个真实目录（里面全是链接，删链接不动主仓），再 `npm ci`。
+- 删 worktree 前逐个查重解析点：`Get-ChildItem <wt> -Recurse -Force -Directory | Where-Object { $_.LinkType }`。**出现 `Junction` 或指向 `node_modules` 本身的目录链接，先摘链再删**——`git worktree remove` 遇到 junction 会穿过它。
+- 安全删单个链接：`[System.IO.Directory]::Delete($p, $false)`（只删重解析点）；`cmd /c rmdir $p` 亦可。**不要**对它用 `Remove-Item -Recurse`。
 
 ### libonnxruntime.so 必须手工放（两个任务都踩过）
 
@@ -198,3 +215,6 @@ adb -s emulator-5556 shell settings put system accelerometer_rotation 1
   | `node fs.rmSync(<链接>, {recursive:true})` | 穿透 | 只删链接，目标完好 |
 
 - **结论**：要共享依赖就用 `/D`；不要用 `/J`。技能里早就写了「`Remove-Item -Recurse` 会跟随 junction 删到主仓」，是执行时没照做，不是文档没写。
+- **2026-12-13T12:48 再次发生，机制不同**：我此前写「三个 worktree 全部换成 `/D`」是错的——只重建了 `fast-build`，`rotation-layout` 与 `safe-area` 一直是 `/J`。删 `rotation-layout` worktree 时 `git worktree remove` 穿透 junction 清空了主仓 `node_modules`（目录 mtime 12:48:20，与删除同一时刻），代价是第三次 11 分钟重装。
+- 复现实验（`.dsh-tmp/wttest2`）：junction + `git worktree remove --force` → 目标目录存在、条目 2→0；`/D` 符号链接 + 同命令 → 目标与内容完好。
+- **教训**：把「我改过了」当成已核实。判断共享目录是否安全，只能看当场 `LinkType` 的输出。
