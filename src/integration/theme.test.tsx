@@ -78,8 +78,8 @@ describe("深 / 浅色（§5.5）", () => {
     renderApp();
     await waitFor(() => expect(backend.setSystemBars).toHaveBeenCalled());
     expect(backend.setSystemBars).toHaveBeenLastCalledWith({
-      status: 0x121212,
-      nav: 0x121212,
+      status: 0x242424,
+      nav: 0x1b1b1b,
       statusLight: false,
       navLight: false,
     });

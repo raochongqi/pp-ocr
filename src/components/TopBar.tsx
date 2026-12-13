@@ -7,7 +7,7 @@ import MoreHorizIcon from "@mui/icons-material/MoreHoriz";
 import LightModeIcon from "@mui/icons-material/LightMode";
 import DarkModeIcon from "@mui/icons-material/DarkMode";
 import { keyframes } from "@mui/material/styles";
-import { topBarColor } from "../lib/system-bars";
+import { topBarColor, topBarInk } from "../lib/system-bars";
 import { MU } from "../lib/layout";
 
 /** 状态点呼吸（动效 A1）：1200ms ease-in-out 循环 */
@@ -83,11 +83,13 @@ export function TopBar(props: TopBarProps) {
             width: theme.spacing(0.75),
             height: theme.spacing(0.75),
             borderRadius: "50%",
-            bgcolor: "primary.main",
+            // 取顶栏前景色：主色在浅色下与顶栏底同色，整颗点会看不见
+            bgcolor: topBarInk(theme),
             animation: props.loading ? `${breathe} 1200ms ease-in-out infinite` : "none",
           })}
         />
-        <Typography variant="caption" color="text.secondary" data-testid="topbar-status">
+        {/* 顶栏是彩色底：文案跟顶栏前景色走，不取次要文字色（浅色下会变成深灰，2.94:1） */}
+        <Typography variant="caption" data-testid="topbar-status">
           {props.status}
         </Typography>
         <Box sx={{ flex: 1 }} />
@@ -106,7 +108,9 @@ export function TopBar(props: TopBarProps) {
         {props.running && (
           <Box
             data-testid="topbar-sweep"
-            sx={{
+            sx={(theme) => ({
+              // 与状态点同源：取顶栏前景色，主色在浅色下扫光条同样看不见
+              color: topBarInk(theme),
               position: "absolute",
               left: 0,
               right: 0,
@@ -118,10 +122,10 @@ export function TopBar(props: TopBarProps) {
                 top: 0,
                 width: "40%",
                 height: 2,
-                bgcolor: "primary.main",
+                bgcolor: "currentColor",
                 animation: `${sweep} 1400ms linear infinite`,
               },
-            }}
+            })}
           />
         )}
       </Toolbar>

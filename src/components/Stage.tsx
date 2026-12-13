@@ -64,7 +64,7 @@ function EmptyState(props: { android: boolean; availableW: number }) {
           <Box sx={{ position: "absolute", top: "50%", left: 0, right: 0, height: "1px", bgcolor: "primary.main" }} />
         </Box>
         <Typography variant="subtitle1">此处放置图片</Typography>
-        <Typography variant="caption" color="text.secondary" sx={{ textAlign: "center" }}>
+        <Typography variant="caption" color="textSecondary" sx={{ textAlign: "center" }}>
           {props.android ? "拍照或从相册选择" : "选择文件、粘贴，或拖进来"}
         </Typography>
       </Box>

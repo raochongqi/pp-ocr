@@ -56,15 +56,30 @@ emulator-5556    product:sdk_gphone64_x86_64  model:sdk_gphone64_x86_64
      用户说「那个按钮 / 那个图标」时，必须指认到具体控件（截图或 file:line）；指认不到就是阻塞，不许猜。 -->
 
 - 浅色模式下顶栏那颗「离线」状态点必须与底色区分得开：点与顶栏底色的对比度 ≥ 3:1（现状两者同色，1.00:1） [→ 用户原话 2026-12-13T20:20（第 1 条）]
-- 状态点的颜色与形态（A1 白点 6px / A2 白点 8px / A3 白圈）按用户从样张里挑中的那一版实现 [→ 设计稿 .docs/design/theme-contrast/variant-indicator.html]
-- 深色模式整站配色换成用户在样张里挑中的那一套：正文对比度由 18.7:1 降到样张值，主色与面板底同步跟换 [→ 用户原话 2026-12-13T20:20（第 4 条）]
+- 状态点的颜色与形态实现 A1：白点、直径 6px、位置不动（原为 MUI 主色） [→ 设计稿 .docs/design/theme-contrast/mock.html]
+- 深色模式整站配色实现 P2 并采用乙（次要文字改回 MUI 认的写法）：正文对比度由 18.7:1 降到 8.69:1，主色 #86b9dd，面板底 #242424 [→ 设计稿 .docs/design/theme-contrast/mock.html]
 - 浅色模式除状态点外一律不动：顶栏底仍 #1976d2，页面与面板仍 #ffffff，系统栏仍 0x1976d2 / 0xffffff [→ 用户原话 2026-12-13T20:20（第 1 条只点了指示灯、第 4 条只说夜间配色）]
+- 顶栏「识别中」的扫光条与状态点同源取色（浅色下对蓝底 ≥ 3:1），不再与顶栏底同色 [→ 用户原话 2026-12-13T21:0x（「批准建议1和建议2的扩范围」）]
+- 深色下面板底（顶栏、抽屉、侧栏同源）与页面底拉开层次：面板浮得起来，同时正文/面板仍 ≥ 7:1、次要文字/面板 ≥ 4.5:1；色值待用户从 `variant-panel-lift.html` 里挑（§1.7 第 7 条未拍板，拍板前不动代码） [→ 用户原话 2026-12-13T21:0x（「批准建议1和建议2的扩范围」）]
 
-外观：待批
+外观：有 .docs/design/theme-contrast/mock.html
 
-<!-- 用户从下面两份样张里挑定后，把本行改成「外观：有 .docs/design/theme-contrast/mock.html」，并在下面贴设计锁块（design / sha256 / viewport / approved_at / approved_by / approved_quote）。
-     样张一：.docs/design/theme-contrast/variant-indicator.html —— A1 白点 / A2 白点 8px / A3 白圈
-     样张二：.docs/design/theme-contrast/variant-palette.html —— 对照（现状）/ P1 10.5:1 / P2 8.7:1 / P3 7.3:1，各带「甲/乙」两写法 -->
+```
+design: .docs/design/theme-contrast/mock.html
+sha256: c4ac13badb5e1ae51fbf293e1c9696a4c15d56157dcad089364eb830a16eb44e
+approved_quote: 「theme-contrast ：批准owner建议值，批准验收条目，批准建议1和建议2的扩范围」
+approved_at: 2026-12-13T21:0x+08:00
+approved_by: 用户
+viewport: 412x915 / 1280x800
+dpr: 1
+theme: light + dark
+fixture: 顶栏文案「离线」与「识别中」；结果面板 3 行（第 2 行选中）
+coverage: 只覆盖顶栏（昼/夜 × 离线/识别中）与结果面板（昼/夜）；未覆盖设置浮层、相机取景、错误条、拖拽中的抽屉、横屏与桌面形态
+```
+
+选择记录：指示灯取 `variant-indicator.html` 的 A1（白点，只换色，点对蓝底 4.60:1）；夜间配色取 `variant-palette.html` 的 P2（中性灰，正文 8.69:1）加乙（16 处 `text.secondary` 改回 MUI 认的写法）。变体文件留在原处，用来解释为什么是这一版。
+
+更正（21:3x，看图助手查出）：定稿样张初版把夜间顶栏的文字与状态点画成了纯白，与该件自己的值清单（`text.primary` 0.72）矛盾，也与用户挑的 P2 不符——已改成 72% 白（实现本来就是 72%），并把页脚按钮画成真实形态（整宽 contained，与 `src/components/Foot.tsx` 一致），页面上另加了一段「本件不画的三处」。sha256 由 `12feb0b2…` 更正为 `c4ac13ba…`；**拍板值一个都没变**，变的只是绘图错误。
 
 ### 1.2 事实核对
 
@@ -90,6 +105,8 @@ emulator-5556    product:sdk_gphone64_x86_64  model:sdk_gphone64_x86_64
 - 历史已批：沿用 `.docs/design/ui-design-spec/DESIGN.lock` 的布局、边界与动效；只推翻该件里「配色交给 MUI 原生」那两行（见 1.2），依据是用户 2026-12-13T20:20 第 1、4 条
 - 预计时长：3 小时（含一次 Android 安装与两张模拟器截图，构建 8–12 分钟）
 - 影响面：新增导出 `darkPalette()`（`src/theme.ts`）与 `topBarInk()`（`src/lib/system-bars.ts`）；无签名变更、无旧调用点删除。`src/theme.ts` 36 → 约 75 行（项目阈值 600 行，未触发）。触碰文件 9 个（选乙时）越过 8 文件阈值，但其中 8 个是同一属性名的机械替换、不新增字段，判定不触发「缺接口」——越线情况如实申报，供审核者质疑
+- 追加（2026-12-13T21:0x 批准扩范围后）：扫光条那条仍落在 `src/components/TopBar.tsx`（所有权内）；面板底那条只改 `src/theme.ts` 的两个值（所有权内），并会让 `src/integration/theme.test.tsx` 的深色系统栏期望值再变一次（仍是所有权内的既有断言）。
+- 更正（实现期，21:2x）：**新增了一个文件** `src/test/contrast.ts`——四份测试共用的 WCAG 对比度计算。上一条写的「没有新增文件所有权」不成立，特此更正；它只被测试 import，不进产物，也不改任何既有签名。
 
 ### 1.4 结构动作（宏观）
 
@@ -126,6 +143,8 @@ emulator-5556    product:sdk_gphone64_x86_64  model:sdk_gphone64_x86_64
 | 4 | 若选乙：16 处 `color="text.secondary"` → `color="textSecondary"`（含 `Row.tsx` 的三元表达式） | 见 1.3 的 9 个文件 | — |
 | 5 | 断言钉住：`src/theme.test.ts` 四个数值、`src/lib/system-bars.test.ts` 的 `topBarInk`、`src/components/TopBar.test.tsx` 的点色 ≠ 顶栏底色、`src/integration/theme.test.tsx` 的深色系统栏期望值随新面板底更新 | 4 个测试文件 | 1, 2, 3 |
 | 6 | 模拟器装一次，白天 / 夜间各截一张（用户验收用） | `emulator-5556` | 1, 2, 3 |
+| 7 | 扫光条 `bgcolor` 由 `primary.main` 改为 `topBarInk(theme)`；高度 2px、宽度 40%、1400ms 平移都不变 | `src/components/TopBar.tsx:121` | 2 |
+| 8 | 深色 `background.paper` 与 `background.default` 分开取色（面板浮起来）。**§1.7 第 7 条未拍板，本步代码不动**，拍板后按选中的那组值补 | `src/theme.ts` 的 `darkPalette()` | 1 |
 
 **拆的规矩**（三条）：
 
@@ -148,11 +167,13 @@ emulator-5556    product:sdk_gphone64_x86_64  model:sdk_gphone64_x86_64
 
 | # | 指标 | 来源 | 判定方式 | 前提 | 拍板 |
 |---|---|---|---|---|---|
-| 1 | 浅色下顶栏状态点与顶栏底色的对比度 ≥ 3:1，且等于拍板样张的值 | [→ 用户原话 2026-12-13T20:20（第 1 条）] | `node .dsh-tmp/theme-contrast/probe-theme.mjs` → 读「点 vs 顶栏」一行 | Chrome + vite 1420 端口 + 1280×800 DPR1 | 未拍板 |
-| 2 | 深色正文对面板底的对比度 = 拍板样张值（P1 10.5:1 / P2 8.7:1 / P3 7.3:1 之一），且 ≥ 7:1 | [→ 用户原话 2026-12-13T20:20（第 4 条）] | 同一脚本 → 读「正文/面板」一行 | 同上 | 未拍板 |
-| 3 | 深色次要文字对比度 ≥ 4.5:1 且小于正文（层次恢复；仅在用户选「乙」时成立） | [→ 用户原话 2026-12-13T20:20（第 4 条）] | 同一脚本 → 读「次要文字/面板」一行 | 同上 | 未拍板 |
-| 4 | 浅色零回归：顶栏底 `#1976d2`、「离线」文案对比 ≥ 4.5:1、`npm test` 末行 `Tests  N passed` 且 exit 0 | [→ 用户原话 2026-12-13T20:20（第 1、4 条）] | 同一脚本 + `npm test` | 同上 + worktree 的 node_modules 软链可用 | 未拍板 |
-| 5 | 模拟器装上构建产物后，白天 / 夜间各一张截图，用户看过说「指示灯看得见」「不再刺眼」 | [→ 用户原话 2026-12-13T20:20（第 1、4 条）与 §0 完成判据] | `adb -s emulator-5556 exec-out screencap -p` 两张 | emulator-5556 在线（API 35）、APK 构建成功 | 未拍板 |
+| 1 | 浅色下顶栏状态点与顶栏底色的对比度 ≥ 3:1，且等于拍板样张的值 | [→ 用户原话 2026-12-13T20:20（第 1 条）] | `node .dsh-tmp/theme-contrast/probe-theme.mjs` → 读「点 vs 顶栏」一行 | Chrome + vite 1420 端口 + 1280×800 DPR1 | 用户 2026-12-13T21:0x |
+| 2 | 深色正文对面板底的对比度 = 拍板样张值（P1 10.5:1 / P2 8.7:1 / P3 7.3:1 之一），且 ≥ 7:1 | [→ 用户原话 2026-12-13T20:20（第 4 条）] | 同一脚本 → 读「正文/面板」一行 | 同上 | 用户 2026-12-13T21:0x |
+| 3 | 深色次要文字对比度 ≥ 4.5:1 且小于正文（层次恢复；仅在用户选「乙」时成立） | [→ 用户原话 2026-12-13T20:20（第 4 条）] | 同一脚本 → 读「次要文字/面板」一行 | 同上 | 用户 2026-12-13T21:0x |
+| 4 | 浅色零回归：顶栏底 `#1976d2`、「离线」文案对比 ≥ 4.5:1、`npm test` 末行 `Tests  N passed` 且 exit 0 | [→ 用户原话 2026-12-13T20:20（第 1、4 条）] | 同一脚本 + `npm test` | 同上 + worktree 的 node_modules 软链可用 | 用户 2026-12-13T21:0x |
+| 5 | 模拟器装上构建产物后，白天 / 夜间各一张截图，用户看过说「指示灯看得见」「不再刺眼」 | [→ 用户原话 2026-12-13T20:20（第 1、4 条）与 §0 完成判据] | `adb -s emulator-5556 exec-out screencap -p` 两张 | emulator-5556 在线（API 35）、APK 构建成功 | 用户 2026-12-13T21:0x |
+| 6 | 扫光条与顶栏前景色一致：浅色下扫光条对蓝底的对比度 ≥ 3:1 且与状态点同值，夜间同样 ≥ 3:1 | [→ 用户原话 2026-12-13T21:0x（批准建议1）] | `node .dsh-tmp/theme-contrast/probe-sweep.mjs`（进识别中态读 `topbar-sweep` 的 `::after` 背景色）→ 输出对比度 | Chrome + vite 1420 端口 + 1280×800 DPR1；演示数据识别中 1.6 s | 未拍板 |
+| 7 | 深色面板底与页面底的对比度 ≥ 1.20:1（面板浮得起来），且正文/面板 ≥ 7:1、次要文字/面板 ≥ 4.5:1；三个数值等于拍板选中的那组（O2 8.09/5.39/1.22 · O3 8.17/5.43/1.26 · O4 7.65/5.16/1.31） | [→ 用户原话 2026-12-13T21:0x（批准建议2）] | 同一脚本 → 读 `background.paper` / `background.default` 与两行文字对比 | 同上 | 未拍板 |
 
 准入见 `references/contracts.md` §二。**未被拍板的不算验收**；删掉它不影响任何一行验收的功能，不许加。
 
@@ -163,8 +184,8 @@ emulator-5556    product:sdk_gphone64_x86_64  model:sdk_gphone64_x86_64
 
 ### 1.9 建议·待批（不进执行范围）
 
-- 顶栏「识别中」的扫光条同样写死 `primary.main`，浅色下与底色同色、同样看不见（`src/components/TopBar.tsx:121`）；改法与状态点一致，一行同源 [→ 建议·待批]
-- 深色下「面板底 = 页面底」同一个色阶（1.00:1），面板浮不起来；若要拉开层次需要另一次外观决策（改 elevation 或面板底单独取色） [→ 建议·待批]
+- 原两条已按用户 2026-12-13T21:0x 的「批准建议1和建议2的扩范围」并入执行范围：扫光条同源修见 §1.1 第 5 条、§1.5 第 7 步、§1.7 第 6 条；面板底与页面底拉开层次见 §1.1 第 6 条、§1.5 第 8 步、§1.7 第 7 条（该条未拍板，代码未动）。
+- 新的建议若再出现，追加在本节，不进执行范围。
 
 ---
 
@@ -174,72 +195,119 @@ emulator-5556    product:sdk_gphone64_x86_64  model:sdk_gphone64_x86_64
 
 | 文件:行 | 为什么 |
 |---|---|
+| src/theme.ts:1,20,37-57 | 夜间配色的唯一出口 `darkPalette()`（P2 七项）；`createAppTheme` 只在深色分支合并它，浅色路径一个值没动 |
+| src/lib/system-bars.ts:53-65 | 新增 `topBarInk(theme)`：顶栏前景色，与 `topBarColor()` 并排；状态点与扫光条都从这里取 |
+| src/components/TopBar.tsx:10,86-87,91-93,111-113,125,128 | 点与扫光条改取顶栏前景色；状态文案不再取次要文字色（彩色底上会掉到 2.94:1，实测见 2.2） |
+| src/App.tsx:589、src/components/ImportPanel.tsx:43、src/components/ImportPanel.tsx:104、src/components/ParagraphBlock.tsx:66、src/components/ResultHead.tsx:40、src/components/Row.tsx:49、src/components/Row.tsx:59、src/components/ResultList.tsx:41、src/components/RunningBlock.tsx:28、src/components/SettingsPopover.tsx:50、src/components/Stage.tsx:67 | 16 处 `color="text.secondary"` 改成 `"textSecondary"`（表中只列第一处，其余同型）：MUI 9.6 只认后者，前者静默失效（§1.2 实测） |
+| src/test/contrast.ts（新） | 四份测试共用的 WCAG 对比度计算；同一规则第二份就该抽（references/modules.md） |
+| src/theme.test.ts:24-68 | 夜间 8.69 / 5.69、面板与页面分开、主色 ≥7、浅色逐值未动、`darkPalette()` 原文 |
+| src/lib/system-bars.test.ts:49-62 | `topBarInk` 两种模式的取值与对比度 |
+| src/components/TopBar.test.tsx:93-115 | 点 ≥3:1、文案 ≥4.5:1、扫光条与点同色 |
+| src/integration/theme.test.tsx:81-82 | 深色系统栏期望值随新面板底 / 页面底更新（0x242424 / 0x1b1b1b） |
+| .docs/design/theme-contrast/mock.html + DESIGN.lock | 拍板样张与设计锁（sha256 12feb0b2…） |
+| .docs/design/theme-contrast/variant-panel-lift.html | 建议②（面板与页面拉开层次）的候选；§1.7 第 7 条未拍板，代码未动 |
 
 ### 2.2 新增/修改的测试及其守住的行为
 
 | 测试 | 守住什么 | 变异证据（改坏后红在哪条） |
 |---|---|---|
+| theme.test.ts「正文对面板底 8.69:1」 | 夜间不再回到 18.73:1 那种白 | `text.primary` 0.72→0.95 → `AssertionError: expected 14.12 to be 8.69` |
+| theme.test.ts「darkPalette() 是唯一来源」 | 七个值不许被悄悄改 | 同一次变异 → `expected { background: … } to deeply equal { background: … }` |
+| theme.test.ts「浅色调色板逐值未动」 | 昼间零回归 | 把夜间配色也套到浅色 → `expected '#1b1b1b' to be '#fff'` |
+| system-bars.test.ts「浅色下是白 4.6」「深色 8.69」 | 顶栏前景色必须离开主色 | `topBarInk` 退回 `primary.main` → `expected '#1976d2' to be '#fff'` / `expected '#86b9dd' to be 'rgba(255, 255, 255, 0.72)'` |
+| TopBar.test.tsx「点 ≥3:1」 | 点不再与顶栏同色 | 同上变异 → `expected 'rgb(25, 118, 210)' not to be 'rgb(25, 118, 210)'` |
+| TopBar.test.tsx「扫光条与点同源」 | 扫光条不再与顶栏同色 | 同上变异 → 同一条断言 |
+| TopBar.test.tsx「文案 ≥4.5:1」 | 乙 不能把顶栏文案拖成深灰 | 文案加回 `color="textSecondary"` → `expected 2.94 to be greater than or equal to 4.5` |
+| integration/theme.test.tsx「深色系统栏」 | 系统栏跟着新面板底 / 页面底 | `background.paper` 改成 `#242425` → `expected last "vi.fn()" call … status: 2368548`（=0x242424） |
 
 ### 2.3 门禁输出
 
 ```
-$ <命令>
-<最后一行>
-exit <code>
+$ npx vitest run
+ Test Files  35 passed (35)
+      Tests  268 passed (268)
+exit 0
+
+$ npx tsc --noEmit
+（无输出）
+exit 0
 ```
+
+验收探针（不是门禁，是 2.8 的判定手段）：`probe-theme.mjs` exit 0、`probe-sweep.mjs` exit 0。
 
 ### 2.4 设计一致性（有设计稿时）
 
-<!-- 这张表来自 §五 的看图助手（≤10 行那张）；图片不进 owner 上下文。
-     不一致的项自己先修，修完重拍受影响的状态、再问一次。不拼并排图。 -->
-
 | 项 | 设计件 | 实现 | 状态 |
 |---|---|---|---|
+| 顶栏（昼）底色 / 文字 / 状态点 | #1976d2 / 白 / 6px 白点 | #1976d2 / 白 / 6×6 `rgb(255,255,255)` | 一致 |
+| 顶栏高度 | 412×48 | 412×48（1280 宽时 40；横屏与桌面本来就是 40） | 一致 |
+| 识别中扫光条 | 2px 白、宽 40% | `::after` 宽 164.8px（412×40%）、高 2px、色 `rgb(255,255,255)` | 一致 |
+| 夜间顶栏底色 / 文字 / 点 | #242424 / 72% 白 / 72% 白 | #242424 / `rgba(255,255,255,0.72)` / 同值 | 一致（初版样张画成了纯白，已更正——见下） |
+| 夜间正文 / 次要 / 主色 | 72% / 55% 白 / #86b9dd | 同值（实测 8.69 / 5.69 / 7.39） | 一致 |
+| 夜间面板底 / 分隔线 | #242424 / 10% 白 | #242424 / `rgba(255,255,255,0.10)` | 一致 |
+| 选中行 | 14% 白底 + 左侧 3px #f44336 | `rgba(255,255,255,0.14)` + `rgb(244,67,54) 3px 0 0 inset`（元素截图 1:1 见 `after-dark-row-selected.png`） | 一致 |
+| 面板 vs 页面底 | #242424 vs #1b1b1b | #242424 vs #1b1b1b（1.11:1） | 一致（建议② 拍板后会变，见 §1.7 第 7 条） |
+| 昼间正文 / 次要 | 87% / 60% 黑 | 16.07:1 / 5.74:1（`rgba(0,0,0,0.87)` / `rgba(0,0,0,0.6)`） | 一致 |
+| 页脚按钮 | 整宽 contained、主色底 | 整宽 contained、`#86b9dd`+深字 / `#1976d2`+白字（`Foot.tsx` 未改） | 一致 |
+| 顶栏按钮图标、行尾复制图标与勾选框 | 不画（虚线框占位） | MUI 原生图标与勾选框（本次未改） | 设计件不覆盖（页内已写明） |
+
+看图过程与两处更正：
+
+- 第一轮看图助手回 6 项，其中 3 项是我的证据问题：顶栏抓在 1280 宽（高 40，设计件是 412×48）、扫光条抓帧时已平移出界（只见 218px）、面板截图没勾行且只截面板（选中行与页面底看不到）。按它的表重拍了：顶栏改 412×48、扫光条把 `transform` 也按住再拍、面板改全页并勾一行。
+- 第二轮它查出两处**真的不一致**，都在设计件一侧：① 夜间顶栏的文字与点我画成了纯白，与该件自己的值清单（`text.primary` 0.72）矛盾——已改成 72% 白，实现本来就是 72%，sha256 由 `12feb0b2…` 更正为 `c4ac13ba…`，拍板值没变；② 页脚按钮我画成了「描边小按钮 + 已选 N 行」，真实 `Foot.tsx` 是整宽 contained 按钮——已按真实形态重画。
+- 它另外两项（选中行左侧红条「1px」、行尾控件）中，红条是预览缩放造成的误判：元素截图与 computed style 都是 3px（`inset 3px 0 0`）；行尾控件属设计件不覆盖，页内已写明。
 
 截图（各自一张，供审核者分别看）：
 - 设计件渲染：`F:/programing/ocr2_wt/theme-contrast/.dsh-tmp/theme-contrast/evidence/design.png`
-- 实现：`F:/programing/ocr2_wt/theme-contrast/.dsh-tmp/theme-contrast/evidence/after-<state>.png`
+- 实现（浏览器）：`after-light-topbar.png`、`after-light-running-topbar.png`、`after-dark-topbar.png`（412×48 DPR1）、`after-light-panel.png`、`after-dark-panel.png`（1280×800 DPR1 全页）、`after-light-row-selected.png`、`after-dark-row-selected.png`（选中行元素截图 1:1）
+- 实现（模拟器 emulator-5556，装 APK 后）：`device-day.png`、`device-night.png`
 
 ### 2.5 自审（T2/T3 八条；T1 只做 1/5/6）
 
-> 级别：<T1 / T2 / T3>　跳过：<I0、规划批准、C3–C6…，附理由；外观批准不在可跳项里>
+> 级别：T2　跳过：无（I0 自查、规划批准、设计锁都已走过；C3–C6 是审核者的活，不在本节）
 
-1. 变异：<变异 / 期望红 / 实际红在哪条>
-2. 接线：<哪一行，删掉哪条测试红>
-3. 用例名 vs 断言：<…>
-4. 注释 vs 事实：<grep 了什么>
-5. 静默路径：<失败时用户看到什么>
-6. 最薄弱的一处：<如实写>
-7. 边界：<reach-in / 重构触发 / 格式三件 / 越界申报>
+1. **变异**：4 组变异逐条跑过，红在预期的用例上（原文见 2.2）：`text.primary` 0.72→0.95（2 条主题用例红）、`topBarInk` 退回主色（2 条 bars + 2 条 TopBar 红）、文案退回次要色（1 条 TopBar 红）、夜间配色套到浅色（2 条主题 + 1 条集成红）、`background.paper` 改 `#242425`（1 条集成红）。复原后 268 条全绿。
+2. **接线**：状态点的接线点是 `src/components/TopBar.tsx:87` 的 `bgcolor: topBarInk(theme)`——改回 `"primary.main"` 则两条 TopBar 用例红；配色的接线点是 `src/theme.ts:20` 的 `...darkPalette()` ——去掉则 7 条主题 / 集成用例红。
+3. **用例名 vs 断言**：8 条新用例逐个有硬断言；「≥ / = / <」三档在断言里都写成了显式阈值，没有一条只断言「渲染出来了」。
+4. **测试的价值**：每条都能对上一句用户能看见的话——点看不见、夜里白得刺眼、扫光条不见、文案发灰。没有夹具堆数据的用例。
+5. **注释 vs 事实**：`src/theme.ts` 注释里的 8.69 / 5.69 / 7:1 与 `probe-theme.mjs` 输出逐字一致；`src/lib/system-bars.ts` 注释里的 1.00:1 来自改前证据 `evidence/probe-theme.json`；`src/components/TopBar.tsx` 注释里的 2.94:1 是把文案设回次要色后实测的（变异 M3 的失败值）。
+6. **静默路径**：两条探针在阈值不满足时 `process.exit(1)` 并打 FAIL，不跳过；第 7 条未拍板，探针照样打印 `面板/页面: 1.11 [指标 7：≥1.20] FAIL`——不假装通过。
+7. **最薄弱的一处**：「不再刺眼」最终靠用户肉眼（§1.7 第 5 条）。数值只能保证正文 8.69、次要 5.69 落在区间；夜里面积最大的是图片本身的白纸，它没被这套配色覆盖，如果用户仍觉得亮，那是下一个任务。
+8. **边界**：没有 reach-in（组件不读别的模块内部，颜色一律从 theme 取）；`src/theme.ts` 36→57 行、未触发 600 行阈值；没改任何落盘格式；触及 12 个源文件、越过 8 文件阈值，已在 §1.3 申报（其中 8 个是同一属性名的机械替换）。
 
 ### 2.6 顺带发现（不在本支修）
 
-- <…>
+- 深色下的「白」主要是 Stage 里那张图片本身（白纸），配色压不下来；要再暗得给图片区加一层滤镜或外框，属新外观决策。
+- `e2e/boot.spec.ts` 不检查任何颜色，顶栏/面板的颜色只在 jsdom 用例里钉住；真浏览器里没有守卫（本支没加，因为 §1.7 没有对应指标）。
 
 ### 2.7 收尾证据
 
 ```
-# POSIX
-$ ps -eo pid,ppid,args | grep -E '<测试/构建/浏览器进程名>'
-# PowerShell
-$ Get-CimInstance Win32_Process | Where-Object CommandLine -match '<同上>'
-<输出：应只有这条命令自己>
+# PowerShell：本 worktree 下的测试 / 构建 / 浏览器 / vite 进程
+$ Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -like '*theme-contrast*' -and $_.Name -ne 'DeepSeek Harness.exe' -and $_.Name -ne 'pwsh.exe' }
+（无）
 ```
+
+- 为跑模拟器验收，按 overlay 把 `src-tauri/resources/models`（65 MB）、`src-tauri/icons`、`jniLibs/{x86_64,arm64-v8a}/libonnxruntime.so`、`res/mipmap-*` 拷进 worktree——全部被 git 忽略，`git status` 里没有 `src-tauri/` 任何条目。
+- APK：`app-universal-release-unsigned.apk`（92.7 MB）用 `.dsh-tmp/theme-contrast/debug.keystore` 重新签名（一次性 keystore，不进库），`adb -s emulator-5556 install -r` 成功，安装时间 21:16。
 
 ### 2.8 验收对照
 
-<!-- owner 写，G2 报告前必须填完。§1.7 有几条这里就有几行；编号与指标原文照抄，不重新措辞。 -->
-
 | # | 指标（抄 §1.7） | 判定方式实测 | 结果 |
 |---|---|---|---|
-| 1 | <同 §1.7 原文> | `<命令>` → `<最后一行>`，exit <code> | 达成 |
+| 1 | 浅色下顶栏状态点与顶栏底色的对比度 ≥ 3:1，且等于拍板样张的值 | `node .dsh-tmp/theme-contrast/probe-theme.mjs` → `昼间 点 vs 顶栏: 4.60  [指标 1：≥3] OK`，exit 0 | 达成 |
+| 2 | 深色正文对面板底的对比度 = 拍板样张值（P1 10.5:1 / P2 8.7:1 / P3 7.3:1 之一），且 ≥ 7:1 | 同一脚本 → `夜间 正文/面板: 8.69  [指标 2：=8.69 且 ≥7] OK`，exit 0 | 达成 |
+| 3 | 深色次要文字对比度 ≥ 4.5:1 且小于正文（层次恢复；仅在用户选「乙」时成立） | 同一脚本 → `夜间 次要文字/面板: 5.69  [指标 3：≥4.5 且 < 正文] OK`，exit 0 | 达成 |
+| 4 | 浅色零回归：顶栏底 `#1976d2`、「离线」文案对比 ≥ 4.5:1、`npm test` 末行 `Tests  N passed` 且 exit 0 | 同一脚本 → `昼间 顶栏底: #1976d2`、`昼间 离线文案 vs 顶栏: 4.60  [指标 4：≥4.5] OK`；`npm test` → `Tests  268 passed (268)`，exit 0 | 达成 |
+| 5 | 模拟器装上构建产物后，白天 / 夜间各一张截图，用户看过说「指示灯看得见」「不再刺眼」 | `emulator-5556` 装签名后的 release APK（21:16），`cmd uimode night no/yes` 切深浅色后 `adb shell screencap -p` → `.dsh-tmp/theme-contrast/evidence/device-day.png`（蓝底白点、「离线」白字）、`device-night.png`（页面 #1b1b1b、面板 #242424、正文 72% 白） | 未达成（截图已出，差用户看完之后的原话） |
+| 6 | 扫光条与顶栏前景色一致：浅色下扫光条对蓝底的对比度 ≥ 3:1 且与状态点同值，夜间同样 ≥ 3:1 | `node .dsh-tmp/theme-contrast/probe-sweep.mjs` → `扫光条色: rgb(255, 255, 255)（宽度 512px）` / `扫光条 vs 顶栏: 4.60  [指标 6：≥3 且 = 状态点 4.60] OK`，exit 0 | 达成 |
+| 7 | 深色面板底与页面底的对比度 ≥ 1.20:1（面板浮得起来），且正文/面板 ≥ 7:1、次要文字/面板 ≥ 4.5:1；三个数值等于拍板选中的那组（O2 8.09/5.39/1.22 · O3 8.17/5.43/1.26 · O4 7.65/5.16/1.31） | 探针确实打印 `夜间 面板/页面: 1.11  [指标 7：≥1.20] FAIL`——因为该条未拍板，按 lead 要求代码未动；候选与连带数值见 `variant-panel-lift.html` | 没法验 |
 
 结果只许四种：**达成 / 未达成 / 没法验 / 不适用**。
 没法验写清缺什么前提（网络、端口、设备、系统时间）；不适用写清哪条需求被用户撤了。
 「跑过了」「应该没问题」不算实测——要命令、要最后一行输出、要截图路径。
 
 ---
-
 ## §3 审查意见
 
 <!-- owner 写标题：`## §3 审查意见（审核者 <标识>）`（T1 写 `## 审查（审核者 <标识>）`）——

@@ -1,0 +1,10 @@
+design: .docs/design/theme-contrast/mock.html
+sha256: c4ac13badb5e1ae51fbf293e1c9696a4c15d56157dcad089364eb830a16eb44e
+approved_quote: 「theme-contrast ：批准owner建议值，批准验收条目，批准建议1和建议2的扩范围」
+approved_at: 2026-12-13T21:0x+08:00
+approved_by: 用户
+viewport: 412x915 / 1280x800
+dpr: 1
+theme: light + dark
+fixture: 顶栏文案「离线」与「识别中」；结果面板 3 行（第 2 行选中）
+coverage: 只覆盖顶栏（昼/夜 × 离线/识别中）与结果面板（昼/夜）；未覆盖设置浮层、相机取景、错误条、拖拽中的抽屉、横屏与桌面形态

@@ -40,12 +40,12 @@ function Entry(props: {
       onClick={props.onClick}
       sx={{ height: 74, px: 2, "& > *:not(:last-of-type)": { mr: 1.75 } }}
     >
-      <Box sx={{ width: 34, height: 34, border: 1, borderColor: "divider", borderRadius: 1, display: "flex", alignItems: "center", justifyContent: "center", color: "text.secondary" }}>
+      <Box sx={{ width: 34, height: 34, border: 1, borderColor: "divider", borderRadius: 1, display: "flex", alignItems: "center", justifyContent: "center", color: "textSecondary" }}>
         {props.icon}
       </Box>
       <Box sx={{ flex: 1, minWidth: 0 }}>
         <Typography variant="body1">{props.title}</Typography>
-        <Typography variant="caption" color="text.secondary">
+        <Typography variant="caption" color="textSecondary">
           {props.subtitle}
         </Typography>
       </Box>
@@ -101,7 +101,7 @@ export function ImportPanel(props: ImportPanelProps) {
         disabled={props.disabled}
         onClick={() => props.onPick("clipboard")}
       />
-      <Typography variant="caption" color="text.secondary" data-testid="import-hint" sx={{ px: 2.5, py: 1.75 }}>
+      <Typography variant="caption" color="textSecondary" data-testid="import-hint" sx={{ px: 2.5, py: 1.75 }}>
         默认轻量模型，识别每张约 1 秒；可在设置里切到标准模型。
       </Typography>
     </Box>

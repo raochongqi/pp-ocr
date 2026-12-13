@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>theme-contrast 定稿样张</title>
+<style>
+  /* 定稿样张：只画这次变的那四块 —— 顶栏（昼 / 夜、离线 / 识别中）与结果面板（昼 / 夜）。
+     尺寸与字号取自真实实现：顶栏内容高 48、左右内边距 20、元素间距 10（MUI mr 1.25）、
+     标题 16px/600、文案 12px；结果行 px 10 / py 4 / 下边框 1px，序号与得分 12px，正文 16px/24px，
+     头部 px 12 / py 6，选中行 = action.selected + 左侧 3px error.main；
+     页脚 = 整宽 contained 按钮、minHeight 44、p 14（与 src/components/Foot.tsx 一致）。 */
+  body { margin: 0; padding: 24px; background: #fafafa; color: #212121;
+         font-family: Roboto, Helvetica, Arial, sans-serif; }
+  h1 { font-size: 17px; margin: 0 0 6px; }
+  .lead { font-size: 13px; line-height: 1.6; color: #424242; margin: 0 0 6px; }
+  .meta { font-size: 12px; color: #757575; margin: 0 0 20px; }
+  .noco { font-size: 12px; line-height: 1.7; color: #6d4c41; background: #fff8e1;
+          border: 1px solid #ffe0b2; padding: 8px 10px; margin: 0 0 18px; width: 412px; }
+  h2 { font-size: 15px; margin: 26px 0 4px; }
+  .pick { font-size: 12px; color: #616161; margin: 0 0 8px; width: 412px; }
+  .strip { width: 412px; height: 48px; display: flex; align-items: center;
+           padding: 0 20px; box-sizing: border-box; position: relative; overflow: hidden; }
+  .strip.light { background: #1976d2; color: #ffffff; }
+  .strip.dark { background: #242424; color: rgba(255, 255, 255, 0.72); }
+  .brand { font-size: 16px; font-weight: 600; }
+  .sp { width: 10px; flex: 0 0 10px; }
+  .dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; flex: 0 0 auto; }
+  .status { font-size: 12px; line-height: 19.92px; }
+  .fill { flex: 1 1 auto; }
+  .icon { width: 24px; height: 24px; flex: 0 0 auto; border: 1px dashed currentColor; opacity: .55; }
+  .icon + .icon { margin-left: 8px; }
+  .sweep { position: absolute; left: 0; right: 0; bottom: 0; height: 2px; }
+  .sweep::after { content: ""; position: absolute; top: 0; left: 0; width: 40%;
+                  height: 2px; background: currentColor; }
+  .frame { width: 412px; padding: 12px; box-sizing: border-box; }
+  .frame.dark { background: #1b1b1b; }
+  .frame.light { background: #ffffff; }
+  .panel { width: 100%; }
+  .panel.dark { background: #242424; color: rgba(255,255,255,0.72); }
+  .panel.light { background: #ffffff; color: rgba(0,0,0,0.87); }
+  .head, .row { display: flex; align-items: center; }
+  .head { padding: 6px 12px; }
+  .row { padding: 4px 10px; }
+  .count { font-size: 16px; font-weight: 600; line-height: 28px; }
+  .vline { margin: 0 4px; height: .75em; }
+  .sec-dark { color: rgba(255,255,255,0.55); }
+  .sec-light { color: rgba(0,0,0,0.6); }
+  .sec { font-size: 12px; line-height: 19.92px; }
+  .idx { font-size: 12px; line-height: 19.92px; width: 24px; text-align: right;
+         margin-right: 8px; flex: 0 0 24px; }
+  .txt { font-size: 16px; line-height: 24px; padding: 4px 0; flex: 1 1 auto; }
+  .score { font-size: 12px; line-height: 19.92px; margin-left: 8px; }
+  .foot { padding: 14px; }
+  .btn { display: flex; align-items: center; justify-content: center; min-height: 44px;
+         border-radius: 4px; font-size: 15px; font-weight: 500; }
+  .btn.on-dark { background: #86b9dd; color: rgba(0,0,0,0.87); }
+  .btn.on-light { background: #1976d2; color: #ffffff; }
+  .nums { font-size: 12px; color: #424242; margin: 8px 0 0; width: 412px; line-height: 1.6; }
+  table { border-collapse: collapse; font-size: 12px; margin-top: 6px; }
+  td, th { border: 1px solid #ddd; padding: 3px 8px; text-align: left; }
+  code { font-size: 12px; }
+</style>
+</head>
+<body>
+<h1>theme-contrast 定稿：A1 白点 + P2 中性灰 + 乙（次要文字恢复层次）+ 扫光条同源</h1>
+<p class="lead">这一页只画本次会变的部分：顶栏（昼 / 夜 × 离线 / 识别中）与结果面板（昼 / 夜）。</p>
+<p class="meta">视口 412 宽 · DPR 1 · 深色 = P2：页面 #1b1b1b / 面板 #242424 / 正文 72% 白 / 次要 55% 白 / 分隔线 10% 白 / 主色 #86b9dd / 选中 14% 白。浅色除「次要文字」外与现状同值。</p>
+<p class="noco">本件不画、也不作为比对依据的三处（它们本次不改变，只是跟着 palette 换色）：顶栏右侧两个按钮的<b>图标形态</b>（虚线框是占位）、结果行的<b>行尾控件</b>（复制图标 + 勾选框）、页脚按钮的<b>文字与内边距</b>以外的细节。实现里这几处与改动前一致。</p>
+
+<h2>1. 昼间顶栏 · 离线</h2>
+<p class="pick">状态点由 MUI 主色 #1976d2 改为顶栏前景色（白）。点 6px，位置不变。</p>
+<div class="strip light">
+  <span class="brand">PP-OCRv6</span><span class="sp"></span>
+  <span class="dot"></span><span class="sp"></span>
+  <span class="status">离线</span>
+  <span class="fill"></span><span class="icon"></span><span class="icon"></span>
+
+</div>
+
+<h2>2. 昼间顶栏 · 识别中</h2>
+<p class="pick">扫光条与状态点同源：2px 白条、宽 40%，仍走 1400ms 平移。</p>
+<div class="strip light">
+  <span class="brand">PP-OCRv6</span><span class="sp"></span>
+  <span class="dot"></span><span class="sp"></span>
+  <span class="status">识别中</span>
+  <span class="fill"></span><span class="icon"></span><span class="icon"></span>
+  <span class="sweep"></span>
+</div>
+
+<h2>3. 夜间顶栏 · 离线</h2>
+<p class="pick">夜间顶栏底 = 面板底 #242424；文字、状态点、扫光条都取 text.primary（72% 白）。</p>
+<div class="strip dark">
+  <span class="brand">PP-OCRv6</span><span class="sp"></span>
+  <span class="dot"></span><span class="sp"></span>
+  <span class="status">离线</span>
+  <span class="fill"></span><span class="icon"></span><span class="icon"></span>
+
+</div>
+
+<h2>4. 夜间结果面板（P2 + 乙）</h2>
+<p class="pick">序号与得分用次要色（55% 白），正文 72% 白；选中行 14% 白底 + 左侧 3px 红条；页脚是整宽主色按钮。</p>
+<div class="frame dark">
+  <div class="panel dark">
+    <div class="head" style="border-bottom:1px solid rgba(255,255,255,0.10)">
+      <span class="count">2 段 · 14 行</span>
+      <span class="vline" style="border-left:1px solid rgba(255,255,255,0.10)"></span>
+      <span class="sec sec-dark">2.85 s</span>
+    </div>
+<div class="row" style="border-bottom:1px solid rgba(255,255,255,0.10);">
+  <span class="idx sec sec-dark">01</span>
+  <span class="txt">关于调整园区门禁时段的通知</span>
+  <span class="score sec sec-dark">99.9%</span>
+</div>
+<div class="row" style="border-bottom:1px solid rgba(255,255,255,0.10);background:rgba(255,255,255,0.14);box-shadow:inset 3px 0 0 #f44336;">
+  <span class="idx sec sec-dark">02</span>
+  <span class="txt">请各部门于本周五前完成门禁权限申报</span>
+  <span class="score sec sec-dark">99.9%</span>
+</div>
+<div class="row" style="border-bottom:1px solid rgba(255,255,255,0.10);">
+  <span class="idx sec sec-dark">03</span>
+  <span class="txt">逾期未申报的按原时段执行</span>
+  <span class="score sec sec-dark">99.9%</span>
+</div>
+    <div class="foot" style="border-top:1px solid rgba(255,255,255,0.10)">
+      <span class="btn on-dark">复制全部</span>
+    </div>
+  </div>
+</div>
+<p class="nums">正文/面板 <b>8.69:1</b> · 次要/面板 <b>5.69:1</b> · 主色/面板 7.39:1 · 面板/页面 1.11:1</p>
+
+<h2>5. 昼间结果面板（乙：次要文字变浅）</h2>
+<p class="pick">「乙」唯一改到白天的地方：序号、耗时、得分从 87% 黑降到 60% 黑，与正文拉开。</p>
+<div class="frame light">
+  <div class="panel light">
+    <div class="head" style="border-bottom:1px solid rgba(0,0,0,0.12)">
+      <span class="count">2 段 · 14 行</span>
+      <span class="vline" style="border-left:1px solid rgba(0,0,0,0.12)"></span>
+      <span class="sec sec-light">2.85 s</span>
+    </div>
+<div class="row" style="border-bottom:1px solid rgba(0,0,0,0.12);">
+  <span class="idx sec sec-light">01</span>
+  <span class="txt">关于调整园区门禁时段的通知</span>
+  <span class="score sec sec-light">99.9%</span>
+</div>
+<div class="row" style="border-bottom:1px solid rgba(0,0,0,0.12);background:rgba(0,0,0,0.08);box-shadow:inset 3px 0 0 #d32f2f;">
+  <span class="idx sec sec-light">02</span>
+  <span class="txt">请各部门于本周五前完成门禁权限申报</span>
+  <span class="score sec sec-light">99.9%</span>
+</div>
+<div class="row" style="border-bottom:1px solid rgba(0,0,0,0.12);">
+  <span class="idx sec sec-light">03</span>
+  <span class="txt">逾期未申报的按原时段执行</span>
+  <span class="score sec sec-light">99.9%</span>
+</div>
+    <div class="foot" style="border-top:1px solid rgba(0,0,0,0.12)">
+      <span class="btn on-light">复制全部</span>
+    </div>
+  </div>
+</div>
+<p class="nums">正文/面板 16.07:1 · 次要/面板 7.37:1 · 主色/面板 4.60:1</p>
+
+<h2>6. 落地值清单</h2>
+<table>
+  <tr><th>项</th><th>夜间</th><th>昼间</th></tr>
+  <tr><td><code>background.default</code></td><td>#1b1b1b</td><td>#ffffff（不变）</td></tr>
+  <tr><td><code>background.paper</code>（也是夜间顶栏底）</td><td>#242424</td><td>#ffffff（不变）</td></tr>
+  <tr><td><code>text.primary</code></td><td>rgba(255,255,255,0.72)</td><td>rgba(0,0,0,0.87)（不变）</td></tr>
+  <tr><td><code>text.secondary</code></td><td>rgba(255,255,255,0.55)</td><td>rgba(0,0,0,0.6)（由失效写法接回）</td></tr>
+  <tr><td><code>divider</code></td><td>rgba(255,255,255,0.10)</td><td>rgba(0,0,0,0.12)（不变）</td></tr>
+  <tr><td><code>primary.main</code></td><td>#86b9dd</td><td>#1976d2（不变）</td></tr>
+  <tr><td><code>action.selected</code></td><td>rgba(255,255,255,0.14)</td><td>rgba(0,0,0,0.08)（不变）</td></tr>
+  <tr><td><code>error.main</code></td><td>#f44336（不变）</td><td>#d32f2f（不变）</td></tr>
+  <tr><td>顶栏状态点 / 扫光条</td><td colspan="2">取顶栏前景色：昼 #ffffff，夜 text.primary（72% 白）</td></tr>
+</table>
+<p class="nums">未覆盖（本页不含）：设置浮层、相机取景、错误条、拖拽中的抽屉、横屏与桌面形态。它们继承同一套 palette，形态不变。</p>
+</body>
+</html>

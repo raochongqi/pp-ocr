@@ -38,7 +38,7 @@ export function ResultList(props: ResultListProps) {
   if (props.lines.length === 0) {
     return (
       <Box data-testid="result-list" sx={{ flex: 1, overflowY: "auto", overflowX: "hidden", display: "flex", alignItems: "center", justifyContent: "center" }}>
-        <Typography variant="body2" color="text.secondary" data-testid="result-empty">
+        <Typography variant="body2" color="textSecondary" data-testid="result-empty">
           没有识别到文字
         </Typography>
       </Box>

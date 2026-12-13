@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { TopBar } from "./TopBar";
+import { contrastRatio } from "../test/contrast";
 import { renderWithTheme } from "../test/render";
 
 /** 造一份默认 props，用例只改关心的字段 */
@@ -88,5 +89,28 @@ describe("TopBar", () => {
     renderWithTheme(<TopBar {...bar({ onOpenSettings })} />);
     await userEvent.click(screen.getByTestId("btn-settings"));
     expect(onOpenSettings).toHaveBeenCalledTimes(1);
+  });
+
+  it("浅色下状态点与顶栏底色不同色，对比度 ≥ 3:1（原来两者都是主色，1:1）", () => {
+    renderWithTheme(<TopBar {...bar()} />);
+    const dot = getComputedStyle(screen.getByTestId("topbar-dot")).backgroundColor;
+    const bottom = getComputedStyle(screen.getByTestId("topbar")).backgroundColor;
+    expect(dot).not.toBe(bottom);
+    expect(contrastRatio(dot, bottom)).toBeGreaterThanOrEqual(3);
+  });
+
+  it("浅色下状态文案跟顶栏前景色走，对蓝底 ≥ 4.5:1（不取次要文字色，否则掉到 2.94）", () => {
+    renderWithTheme(<TopBar {...bar()} />);
+    const label = getComputedStyle(screen.getByTestId("topbar-status")).color;
+    const bottom = getComputedStyle(screen.getByTestId("topbar")).backgroundColor;
+    expect(contrastRatio(label, bottom)).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it("识别中：扫光条取顶栏前景色，不与顶栏底同色（浅色下原来两者同色，看不见）", () => {
+    renderWithTheme(<TopBar {...bar({ status: "识别中", running: true })} />);
+    const sweep = getComputedStyle(screen.getByTestId("topbar-sweep"));
+    const bottom = getComputedStyle(screen.getByTestId("topbar")).backgroundColor;
+    expect(sweep.color).not.toBe(bottom);
+    expect(contrastRatio(sweep.color, bottom)).toBeGreaterThanOrEqual(3);
   });
 });

@@ -1,6 +1,8 @@
 import { createTheme } from "@mui/material/styles";
+import { createAppTheme } from "../theme";
+import { contrastRatio } from "../test/contrast";
 import { describe, expect, it } from "vitest";
-import { colorToInt, isLightColor, systemBars, topBarColor } from "./system-bars";
+import { colorToInt, isLightColor, systemBars, topBarColor, topBarInk } from "./system-bars";
 
 describe("系统栏配色", () => {
   it("六位颜色直接解析成 0xRRGGBB", () => {
@@ -42,5 +44,19 @@ describe("系统栏配色", () => {
       statusLight: false,
       navLight: false,
     });
+  });
+});
+
+describe("顶栏前景色（topBarInk）：状态点与扫光条的颜色来源", () => {
+  it("浅色下是白，对蓝底 4.6:1（原来点用的是主色，1:1 看不见）", () => {
+    const theme = createAppTheme("light");
+    expect(topBarInk(theme)).toBe("#fff");
+    expect(contrastRatio(topBarInk(theme), topBarColor(theme))).toBe(4.6);
+  });
+
+  it("深色下取正文色（72% 白），对面板底 8.69:1", () => {
+    const theme = createAppTheme("dark");
+    expect(topBarInk(theme)).toBe(theme.palette.text.primary);
+    expect(contrastRatio(topBarInk(theme), topBarColor(theme))).toBe(8.69);
   });
 });
