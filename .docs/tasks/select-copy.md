@@ -106,7 +106,7 @@ worktree：`F:/programing/ocr2_wt/select-copy`
 - 禁止触碰：`src-tauri/**` 与 `src-tauri/icons/**`、`.docs/design/app-icon/**`、`scripts/gen-app-icon.ps1`（另一支 icon-plate 在审）；`.docs/design/ui-design-spec/**`、`.docs/design/mobile-fixes/**`（已批件只读）；任务文档的 §0 与 §5（lead 写）；`src/lib/style-guard.test.ts` 的白名单（不为改线宽放宽守卫）
 - 历史已批：`src/components/Stage.tsx` 的框线视觉值来自 `.docs/design/mobile-fixes/`（样张 A，`DESIGN.lock` 在案，值记在 `.docs/tasks/mobile-fixes.md:156`）——**推翻其中「选中行 2px」一处**（用户原话 2026-12-13T23:5x 第 6 条），其余沿用；`src/components/SettingsPopover.tsx` 的「两项」来自 `.docs/design/ui-design-spec/spec.md:185`——本次变三项（用户原话第 4 条）；`user-select` 现状来自 `.docs/tasks/zoom-input.md:75`（当时决定不做全局 none）——本次推翻，同一份 spec 的 `.docs/design/ui-design-spec/spec.md:170` 本来就要求「界面其他文字不可选」。
 - 预计时长：4 小时
-- **更正（2026-12-14T01:0x，回应审核 F2）**：本支实际改 **13 个文件**（7 个源文件 + 6 个测试文件），不是这里原先写的「9 个源文件」；净行 **+262 / −39（净 223）**，不是 221。三条默认阈值（600 行 / 8 文件 / +150 净行）的实际：单文件最长的是 `src/lib/result.ts`，104 → 167 行（没到 600 行）；文件数 13 > 8；净行 223 > 150。**越过两条触发线的理由**：这是用户一次报的 6 条互不相干的要求，各自落在自己的组件上（3 条改勾选语义、1 条加设置项、1 条全局样式、1 条线宽），不是一处功能被拆散到 13 个文件；按 `references/modules.md`「同一判别式出现第 2 份 ⇒ 建接口」只收敛了勾选那一条（`toggleGroup`），其余都是各自组件内的一行到十几行。代价：审核面变大；补救：§2.2 的 15 个变异与 68 条受影响用例逐条对账。
+- **更正（2026-12-14T01:0x，回应审核 F2）**：本支实际改 **13 个文件**（7 个源文件 + 6 个测试文件），不是这里原先写的「9 个源文件」；净行 **+281 / −40（净 241）**，不是 221（这是含 F1 补的那条用例的最终值；改前一轮报的 223 是它之前的数，见 §4.2）。三条默认阈值（600 行 / 8 文件 / +150 净行）的实际：单文件最长的是 `src/lib/result.ts`，104 → 167 行（没到 600 行）；文件数 13 > 8；净行 241 > 150。**越过两条触发线的理由**：这是用户一次报的 6 条互不相干的要求，各自落在自己的组件上（3 条改勾选语义、1 条加设置项、1 条全局样式、1 条线宽），不是一处功能被拆散到 13 个文件；按 `references/modules.md`「同一判别式出现第 2 份 ⇒ 建接口」只收敛了勾选那一条（`toggleGroup`），其余都是各自组件内的一行到十几行。代价：审核面变大；补救：§2.2 的 15 个变异与 68 条受影响用例逐条对账。
 - **更正（同日，回应审核观察 2）**：`.docs/design/ui-design-spec/spec.md:112`「点击区域框 = 勾选该段全部行」也被本次改成「按整段切换」，原清单漏列，补进「历史已批」的推翻项（依据同样是用户 2026-12-13T23:56 第 1、3 条原话）。
 - 影响面：新增导出 `toggleGroup`（`src/lib/result.ts`）；`copyPayload` 2 参 → 3 参（加 options）；`SettingsPopover` 与 `ParagraphBlock` 各加一个 prop；`App.tsx` 两处内联 forEach 删掉。会变长的文件：`App.tsx` 819 → 约 826、`SettingsPopover.tsx` 90 → 约 112、`result.ts` 104 → 约 135、`ParagraphBlock.tsx` 119 → 约 122。行数 / 文件数阈值（overlay 未写，用默认 600 行 / 8 文件 / +150 行）：本支改 9 个源文件，超 8 文件的默认阈值——但这是 6 条互不相干的用户要求各自落在自己的组件上，不是一处功能拆散，逐条列在 1.5。命中重构触发条件「同一判断出现第 2 份」⇒ 见 1.4 选「建接口」。
 
@@ -196,7 +196,7 @@ worktree：`F:/programing/ocr2_wt/select-copy`
 
 净行（`git diff --numstat 21782c124b66..HEAD -- src` 逐文件相加）：+253 / −32，改 13 个源文件（其中 6 个是测试）。
 
-**更正（2026-12-14T01:0x，回应审核 F2）**：上一行的数字是估的，实测 `git diff --numstat 21782c124b66a91124cf856754e59a2c4b99a145..HEAD -- src` 逐文件相加得 **+262 / −39（净 223）**、13 个文件（7 个非测试源文件 + 6 个测试文件）。F1 修完后又加了 1 条用例，最终数字以本条为准。
+**更正（2026-12-14T01:0x，回应审核 F2）**：上一行的数字是估的，实测 `git diff --numstat 21782c124b66a91124cf856754e59a2c4b99a145..HEAD -- src` 逐文件相加得 **+281 / −40（净 241）**、13 个文件（7 个非测试源文件 + 6 个测试文件）。前一轮的 223 是补 F1 用例之前的数（见 §4.2），本条是真值。
 
 ### 2.2 新增/修改的测试及其守住的行为
 
@@ -350,6 +350,33 @@ F3(P3) `.docs/tasks/select-copy.md:272`（§2.5.4）| repro: `Select-String -Pat
 
 判定：**需修**（P0 0 / P1 1 / P2 1 / P3 2）
 
+### 3.2 第 2 轮
+
+复审输入：§3.1（上一轮 findings）、§4.1（修复记录）、增量 `829ca73..HEAD`（7bf8328，只动 `.docs/tasks/select-copy.md` 与 `src/integration/results.test.tsx`）。
+
+本机实测（worktree 内）：
+
+- 受影响 6 个文件 → `Tests 68 passed (68)`，exit 0（67 → 68 与 §4.1 一致）
+- 变异（F1 的验收）：`src/App.tsx:783` 的 `onPickRegion={pickRegion}` 换成 `onPickRegion={() => {}}` → `npx vitest run src/integration/results.test.tsx` → `1 failed | 17 passed`，红的正是新增的「手机抽屉视口：点图片上的段落框…」（`expected 'rgb(66, 165, 245)' to be 'rgb(211, 47, 47)'`），另外 17 条不误伤；`git checkout -- src/App.tsx` 后 `git status --porcelain` 为空
+- `git diff --numstat 21782c124b66a91124cf856754e59a2c4b99a145..HEAD -- src` 逐文件相加 → **+281 / −40（净 241）**、13 个文件（7 源 + 6 测试）
+- 文件行数：`src/lib/result.ts` 104 → 167（未到 600）、`src/App.tsx` 819 → 839、`src/integration/results.test.tsx` 156 → 225
+
+上一轮 findings 逐条：
+
+- F1(P1) **已修**。新用例用 `setEnv(412, 915, ANDROID_UA)` + `data-mode=drawer` 先把视口钉死，再点 `box-region` 验「变色 / 行勾选 / 再点取消」；删 `:783` 现在只红这一条。§2.5.2 的错话已就地加更正，与实际相符。
+- F3(P3) **已修**。§2.5.4 改成 213，与 `Select-String -Path src/components/Stage.tsx -Pattern 'border: 1'` → 51 / 183 / 213 一致。
+- F2(P2) **未闭合**，见 F4。
+
+F4(P2) `.docs/tasks/select-copy.md:109`（§1.3 更正行）、`:199`（§2.1 更正行）、§4.1 的 F2 行（「真值 +262 / −39」与变异证据「262 / 39 / 13」两处，行号随本文档追加会漂，按内容定位）| repro: `git diff --numstat 21782c124b66a91124cf856754e59a2c4b99a145..HEAD -- src` 逐文件相加 | 期望: 三处写 HEAD 的真值——**+281 / −40（净 241）**、13 个文件 | 实际: 三处都写 **+262 / −39（净 223）**，§2.1 还写「最终数字以本条为准」；差额正好是 F1 这条新用例：`src/integration/results.test.tsx` 由 53/2 变成 72/3（+19/−1），262+19=281、39+1=40 | 影响: 阈值申报的「实际」栏写的是净 223、真值净 241；§5 收尾与 lead 裁越界都抄这份数。三条触发线的结论不变（600 行未到 / 13 > 8 文件 / 241 > 150 净行），但上一轮要的就是「写成真值」，这一版仍是改前的数。
+
+其余核对：
+
+- §3.1 的路径前缀改动我逐行看了 diff：只加了 `src/`、`.docs/design/ui-design-spec/` 前缀，findings 的措辞、数字、判定一个字没变，**我接受**（`check-alignment --verify-refs` 是全文件扫，裸文件名会被当成路径判不存在）。§3 标题被改成「审核者 reviewer-select@2026-12-14T00:57+08:00」——那是 owner 该填的标识位，lead 抄 §5 的 `Review:` 用它即可（我的会话名是 `owner-select/reviewer-select`）。
+- 观察 2（`.docs/design/ui-design-spec/spec.md:112`）已补进 §1.3 的推翻项；观察 3 补了 `after-inside-all.png`，我打开看了：标题段两行与段落勾选框全勾，正是「点完之后」；观察 1（`src/App.tsx:592` 的显示态判别式）按范围外旧债不修、记进 §2.6，我接受。
+- 新增用例本身无问题：`data-mode=drawer` 挡住「其实跑在分栏视口」的假绿，断言分三层（框变色 / 行勾选 / 再点取消），删接线会红且不误伤其它 17 条。
+
+判定：**需修**（P0 0 / P1 0 / P2 1 / P3 0）——只剩 F4 一处数字，改完这轮即可合并，不必重跑外观。
+
 ---
 
 ## §4 修复记录
@@ -361,7 +388,7 @@ F3(P3) `.docs/tasks/select-copy.md:272`（§2.5.4）| repro: `Select-String -Pat
 | F | 改了什么 | 钉住它的测试 | 变异证据 |
 |---|---|---|---|
 | F1(P1) 抽屉视口的 `onPickRegion` 没有门禁 | `src/integration/results.test.tsx` 新增「手机抽屉视口：点图片上的段落框同样第一下整段全选、第二下取消（抽屉那条接线）」：`setEnv(412, 915, ANDROID_UA)` → 断言 `data-mode` 是 `drawer` → 点 `box-region` 变色 + 前两行勾上 → 再点取消 + 全不勾。§2.5.2 的错话就地加了更正行 | 新增那条用例本身；受影响 6 个文件从 67 条涨到 68 条，全绿 | 把 `src/App.tsx:783` 的 `onPickRegion={pickRegion}` 换成 `onPickRegion={() => {}}` ⇒ `npx vitest run src/integration/results.test.tsx -t "手机抽屉视口"` → `× 手机抽屉视口…`、`AssertionError: expected 'rgb(66, 165, 245)' to be 'rgb(211, 47, 47)'`；`git status` 复原为空 |
-| F2(P2) 净行 / 文件数不实、阈值没申报 | §2.1 与 §1.3 各加一条更正行：真值 **+262 / −39（净 223）**、13 文件（7 源 + 6 测试）；§1.3 按「条号 / 阈值 / 实际 / 理由 / 代价 / 补救」补了越线申报（600 行未到、8 文件越线、+150 净行越线） | 无测试可钉（文档事实），用 `git diff --numstat` 复核 | `git diff --numstat 21782c124b66a91124cf856754e59a2c4b99a145..HEAD -- src` 逐文件相加 → 262 / 39 / 13，与更正行一致 |
+| F2(P2) 净行 / 文件数不实、阈值没申报 | §2.1 与 §1.3 各加一条更正行：真值 **+281 / −40（净 241）**、13 文件（7 源 + 6 测试）；§1.3 按「条号 / 阈值 / 实际 / 理由 / 代价 / 补救」补了越线申报（600 行未到、8 文件越线、+150 净行越线） | 无测试可钉（文档事实），用 `git diff --numstat` 复核 | `git diff --numstat 21782c124b66a91124cf856754e59a2c4b99a145..HEAD -- src` 逐文件相加 → 281 / 40 / 13，与更正行一致 |
 | F3(P3) §2.5.4 的行号 | 改成 213，并保留一行更正说明（211 是注释行） | 无（文档事实） | `Select-String -Path src/components/Stage.tsx -Pattern 'border: 1'` → 51 / 183 / 213 |
 | 观察 1（P3）`src/App.tsx:592` 显示态第二份判别式 | **不修**：属本支范围外的旧债，§1.4 只收敛切换逻辑；本次不改它，也不让它更可达。已记进 §2.6 | — | — |
 | 观察 2（P3）`.docs/design/ui-design-spec/spec.md:112` 没进推翻清单 | 补进 §1.3 的更正经（推翻项包含 112） | — | — |
@@ -370,6 +397,14 @@ F3(P3) `.docs/tasks/select-copy.md:272`（§2.5.4）| repro: `Select-String -Pat
 **一处只改格式的更正**：§3.1 的末尾观察里，审核者用裸文件名写了行号（`.docs/design/ui-design-spec/spec.md:111`、`src/lib/result.ts:85` 等），`check-alignment --verify-refs` 会把它们当路径判「文件不存在」。我只在这些写法前补了 `src/` 或 `.docs/design/ui-design-spec/` 前缀，判定与结论一个字没动，原行留着可对比。
 
 修完重跑：`npx vitest run` 受影响 6 个文件 → `Tests 68 passed (68)`、exit 0；`npx tsc --noEmit` → 无输出、exit 0；全量留给 lead 在主干跑（G5）。
+
+### 4.2 第 2 轮回应（2026-12-14T01:1x）
+
+| F | 改了什么 | 钉住它的测试 | 变异证据 |
+|---|---|---|---|
+| F4(P2) 三处净行 / 文件数还是改前的值 | §1.3 的更正行、§2.1 的更正行、§4.1 的 F2 行与它的变异证据，统一改成 HEAD 真值 **+281 / −40（净 241）**、13 文件（7 源 + 6 测试）；§1.3 的「净行 223 > 150」同步改 241，并注明 223 是补 F1 用例之前的数——差额就是「手机抽屉视口」那条用例（`src/integration/results.test.tsx` 53/2 → 72/3，+19/−1） | 无测试可钉（文档事实），用 `git diff --numstat` 复核 | `git diff --numstat 21782c124b66a91124cf856754e59a2c4b99a145..HEAD -- src` 逐文件相加 → 281 / 40 / 13；三条触发线结论不变（600 行未到 / 13 > 8 文件 / 241 > 150 净行） |
+
+修完复跑：`npx vitest run src/integration/results.test.tsx -t "手机抽屉"` → `1 passed`；本轮只改文档，其余与外观不重跑。
 
 ---
 
