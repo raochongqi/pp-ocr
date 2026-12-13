@@ -363,3 +363,16 @@ emulator-5556 上 {三键,手势}×{竖,横} 四种组合 + 反向，主界面 5
 遗留：夜里面积最大的是图片里的白纸本身，配色管不到，「不刺眼」靠肉眼（已认可）；`spec.md:391 / :568`「不自造配色、深色对比交 MUI」被本支部分推翻（仅深色 palette），已在 §5 留痕。
 
 设计件：`.docs/design/theme-contrast/`（4 个 HTML 样张 + `DESIGN.lock`，sha256 `f13914eb…`）已进主干。
+## 2026-12-13T23:2x zoom-input 已合并
+
+用户原话：「合并」。分支 `task/zoom-input` 合并为 `b77c4d4`（`--no-ff`，`Stage.tsx` 自动合并、无冲突），`Review: lead/reviewer-zoom@2026-12-13T22:05+08:00`。
+
+验收 7/7：双指 1×→2×（另一轮到 4× 上限）、桌面滚轮 1→2.0544、框线比例误差 ≤0.01px、**页面不可缩放**（应用 meta 下 `visualViewport.scale` 1→1，同一台机 permissive meta 1→5 作阳性对照；桌面 Ctrl+=×3 + Ctrl+滚轮×5 均不变）、右键 `contextmenu {fired:2, prevented:2}`（改前 3/0）、交互回归随 280 条单测、鼠标拖动平移 120px（误差 0）且边界夹在 `(1064−768)/2 = 148.098`。
+
+**用户能点到的**：手机上双指捏图片放大、拖动看别处、缩回 1× 复位；桌面滚轮放大、按住左键拖动平移；右键不再冒浏览器菜单、长按/拖选复制照旧；整页捏合不再放大（框线跟着图一起放大，不错位）。
+
+**过程照实记**：owner 原方案要动 `MainActivity.kt` 关 WebView 缩放（热区），用户 21:1x 一句「撤回方案，先尝试 meta」把它撤了——`MainActivity.kt` 最终 diff 为空。
+
+主干门禁：`npm test` 39 文件 **296 条** / `tsc` 0 / `playwright` 2 passed / `cargo test --test merge -j 1` 2 passed。
+
+遗留：真机手指长按选中 OCR 文本未验（两台模拟器注入都复现不出，绕过守卫结果相同 → 非本支引入），待用户真机自验；双指与抽屉下拉共用 document 触摸，误触概率低但无测试覆盖。

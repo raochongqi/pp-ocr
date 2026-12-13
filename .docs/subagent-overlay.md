@@ -25,7 +25,7 @@ worktree 根固定 `F:\programing\ocr2_wt\<slug>`。删除分支另做 `git bran
 
 | # | 用途 | 命令 | 期望 |
 |---|---|---|---|
-| 1 | 前端单测 | `npm test`（vitest run） | 末行 `Test Files 35 passed (35)` / `Tests 257 passed (257)`，exit 0（2026-12-13 实测；此前的「13 passed」是 2026-12-11 的数） |
+| 1 | 前端单测 | `npm test`（vitest run） | 末行 `Test Files 39 passed (39)` / `Tests 296 passed (296)`，exit 0（2026-12-13 主干实测；此前 13 / 257 都已过时） |
 | 2 | 类型 | `npx tsc --noEmit` | 无输出，exit 0 |
 | 3 | 层依赖 | 无 | — |
 | 4 | Rust 单测 | `cargo test --manifest-path src-tauri/Cargo.toml --test merge` | `test result: ok. 2 passed`，exit 0 |

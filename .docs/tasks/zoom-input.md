@@ -504,15 +504,19 @@ P3 遗留（不打回）：
 本节两处 P3 只有文档字面改动，代码零改动；改完复跑 `npx tsc --noEmit` exit 0、`npm test` 39 文件 280 条全绿、`check-alignment --verify-refs` exit 0。
 ## §5 收尾
 
-<!-- lead 写。 -->
+- 闸口记录：G0 建档 `b7e7780` → §1 与 6 条验收 `ef689c8`（闸门 exit 0）→ 用户 21:1x 指认「手机双指可缩放整页、右键边界对的」并撤回原生方案改走 meta（`index.html`）→ 用户 21:0x「批准那6条验收」→ G2 `0347284` → 第 1 轮审核 P1×4/P2×2/P3×1 → 用户 22:3x「这个确实忘了，扩范围，增加平移」→ 第 7 条验收草案 `9253b4e` → 用户 22:3x「批准验收标准」→ `2cc43e0`（平移 + 第 4 条 API 35 实测）→ 第 2/3/4 轮 → 编号连续化与 F11 修复 `d466f98` → §0 补录 `37ff21b` → 第 4 轮判**可合并**。
+- 裁定：① 用户 21:1x 撤回 owner 的 `MainActivity.kt` 原生 `WebSettings` 方案，改为 meta viewport（`index.html`），**热区改动撤销、`MainActivity.kt` diff 为空**；② 用户 22:3x 扩范围增加桌面鼠标拖动平移，单列为第 7 条（原编号 8，lead 按要求改为连续编号，判据原文未改）；③ 用户 21:1x 认可右键口径（不弹浏览器菜单、语料仍可选可复制）。
+- 合并：`b77c4d4`（`--no-ff`，`src/components/Stage.tsx` 自动合并、无冲突），`Review: lead/reviewer-zoom@2026-12-13T22:05+08:00`
+- 合并后门禁（主干实测）：`npm test` 39 files / **296 tests passed**、`npx tsc --noEmit` exit 0、`npx playwright test` **2 passed**、`cargo test --manifest-path src-tauri/Cargo.toml --test merge -j 1` **2 passed**。全绿。
+- 验收：**7/7 达成**（§2.8 七行逐行「达成」：双指 1→2、滚轮 2.0544、框线误差 ≤0.01px、页面 scale 恒 1 且有阳性对照 1→5、右键 prevented 2/2、交互回归 280 条、平移 120px / 边界 148.098）。
+- 清理：worktree `git status --porcelain` 为空、无 junction → `git worktree remove F:\programing\ocr2_wt\zoom-input` → `git branch -d task/zoom-input`（was `37ff21b`）。`git worktree list`：
 
-- 闸口记录：<G1 通过 … G3 第 n 轮可合并>
-- 裁定：<偏离申报 / 越界 / 无>
-- 合并：`<commit>`，`Review: <审核者标识，从 §3 标题抄：优先会话 id，否则 名字@时间>`
-- 合并后门禁：<绿 / 红 + 处置>
-- 验收：<n>/<n> 达成（未达成的照抄 §2.8；用户接受了的写「用户接受第 k 条未达成」）
-- 清理：worktree 的 `git status --porcelain` 为空 → `git worktree remove` → `git branch -d`，附 list 输出
-- 遗留：<进队列的编号 + 去向>
+```
+F:/programing/ocr2                b77c4d4 [main]
+F:/programing/ocr2_wt/icon-plate  9d8ae10 [task/icon-plate]
+```
+
+- 遗留：① **真机手指长按选中 OCR 文本未验**——两台模拟器的注入路径都复现不出（绕过守卫结果相同，非本支引入），记「待用户真机自验」；② 双指手势与抽屉下拉共用 document 触摸，真实误触概率低但未被测试覆盖（owner 自审 §2.5 最薄弱处）；③ 桌面没有缩放后的快捷复位操作，不在本轮范围。
 
 ### 交接块（lead 换人/上下文耗尽时接这五行）
 
