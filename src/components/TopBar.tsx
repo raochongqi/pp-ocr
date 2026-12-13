@@ -108,9 +108,8 @@ export function TopBar(props: TopBarProps) {
         {props.running && (
           <Box
             data-testid="topbar-sweep"
-            sx={(theme) => ({
-              // 与状态点同源：取顶栏前景色，主色在浅色下扫光条同样看不见
-              color: topBarInk(theme),
+            // 与状态点同源：颜色取顶栏前景（currentColor 继承 AppBar，主色在浅色下看不见）
+            sx={{
               position: "absolute",
               left: 0,
               right: 0,
@@ -125,7 +124,7 @@ export function TopBar(props: TopBarProps) {
                 bgcolor: "currentColor",
                 animation: `${sweep} 1400ms linear infinite`,
               },
-            })}
+            }}
           />
         )}
       </Toolbar>

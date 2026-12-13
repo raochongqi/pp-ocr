@@ -23,28 +23,29 @@ describe("createAppTheme", () => {
 });
 
 describe("夜间配色（用户 2026-12-13T21:0x 拍板 P2）", () => {
-  it("正文对面板底 8.69:1：既比原来的 18.73 低，又高于 AAA 的 7:1", () => {
+  it("正文对面板底 8.09:1：既比原来的 18.73 低，又高于 AAA 的 7:1", () => {
     const dark = createAppTheme("dark");
-    expect(contrastRatio(dark.palette.text.primary, dark.palette.background.paper)).toBe(8.69);
+    expect(contrastRatio(dark.palette.text.primary, dark.palette.background.paper)).toBe(8.09);
   });
 
-  it("次要文字 5.69:1，且低于正文（层次回来了）", () => {
+  it("次要文字 5.39:1，且低于正文（层次回来了）", () => {
     const dark = createAppTheme("dark");
     const secondary = contrastRatio(dark.palette.text.secondary, dark.palette.background.paper);
-    expect(secondary).toBe(5.69);
+    expect(secondary).toBe(5.39);
     expect(secondary).toBeLessThan(contrastRatio(dark.palette.text.primary, dark.palette.background.paper));
   });
 
-  it("页面底与面板底分开取色（#1b1b1b / #242424），面板不再与页面同色", () => {
+  it("页面底与面板底分开取色（#1b1b1b / #2b2b2b），面板对页面 1.22:1，浮得起来", () => {
     const dark = createAppTheme("dark");
     expect(dark.palette.background.default).toBe("#1b1b1b");
-    expect(dark.palette.background.paper).toBe("#242424");
+    expect(dark.palette.background.paper).toBe("#2b2b2b");
+    expect(contrastRatio(dark.palette.background.paper, dark.palette.background.default)).toBe(1.22);
   });
 
-  it("主色压到 #86b9dd，对面板底仍高于 7:1", () => {
+  it("主色压到 #86b9dd，对面板底 6.74:1（高于正文可读下限 4.5）", () => {
     const dark = createAppTheme("dark");
     expect(dark.palette.primary.main).toBe("#86b9dd");
-    expect(contrastRatio(dark.palette.primary.main, dark.palette.background.paper)).toBeGreaterThanOrEqual(7);
+    expect(contrastRatio(dark.palette.primary.main, dark.palette.background.paper)).toBe(6.74);
   });
 
   it("浅色调色板逐值未动（用户只要求改夜间）", () => {
@@ -58,7 +59,7 @@ describe("夜间配色（用户 2026-12-13T21:0x 拍板 P2）", () => {
 
   it("darkPalette() 是夜间配色的唯一取值来源（拍板值原文）", () => {
     expect(darkPalette()).toEqual({
-      background: { default: "#1b1b1b", paper: "#242424" },
+      background: { default: "#1b1b1b", paper: "#2b2b2b" },
       text: { primary: "rgba(255, 255, 255, 0.72)", secondary: "rgba(255, 255, 255, 0.55)" },
       divider: "rgba(255, 255, 255, 0.10)",
       primary: { main: "#86b9dd" },

@@ -54,9 +54,9 @@ describe("顶栏前景色（topBarInk）：状态点与扫光条的颜色来源"
     expect(contrastRatio(topBarInk(theme), topBarColor(theme))).toBe(4.6);
   });
 
-  it("深色下取正文色（72% 白），对面板底 8.69:1", () => {
+  it("深色下取正文色（72% 白），对面板底 8.09:1", () => {
     const theme = createAppTheme("dark");
     expect(topBarInk(theme)).toBe(theme.palette.text.primary);
-    expect(contrastRatio(topBarInk(theme), topBarColor(theme))).toBe(8.69);
+    expect(contrastRatio(topBarInk(theme), topBarColor(theme))).toBe(8.09);
   });
 });

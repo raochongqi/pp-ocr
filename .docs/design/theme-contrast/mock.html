@@ -21,7 +21,7 @@
   .strip { width: 412px; height: 48px; display: flex; align-items: center;
            padding: 0 20px; box-sizing: border-box; position: relative; overflow: hidden; }
   .strip.light { background: #1976d2; color: #ffffff; }
-  .strip.dark { background: #242424; color: rgba(255, 255, 255, 0.72); }
+  .strip.dark { background: #2b2b2b; color: rgba(255, 255, 255, 0.72); }
   .brand { font-size: 16px; font-weight: 600; }
   .sp { width: 10px; flex: 0 0 10px; }
   .dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; flex: 0 0 auto; }
@@ -36,7 +36,7 @@
   .frame.dark { background: #1b1b1b; }
   .frame.light { background: #ffffff; }
   .panel { width: 100%; }
-  .panel.dark { background: #242424; color: rgba(255,255,255,0.72); }
+  .panel.dark { background: #2b2b2b; color: rgba(255,255,255,0.72); }
   .panel.light { background: #ffffff; color: rgba(0,0,0,0.87); }
   .head, .row { display: flex; align-items: center; }
   .head { padding: 6px 12px; }
@@ -64,7 +64,7 @@
 <body>
 <h1>theme-contrast 定稿：A1 白点 + P2 中性灰 + 乙（次要文字恢复层次）+ 扫光条同源</h1>
 <p class="lead">这一页只画本次会变的部分：顶栏（昼 / 夜 × 离线 / 识别中）与结果面板（昼 / 夜）。</p>
-<p class="meta">视口 412 宽 · DPR 1 · 深色 = P2：页面 #1b1b1b / 面板 #242424 / 正文 72% 白 / 次要 55% 白 / 分隔线 10% 白 / 主色 #86b9dd / 选中 14% 白。浅色除「次要文字」外与现状同值。</p>
+<p class="meta">视口 412 宽 · DPR 1 · 深色 = P2 + O2：页面 #1b1b1b / 面板 #2b2b2b（对页面 1.22:1）/ 正文 72% 白 / 次要 55% 白 / 分隔线 10% 白 / 主色 #86b9dd / 选中 14% 白。浅色除「次要文字」外与现状同值。</p>
 <p class="noco">本件不画、也不作为比对依据的三处（它们本次不改变，只是跟着 palette 换色）：顶栏右侧两个按钮的<b>图标形态</b>（虚线框是占位）、结果行的<b>行尾控件</b>（复制图标 + 勾选框）、页脚按钮的<b>文字与内边距</b>以外的细节。实现里这几处与改动前一致。</p>
 
 <h2>1. 昼间顶栏 · 离线</h2>
@@ -88,7 +88,7 @@
 </div>
 
 <h2>3. 夜间顶栏 · 离线</h2>
-<p class="pick">夜间顶栏底 = 面板底 #242424；文字、状态点、扫光条都取 text.primary（72% 白）。</p>
+<p class="pick">夜间顶栏底 = 面板底 #2b2b2b；文字、状态点、扫光条都取 text.primary（72% 白）。</p>
 <div class="strip dark">
   <span class="brand">PP-OCRv6</span><span class="sp"></span>
   <span class="dot"></span><span class="sp"></span>
@@ -126,7 +126,7 @@
     </div>
   </div>
 </div>
-<p class="nums">正文/面板 <b>8.69:1</b> · 次要/面板 <b>5.69:1</b> · 主色/面板 7.39:1 · 面板/页面 1.11:1</p>
+<p class="nums">正文/面板 <b>8.09:1</b> · 次要/面板 <b>5.39:1</b> · 主色/面板 6.74:1 · <b>面板/页面 1.22:1</b></p>
 
 <h2>5. 昼间结果面板（乙：次要文字变浅）</h2>
 <p class="pick">「乙」唯一改到白天的地方：序号、耗时、得分从 87% 黑降到 60% 黑，与正文拉开。</p>
@@ -157,13 +157,13 @@
     </div>
   </div>
 </div>
-<p class="nums">正文/面板 16.07:1 · 次要/面板 7.37:1 · 主色/面板 4.60:1</p>
+<p class="nums">正文/面板 16.07:1 · 次要/面板 5.74:1 · 主色/面板 4.60:1</p>
 
 <h2>6. 落地值清单</h2>
 <table>
   <tr><th>项</th><th>夜间</th><th>昼间</th></tr>
   <tr><td><code>background.default</code></td><td>#1b1b1b</td><td>#ffffff（不变）</td></tr>
-  <tr><td><code>background.paper</code>（也是夜间顶栏底）</td><td>#242424</td><td>#ffffff（不变）</td></tr>
+  <tr><td><code>background.paper</code>（也是夜间顶栏底）</td><td>#2b2b2b</td><td>#ffffff（不变）</td></tr>
   <tr><td><code>text.primary</code></td><td>rgba(255,255,255,0.72)</td><td>rgba(0,0,0,0.87)（不变）</td></tr>
   <tr><td><code>text.secondary</code></td><td>rgba(255,255,255,0.55)</td><td>rgba(0,0,0,0.6)（由失效写法接回）</td></tr>
   <tr><td><code>divider</code></td><td>rgba(255,255,255,0.10)</td><td>rgba(0,0,0,0.12)（不变）</td></tr>
@@ -171,6 +171,7 @@
   <tr><td><code>action.selected</code></td><td>rgba(255,255,255,0.14)</td><td>rgba(0,0,0,0.08)（不变）</td></tr>
   <tr><td><code>error.main</code></td><td>#f44336（不变）</td><td>#d32f2f（不变）</td></tr>
   <tr><td>顶栏状态点 / 扫光条</td><td colspan="2">取顶栏前景色：昼 #ffffff，夜 text.primary（72% 白）</td></tr>
+  <tr><td>面板底 vs 页面底</td><td>#2b2b2b vs #1b1b1b（1.22:1）</td><td>#ffffff vs #ffffff（不变）</td></tr>
 </table>
 <p class="nums">未覆盖（本页不含）：设置浮层、相机取景、错误条、拖拽中的抽屉、横屏与桌面形态。它们继承同一套 palette，形态不变。</p>
 </body>

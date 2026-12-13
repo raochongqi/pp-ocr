@@ -113,4 +113,13 @@ describe("TopBar", () => {
     expect(sweep.color).not.toBe(bottom);
     expect(contrastRatio(sweep.color, bottom)).toBeGreaterThanOrEqual(3);
   });
+
+  it("深色下扫光条与状态点同色，对深底仍 ≥ 3:1（§1.7 第 6 条的夜间半句）", () => {
+    renderWithTheme(<TopBar {...bar({ dark: true, status: "识别中", running: true })} />, "dark");
+    const sweep = getComputedStyle(screen.getByTestId("topbar-sweep"));
+    const dot = getComputedStyle(screen.getByTestId("topbar-dot")).backgroundColor;
+    const bottom = getComputedStyle(screen.getByTestId("topbar")).backgroundColor;
+    expect(sweep.color).toBe(dot);
+    expect(contrastRatio(sweep.color, bottom)).toBeGreaterThanOrEqual(3);
+  });
 });
