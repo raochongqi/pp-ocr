@@ -425,3 +425,22 @@ P0：0   P1：0   P2：0   P3：0
 **F1 的返工过程（如实记）**：排序实现第一版把「长度」写在「类型」前面，Pillow 打不开该文件；第二版自检里 `Read-BeUInt32 $check 4 -ne $out.Count` 被 PowerShell 当成三个位置参数，自检误报长度不符。两次都是先跑起来才暴露，靠「写完自检 + 用 Pillow 反读」抓到并修掉；现在的版本连跑两次产物逐字节相同，且自检通过。
 
 **修复后重跑**：§2.8 七条全部重跑（不是只跑改动的几条），结果见 §2.8；`check-alignment.ps1 --verify-refs --design-lock` 仍 exit 0。
+
+---
+
+## §5 收尾
+
+- 闸口记录：G0 建档（`4b3ae94`）→ G1 闸门 exit 0 → 设计方向由用户直接给源图 `ocr.svg`（三版手绘稿被否）→ 实现 → 审查 2 轮（第 1 轮需修：擅自放宽「可复现」口径 → 第 2 轮可合并，P0/P1/P2/P3 全 0）。
+- 裁定：
+  1. 用户 2026-12-13T10:2x 给定源图并批准两项物流决策：**S1 不做自适应图标**、**S2 源图放 `.docs/design/app-icon/icon.svg`（进 git）**。
+  2. 用户 2026-12-13T10:3x「接受，原色就行」——接受 16 px 下「A」内孔消失，墨色用源色 `#107CEE`。
+  3. 审核曾判「第 4 条验收被 owner 擅自改成 icns 按条目比」，owner 未改口径而是改实现（icns 条目排序 + 自检），使原口径成立。
+- 合并：`e9ec5db`（`--no-ff`），`Review: icon-reviewer@2026-12-13T10:27+08:00`。
+- 合并后主干门禁：`npx tsc --noEmit` exit 0；`npm test` 34 files / 236 passed；构建与 Rust 门禁本支无相关改动，主干沿用现有绿。
+- 合并后必做的一步（已执行）：主干根跑 `.scriptsgen-app-icon.ps1 -Install` → 桌面 16 个、安卓 15 个图标已装回原位（`src-tauri/icons/` 与 `res/mipmap-*/`，两者仍被 gitignore）。**换机器 / 新克隆必须重跑这一步，否则还是 Tauri 默认图标。**
+- 验收：7/7 达成（§2.8）。
+- 清理：worktree `git status --porcelain` 为空 → `git worktree remove` → `git branch -d`。
+- 遗留：
+  1. **macOS 打包未验**（本机无 macOS，icns 只验容器结构与条目）。
+  2. 方形 `ic_launcher.png` 被套圆形蒙版时四角尖端约 2.4% 越界；圆蒙版场景由 `ic_launcher_round.png` 承担。
+  3. 16 px 下「A」内孔消失（用户已接受），若将来要小尺寸专用几何，另开任务。
