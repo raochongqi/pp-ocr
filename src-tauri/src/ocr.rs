@@ -182,6 +182,11 @@ impl OcrState {
         state
     }
 
+    /// 是否已经注入过模型来源。启动接线漏了的话，这里是 false。
+    pub fn has_source(&self) -> bool {
+        self.source.lock().map(|guard| guard.is_some()).unwrap_or(false)
+    }
+
     /// 取一份来源副本；没注入过时为 None。
     fn source_snapshot(&self) -> Option<models::ModelSource> {
         self.source.lock().ok().and_then(|guard| guard.clone())

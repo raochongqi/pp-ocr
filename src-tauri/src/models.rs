@@ -24,7 +24,7 @@ pub enum ModelSource {
     /// 目录：按相对路径直接读文件（测试用）
     Dir(PathBuf),
     /// 应用资源：随包分发的模型目录
-    Resource(tauri::AppHandle),
+    Reader(std::sync::Arc<dyn Fn(&str) -> Result<Vec<u8>, String> + Send + Sync>),
 }
 
 impl ModelSource {
@@ -40,22 +40,35 @@ impl ModelSource {
             Self::Dir(root) => {
                 std::fs::read(root.join(rel)).map_err(|e| format!("读模型 {full} 失败：{e}"))
             }
-            Self::Resource(app) => match app
+            Self::Reader(read) => read(rel),
+        }
+    }
+
+    /**
+     * 从应用句柄构造资源来源：桌面读资源目录，安卓读 APK assets。
+     *
+     * @param app 应用句柄
+     * @returns 按资源根寻址的来源
+     */
+    pub fn from_app<R: tauri::Runtime>(app: &tauri::AppHandle<R>) -> Self {
+        let app = app.clone();
+        Self::Reader(std::sync::Arc::new(move |rel: &str| {
+            let full = format!("{RESOURCE_ROOT}/{rel}");
+            let read = app
                 .path()
                 .resolve(&full, tauri::path::BaseDirectory::Resource)
                 .map_err(|e| format!("定位模型 {full} 失败：{e}"))
-                .and_then(|path| {
-                    app.fs().read(path).map_err(|e| format!("读模型 {full} 失败：{e}"))
-                }) {
+                .and_then(|path| app.fs().read(path).map_err(|e| format!("读模型 {full} 失败：{e}")));
+            match read {
                 Ok(bytes) => Ok(bytes),
                 // 开发态（cargo run / tauri dev）资源可能还没被拷进包，退回仓库里的模型目录
                 Err(reason) if cfg!(debug_assertions) => {
-                    let dev = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join(RESOURCE_ROOT);
-                    std::fs::read(dev.join(rel)).map_err(|_| reason)
+                    let dev = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join(full);
+                    std::fs::read(dev).map_err(|_| reason)
                 }
                 Err(reason) => Err(reason),
-            },
-        }
+            }
+        }))
     }
 }
 

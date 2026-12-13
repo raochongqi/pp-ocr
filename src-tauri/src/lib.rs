@@ -43,7 +43,7 @@ impl LayoutState {
     pub fn warmup(&self, app: &tauri::AppHandle) {
         let started = std::time::Instant::now();
         self.set_phase(LayoutPhase::Loading);
-        let source = models::ModelSource::Resource(app.clone());
+        let source = models::ModelSource::from_app(app);
         let raw = match source.read(models::LAYOUT_MODEL) {
             Ok(raw) => raw,
             Err(e) => {
@@ -575,6 +575,18 @@ pub extern "system" fn Java_com_ppocr_shell_MainActivity_nativeBack(
     jni::sys::jboolean::from(consumed)
 }
 
+/// 启动期的接线：把模型来源装进识别状态。
+///
+/// 单独抽出来是为了能被测试盯住——漏了这一行，应用里两档模型都建不起来，
+/// 而所有不经过 `run()` 的测试都还是绿的。
+///
+/// @param app 应用句柄
+pub fn setup<R: tauri::Runtime>(app: &tauri::AppHandle<R>) -> Result<(), Box<dyn std::error::Error>> {
+    // 模型随应用资源分发：桌面是资源目录里的文件，安卓是 APK 里的 assets
+    app.manage(OcrState::with_source(models::ModelSource::from_app(app)));
+    Ok(())
+}
+
 /// 启动 Tauri 应用。
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -586,8 +598,7 @@ pub fn run() {
         .manage(LayoutState::default())
         .setup(|app| {
             let _ = APP_HANDLE.set(app.handle().clone());
-            // 模型随应用资源分发：桌面是资源目录里的文件，安卓是 APK 里的 assets
-            app.manage(OcrState::with_source(models::ModelSource::Resource(app.handle().clone())));
+            setup(app.handle())?;
             // 模型与引擎都在后台准备，第一次识别不必等加载
             let for_layout = app.handle().clone();
             std::thread::spawn(move || {
