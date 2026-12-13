@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>theme-contrast 变体：夜间配色</title>
+<style>
+  /* 只画结果面板这一块（412 宽，竖屏手机）。数值取自真实实现：
+     结果行 px 10 / py 4 / 下边框 1px；序号与得分 12px，正文 16px/24px；
+     选中行底色 action.selected + 左侧 3px error.main；头部 px 12 / py 6；
+     页底 background.default，面板 background.paper。 */
+  body { margin: 0; padding: 24px; background: #fafafa; color: #212121;
+         font-family: Roboto, Helvetica, Arial, sans-serif; }
+  .lead { font-size: 13px; line-height: 1.6; color: #424242; margin: 0 0 6px; }
+  .meta { font-size: 12px; color: #757575; margin: 0 0 24px; }
+  h2 { font-size: 15px; margin: 28px 0 4px; }
+  .pick { font-size: 12px; color: #616161; margin: 0 0 8px; width: 412px; }
+  .frame { width: 412px; padding: 12px; box-sizing: border-box; }
+  .panel { width: 100%; }
+  .head, .row, .foot { display: flex; align-items: center; padding-left: 12px; padding-right: 12px; }
+  .head { padding-top: 6px; padding-bottom: 6px; }
+  .count { font-size: 16px; font-weight: 600; line-height: 28px; }
+  .vline { margin: 0 4px; }
+  .sec { font-size: 12px; line-height: 19.92px; }
+  .row { padding-top: 4px; padding-bottom: 4px; padding-left: 10px; padding-right: 10px; }
+  .idx { font-size: 12px; line-height: 19.92px; width: 24px; text-align: right; margin-right: 8px; flex: 0 0 24px; }
+  .txt { font-size: 16px; line-height: 24px; padding: 4px 0; flex: 1 1 auto; }
+  .score { font-size: 12px; line-height: 19.92px; margin-left: 8px; }
+  .samples { padding: 8px 12px; font-size: 16px; line-height: 24px; }
+  .foot { padding-top: 6px; padding-bottom: 6px; justify-content: space-between; }
+  .btn { font-size: 13px; font-weight: 500; padding: 3px 12px; border-radius: 4px; }
+  .note { font-size: 12px; color: #424242; margin: 8px 0 0; width: 412px; line-height: 1.6; }
+</style>
+</head>
+<body>
+<p class="lead">这一页只画结果面板这一块（一行头部、三行结果、一行按钮）。选中的是第二种「乙」写法时，序号与得分才用次要色。</p>
+<p class="meta">视口 412 宽 · DPR 1 · 深色模式 · 数据同上。数字是 WCAG 对比度，按渲染后的颜色算；≥4.5 是可读下限，≥3 是非文字元素下限。</p>
+<h2>对照 — 现在屏幕上的样子（MUI 原生深色）</h2>
+<p class="pick">页面底与面板底同色 #121212；正文纯白；序号与得分也是纯白（次要色这两年在 MUI 9.6 里没生效，见任务书 §1.2）。</p>
+<div class="frame" style="background:#121212">
+  <div class="panel" style="background:#121212">
+    <div class="head" style="border-bottom:1px solid rgba(255,255,255,0.12)">
+      <span class="count" style="color:#ffffff">2 段 · 14 行</span>
+      <span class="vline" style="border-left:1px solid rgba(255,255,255,0.12);height:0.75em"></span>
+      <span class="sec" style="color:rgba(255,255,255,0.7)">2.85 s</span>
+    </div>
+<div class="row" style="border-bottom:1px solid rgba(255,255,255,0.12);background:transparent;">
+  <span class="idx" style="color:#ffffff">01</span>
+  <span class="txt" style="color:#ffffff">关于调整园区门禁时段的通知</span>
+  <span class="score" style="color:#ffffff">99.9%</span>
+</div>
+<div class="row" style="border-bottom:1px solid rgba(255,255,255,0.12);background:rgba(255,255,255,0.16);box-shadow:inset 3px 0 0 #f44336;">
+  <span class="idx" style="color:#ffffff">02</span>
+  <span class="txt" style="color:#ffffff">请各部门于本周五前完成门禁权限申报</span>
+  <span class="score" style="color:#ffffff">99.9%</span>
+</div>
+<div class="row" style="border-bottom:1px solid rgba(255,255,255,0.12);background:transparent;">
+  <span class="idx" style="color:#ffffff">03</span>
+  <span class="txt" style="color:#ffffff">逾期未申报的按原时段执行</span>
+  <span class="score" style="color:#ffffff">99.9%</span>
+</div>
+    <div class="samples">
+      <div style="color:#ffffff">甲 现状写法：<span class="sec">01 · 99.9%</span></div>
+      <div style="color:#ffffff">乙 改写法：<span style="color:rgba(255,255,255,0.7)">01 · 99.9%</span></div>
+    </div>
+    <div class="foot" style="border-top:1px solid rgba(255,255,255,0.12)">
+      <span class="btn" style="color:#90caf9;border:1px solid #90caf9">复制全部</span>
+      <span class="sec" style="color:rgba(255,255,255,0.7)">已选 3 行</span>
+    </div>
+  </div>
+</div>
+<p class="note">正文/面板 <b>18.7:1</b> · 次要/面板 9.4:1（实际渲染是 18.7，因为次要色没生效）· 主色/面板 10.7:1</p>
+<h2>P1 — 微调：底抬一档，字压一点</h2>
+<p class="pick">只把页面与面板提亮一档、正文从纯白降到 78% 白。观感仍偏亮，胜在改动最小。</p>
+<div class="frame" style="background:#161616">
+  <div class="panel" style="background:#1e1e1e">
+    <div class="head" style="border-bottom:1px solid rgba(255,255,255,0.10)">
+      <span class="count" style="color:rgba(255,255,255,0.78)">2 段 · 14 行</span>
+      <span class="vline" style="border-left:1px solid rgba(255,255,255,0.10);height:0.75em"></span>
+      <span class="sec" style="color:rgba(255,255,255,0.58)">2.85 s</span>
+    </div>
+<div class="row" style="border-bottom:1px solid rgba(255,255,255,0.10);background:transparent;">
+  <span class="idx" style="color:rgba(255,255,255,0.78)">01</span>
+  <span class="txt" style="color:rgba(255,255,255,0.78)">关于调整园区门禁时段的通知</span>
+  <span class="score" style="color:rgba(255,255,255,0.78)">99.9%</span>
+</div>
+<div class="row" style="border-bottom:1px solid rgba(255,255,255,0.10);background:rgba(255,255,255,0.16);box-shadow:inset 3px 0 0 #f44336;">
+  <span class="idx" style="color:rgba(255,255,255,0.78)">02</span>
+  <span class="txt" style="color:rgba(255,255,255,0.78)">请各部门于本周五前完成门禁权限申报</span>
+  <span class="score" style="color:rgba(255,255,255,0.78)">99.9%</span>
+</div>
+<div class="row" style="border-bottom:1px solid rgba(255,255,255,0.10);background:transparent;">
+  <span class="idx" style="color:rgba(255,255,255,0.78)">03</span>
+  <span class="txt" style="color:rgba(255,255,255,0.78)">逾期未申报的按原时段执行</span>
+  <span class="score" style="color:rgba(255,255,255,0.78)">99.9%</span>
+</div>
+    <div class="samples">
+      <div style="color:rgba(255,255,255,0.78)">甲 现状写法：<span class="sec">01 · 99.9%</span></div>
+      <div style="color:rgba(255,255,255,0.78)">乙 改写法：<span style="color:rgba(255,255,255,0.58)">01 · 99.9%</span></div>
+    </div>
+    <div class="foot" style="border-top:1px solid rgba(255,255,255,0.10)">
+      <span class="btn" style="color:#90caf9;border:1px solid #90caf9">复制全部</span>
+      <span class="sec" style="color:rgba(255,255,255,0.58)">已选 3 行</span>
+    </div>
+  </div>
+</div>
+<p class="note">正文/面板 <b>10.5:1</b> · 次要/面板 6.4:1 · 主色/面板 9.5:1</p>
+<h2>P2 — 中性灰：正文 8.7:1（推荐）</h2>
+<p class="pick">页面 #1b1b1b、面板 #242424，正文 72% 白、次要 55% 白，主色从浅蓝压到 #86b9dd。仍高于 AAA 的 7:1。</p>
+<div class="frame" style="background:#1b1b1b">
+  <div class="panel" style="background:#242424">
+    <div class="head" style="border-bottom:1px solid rgba(255,255,255,0.10)">
+      <span class="count" style="color:rgba(255,255,255,0.72)">2 段 · 14 行</span>
+      <span class="vline" style="border-left:1px solid rgba(255,255,255,0.10);height:0.75em"></span>
+      <span class="sec" style="color:rgba(255,255,255,0.55)">2.85 s</span>
+    </div>
+<div class="row" style="border-bottom:1px solid rgba(255,255,255,0.10);background:transparent;">
+  <span class="idx" style="color:rgba(255,255,255,0.72)">01</span>
+  <span class="txt" style="color:rgba(255,255,255,0.72)">关于调整园区门禁时段的通知</span>
+  <span class="score" style="color:rgba(255,255,255,0.72)">99.9%</span>
+</div>
+<div class="row" style="border-bottom:1px solid rgba(255,255,255,0.10);background:rgba(255,255,255,0.14);box-shadow:inset 3px 0 0 #f44336;">
+  <span class="idx" style="color:rgba(255,255,255,0.72)">02</span>
+  <span class="txt" style="color:rgba(255,255,255,0.72)">请各部门于本周五前完成门禁权限申报</span>
+  <span class="score" style="color:rgba(255,255,255,0.72)">99.9%</span>
+</div>
+<div class="row" style="border-bottom:1px solid rgba(255,255,255,0.10);background:transparent;">
+  <span class="idx" style="color:rgba(255,255,255,0.72)">03</span>
+  <span class="txt" style="color:rgba(255,255,255,0.72)">逾期未申报的按原时段执行</span>
+  <span class="score" style="color:rgba(255,255,255,0.72)">99.9%</span>
+</div>
+    <div class="samples">
+      <div style="color:rgba(255,255,255,0.72)">甲 现状写法：<span class="sec">01 · 99.9%</span></div>
+      <div style="color:rgba(255,255,255,0.72)">乙 改写法：<span style="color:rgba(255,255,255,0.55)">01 · 99.9%</span></div>
+    </div>
+    <div class="foot" style="border-top:1px solid rgba(255,255,255,0.10)">
+      <span class="btn" style="color:#86b9dd;border:1px solid #86b9dd">复制全部</span>
+      <span class="sec" style="color:rgba(255,255,255,0.55)">已选 3 行</span>
+    </div>
+  </div>
+</div>
+<p class="note">正文/面板 <b>8.7:1</b> · 次要/面板 5.7:1 · 主色/面板 7.4:1</p>
+<h2>P3 — 最柔：正文 7.3:1</h2>
+<p class="pick">页面 #222222、面板 #2c2c2c，正文 68% 白、次要 52% 白，主色 #7fb2d6。刚好越过 AAA，最不刺眼，代价是夜里辨识度最低。</p>
+<div class="frame" style="background:#222222">
+  <div class="panel" style="background:#2c2c2c">
+    <div class="head" style="border-bottom:1px solid rgba(255,255,255,0.10)">
+      <span class="count" style="color:rgba(255,255,255,0.68)">2 段 · 14 行</span>
+      <span class="vline" style="border-left:1px solid rgba(255,255,255,0.10);height:0.75em"></span>
+      <span class="sec" style="color:rgba(255,255,255,0.52)">2.85 s</span>
+    </div>
+<div class="row" style="border-bottom:1px solid rgba(255,255,255,0.10);background:transparent;">
+  <span class="idx" style="color:rgba(255,255,255,0.68)">01</span>
+  <span class="txt" style="color:rgba(255,255,255,0.68)">关于调整园区门禁时段的通知</span>
+  <span class="score" style="color:rgba(255,255,255,0.68)">99.9%</span>
+</div>
+<div class="row" style="border-bottom:1px solid rgba(255,255,255,0.10);background:rgba(255,255,255,0.12);box-shadow:inset 3px 0 0 #f44336;">
+  <span class="idx" style="color:rgba(255,255,255,0.68)">02</span>
+  <span class="txt" style="color:rgba(255,255,255,0.68)">请各部门于本周五前完成门禁权限申报</span>
+  <span class="score" style="color:rgba(255,255,255,0.68)">99.9%</span>
+</div>
+<div class="row" style="border-bottom:1px solid rgba(255,255,255,0.10);background:transparent;">
+  <span class="idx" style="color:rgba(255,255,255,0.68)">03</span>
+  <span class="txt" style="color:rgba(255,255,255,0.68)">逾期未申报的按原时段执行</span>
+  <span class="score" style="color:rgba(255,255,255,0.68)">99.9%</span>
+</div>
+    <div class="samples">
+      <div style="color:rgba(255,255,255,0.68)">甲 现状写法：<span class="sec">01 · 99.9%</span></div>
+      <div style="color:rgba(255,255,255,0.68)">乙 改写法：<span style="color:rgba(255,255,255,0.52)">01 · 99.9%</span></div>
+    </div>
+    <div class="foot" style="border-top:1px solid rgba(255,255,255,0.10)">
+      <span class="btn" style="color:#7fb2d6;border:1px solid #7fb2d6">复制全部</span>
+      <span class="sec" style="color:rgba(255,255,255,0.52)">已选 3 行</span>
+    </div>
+  </div>
+</div>
+<p class="note">正文/面板 <b>7.3:1</b> · 次要/面板 5.0:1 · 主色/面板 6.2:1</p>
+
+<h2>附带要你定的一件事：次要文字要不要恢复层次</h2>
+<p class="pick">上面每块的「甲 / 乙」两行就是这个差别。选乙，我会把 16 处 <code>color="text.secondary"</code> 改成 MUI 认识的写法（昼间次要文字也会跟着变浅一点，从 87% 黑降到 60% 黑）。选甲，就只动配色，两种模式次要文字继续和正文同色。</p>
+
+</body>
+</html>
