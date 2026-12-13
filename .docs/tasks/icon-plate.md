@@ -232,7 +232,7 @@ $ git diff --cached --name-only | Select-String -Pattern '\.(png|jpe?g|gif|webp|
 （无输出：提交里没有二进制）
 ```
 
-改动面（`git diff --stat 716368e..HEAD`）：8 个文件、+898 / −32 行（第 1 轮审核时的 +804 是 §2 提交之前的口径），其中实现提交是 `scripts/gen-app-icon.ps1` 46 行改动 + `mock.svg` + `DESIGN.lock` + `README.md`。
+改动面（这个数每提交一次就变，**以 lead 合并前复核的 HEAD 为准**）：`716368e..c13ff98`（实现）= 8 files / +804 / −32；`..a823c5f`（含 §2）= +898 / −32；`..9ac7a95`（含第 1 轮修复）= +944 / −33。实现本身是 `scripts/gen-app-icon.ps1` 46 行改动 + `mock.svg` + `DESIGN.lock` + `README.md`，其余行数是任务文档与三份样张。
 
 ### 2.4 设计一致性（有设计稿时）
 
@@ -370,6 +370,34 @@ P0：0   P1：0   P2：3   P3：4（不打回）
 
 未测（本支不涉及）：前端 `npm test`、`npx tsc --noEmit`、`cargo test`、构建。
 
+### 3.2 第 2 轮（2026-12-14T00:0x）
+
+```
+判定：可合并
+P0：0   P1：0   P2：0   P3：1（不打回，见 G1）
+
+只重跑受影响的项，没重读全文：
+  F1 修好：`Select-String -Pattern '^## §[45]'` → 2 行（§4 在 375、§5 在 397），重复块已删。
+  F2 修好：README:28、「已知」第 1 条、脚本头第 14 行统一成「除 id="plate" 以外的 fill 全换」；
+         README 与脚本里再也 grep 不到 id="glyph" 的作用域说法。
+  F3 修好，两条新判据都真的能失败（在 .dsh-tmp/review2 的脚本副本上各做一次变异）：
+         mutA 把 `$plateMatch` 换成 `Match("", …)` → exit 1，抛「白底定位失败：…mock.svg」（116 行）；
+         mutB 保留定位、把 `$derived` 换成无保护的全量替换 → exit 1，抛「换墨改坏了白底元素：…mock.svg」（135 行）；
+         两次都没有留下输出目录，不存在「静默产出一块墨色底板」的路径。
+  F4 改了，但数字按 HEAD 又过期（G1）。
+  F5 修好：按 §2.4 新增的定义复算 —— 口径 A 0.0395/255、>8 占 0.0465%；口径 B 0.1818/255、>8 占 0.6241%，
+         与文中 0.04/0.047% 与 0.182/0.624% 对上。
+  F6 撤回：是我上一轮的口径不同，不是文档错。同一件 512 px `icon.png`：alpha>127 24.56%、alpha>128 24.37%、
+         alpha>200 24.15%；Chrome 渲 `icon.svg` 得 24.39%（alpha>128）。文档现在这三个数都能复现。
+  F7 接受交接，§4.1 记在案；§5 由 lead 落一条「合并后主仓跑 -Install」。
+  产物与外观未变（所以 D1 没有新状态要看）：修复后重跑 `gen-app-icon.ps1 -Out .dsh-tmp/icon-plate/review2/repro3`
+         → 与装回原位的 31 个文件逐字节相同；`-Source icon.svg` 兼容路径仍 exit 0（alpha>128 24.37%、
+         midedge 透明、越界 1509）；`check-alignment --verify-refs --design-lock` 仍 exit 0；
+         工作区 `git status --porcelain` 为空。
+```
+
+- **G1(P3，不打回)** `.docs/tasks/icon-plate.md:238` | repro: `git diff --stat 716368e..HEAD` 现在 = `8 files changed, 944 insertions(+), 33 deletions(-)`；§2.3 写的是 898/32（那是 `a823c5f` 的口径） | 期望: 与 HEAD 一致，或不写死 | 实际: 每提交一次这个数就变（第 1 轮 804、第 2 轮 898、现在 944） | 影响: 无验收引用；建议改成「实现提交 `c13ff98` = 804；含 §2 的 `a823c5f` = 898；合并时以 lead 复核的 HEAD 为准」，或干脆只报文件数。
+
 ---
 
 ## §4 修复记录
@@ -392,6 +420,13 @@ P0：0   P1：0   P2：3   P3：4（不打回）
 - §2.1 的换墨行号从 `:101-126` 更正为 `:101-137`（多了两条自检与口径注释）。
 
 **修复后重跑**：`gen-app-icon.ps1 -Out .dsh-tmp/icon-plate/recheck2` → 与装回原位的 31 个文件逐字节相同（`{"pairs": 31, "mismatch": []}`），说明这次只改了自检与措辞，没有动产物；`check-alignment --verify-refs --design-lock` 仍 exit 0。
+### 4.2 第 2 轮回应（2026-12-14T00:0x）
+
+| F | 判定 | 改了什么 | 证据 |
+|---|---|---|---|
+| G1(P3) | 成立，本轮顺手改 | §2.3 不再写死单个数字，改成按提交列出（`c13ff98` 804/32、`a823c5f` 898/32、`9ac7a95` 944/33），并写明「以 lead 合并前复核的 HEAD 为准」 | `git diff --stat 716368e..<sha>` 三条逐个实跑 |
+
+产物、设计件与验收数据这轮没有任何改动（只动 §2.3 一句话）。
 
 ---
 ## §5 收尾
