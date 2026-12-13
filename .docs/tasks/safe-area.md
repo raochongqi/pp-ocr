@@ -48,95 +48,101 @@ worktree：`F:/programing/ocr2_wt/safe-area`
 
 ## §1 任务书与规划
 
-<!-- owner 写。这一节同时是任务书：需求带引用，闸门查的就是它。 -->
-
 ### 1.0 定级与目标
 
-定级：<T1 / T2 / T3> —— <一行理由>
+定级：T2 —— 改的是用户可见的顶栏布局，且与已批设计稿里「左右安全区本轮不做」的条目冲突（见 1.1），要用户裁定；代码量本身只有 2 个源文件。
 
-目标：<一句话，用户视角：他能做什么 / 看到什么变了>
+目标：横屏、三键导航把导航条放在屏幕右侧时，顶栏里的设置 / 主题按钮不再落进导航条；竖屏与横屏 × 手势导航与三键导航四种组合下，界面四周按系统栏实际占位让位，不多让也不少让。
 
 ### 1.1 需求（每条带来源）
 
-<!-- 三段式来源：设计稿 / 用户原话 / 建议·待批。没来源的去「建议」区，不进执行范围。
-     用户说「那个按钮 / 那个图标」时，必须指认到具体控件（截图或 file:line）；指认不到就是阻塞，不许猜。 -->
+- 横屏右侧让位：顶栏内所有带文字或可点的控件（应用名、状态文案、设置、主题按钮）都不得落在系统导航条矩形内；导航条在右侧时，顶栏内容的右内边距 = 右侧系统栏宽 + 原有 20px 内边距。[→ 用户原话 2026-12-13T09:55；用户附图 1：横屏顶栏的月亮按钮落在导航栏区域里，红框标出]
+- 横屏左侧让位：导航条在屏幕左侧时（同一横屏、`user_rotation 3`），顶栏内容按左侧系统栏让位；这是同一条让位逻辑的对称分支。[→ 用户原话 2026-12-13T09:55「横竖屏均正确处理界面安全区」]
+- 四组合下的安全区都正确：手势导航 × 竖屏 / 横屏、三键导航 × 竖屏 / 横屏，主容器四边让位量与系统栏实际占位一致，容器内元素不被系统栏遮挡。[→ 用户原话 2026-12-13T09:55；完成判据逐字：「手势导航与三键导航 × 竖屏与横屏，共四种组合，界面安全区都正确（内容不被系统栏遮挡、也不留多余空白）」]
+- 不留多余空白：让位量等于系统栏实际占位，不重复让位。[→ 用户原话 2026-12-13T09:55 完成判据「也不留多余空白」]
 
-- <一条要求> [→ 用户原话 2026-11-12T23:20]
-- <一条要求> [→ 设计稿 §3.2]
+外观：无
 
-外观：<无 | 待批 | 有 .docs/design/safe-area/mock.html>   <!-- 只认这三种写法；「有」后面只写路径，路径必须与锁块 design: 同一份。待批=还没给用户看样张，写码前必须改成「有」-->
+为什么写「无」：本次不新增视觉设计——顶栏底色仍通栏、内容内边距仍是 2.5μ = 20px（`.docs/design/ui-design-spec/spec.md:79`），只是把 spec 里已批准的「顶栏吃掉系统栏边距」从只吃上边，扩到四边（用户 2026-12-13 明确要求）。如果你认为这仍算外观变更、要先看样张，拍板时说一句，我补一版只画顶栏的静态样张。
 
-<!-- 有外观时贴设计锁块，格式见 references/contracts.md。代批要加 delegated_quote（用户授权原话）。 -->
+#### 1.1.1 建议·待批（不在执行范围）
+
+1. 设置浮层右侧落在导航条里：`src/components/SettingsPopover.tsx:36` 用固定 `right: 12px`，横屏三键下浮层右边界 903、安全区右边界 867，「完成」按钮右边界 889（探针实测，2026-12-13T10:12）。与顶栏同一类问题，修法是右偏移加 insets；要不要并进本任务，请用户定。
+2. 相机取景底部条：`src/components/CameraView.tsx:107` 底部条贴 `bottom: 0`、不下让位，竖屏三键下会被导航条压住；未实测（模拟器相机未验证），先记着。
+3. 横屏反向（`user_rotation 3`）纳入验收：代码对称改动免费，多一组截图约 20 秒；默认只作为补充证据，不单独立验收指标，除非你要求。
 
 ### 1.2 事实核对
 
-<!-- 你跑过的命令 + 输出。每个「现在是这样」都要有出处，别用「我记得」。 -->
+**代码**
 
-- `grep -n "..." <file>` → <输出摘要>
+- `grep -n "px: 2.5" src/components/TopBar.tsx` → `64:          px: 2.5,`；顶栏只吸收上边距（`src/components/TopBar.tsx:62` 的 `minHeight: contentH + topInset`、`src/components/TopBar.tsx:63` 的 `pt: topInset`），左右没有 insets。
+- `src/App.tsx:659` 只把 `topInset={layout.insets.top}` 传给顶栏；左右只做在内容容器上（`src/App.tsx:680`、`src/App.tsx:681`、`src/App.tsx:682` 的 `pb/pl/pr`）。→ 结论：左右让位只做了内容区，顶栏完全没做。
+- 原生侧已按四边上报：`src-tauri/gen/android/app/src/main/java/com/ppocr/shell/MainActivity.kt` 的 `systemInsetsCss()` 读 `systemBars()` 的 top/bottom/left/right，减掉窗口已让开的空间再除 density。本任务不改原生。
+- 现有测试咬住了内容容器四边 padding（`src/integration/layout.test.tsx:33`），顶栏的左右内边距没有测试。
+- 基线：`npx vitest run src/components/TopBar.test.tsx src/integration/layout.test.tsx` → `Tests  17 passed (17)`，exit 0（2026-12-13T10:13）。
+
+**设备实测**（emulator-5556，Android 15，1080×2400，dpr 2.625 → CSS 412×915；2026-12-13T10:07–10:12）
+
+- 系统栏真值：`adb shell dumpsys window displays` → `InsetsSource type=navigationBars frame=[2274,0][2400,1080]`（右 126px = 48 CSS px）、`type=statusBars frame=[0,0][2400,63]`（上 24 CSS px）。
+- 三键 × 横屏（`user_rotation 1`）：原生 `system_insets` = `{top:24,bottom:0,left:0,right:48}`；顶栏 Toolbar 内边距 `{top:24,right:20,left:20}`；主题按钮 x=865–895，安全区右边界 = 915−48 = 867 → 30px 的按钮里有 28px 在导航条内，与附图 1 一致。设置按钮 825–855 安全。
+- 三键 × 横屏反向（`user_rotation 3`）：原生 = `{top:24,bottom:0,left:48,right:0}`；顶栏内边距仍是 left 20 → 应用名 `PP-OCRv6` x=20–96 落在左侧导航条 0–48 内。
+- 三键 × 竖屏：原生 = `{top:24,bottom:48,left:0,right:0}`；内容容器 `padding-bottom:48px`，导入面板底边 867 = 915−48 → 正确。
+- 手势 × 竖屏 / 横屏：原生 = `{top:24,bottom:24,left:0,right:0}`；内容容器 `padding-bottom:24px`，无侧栏 → 正确。
+- 截图（过程产物，`.dsh-tmp/safe-area/evidence/`）：`gestural-portrait.png`、`gestural-landscape.png`、`threebutton-portrait.png`、`threebutton-landscape.png`，另有 `threebutton-landscape-rev.png`。
+- 用户附图已从会话附件取到并看过：图 1（320×544，横屏顶栏右下角局部放大）与上面的三键横屏读数一致；图 2 按 §0 更正不在本任务范围。
+- 旁证（不属于本任务）：三键竖屏某次抓到导入面板底边 1140（越出安全区，也越出视口），属旋转 / 布局问题，按 lead 2026-12-13T10:1x 的口径移交 `rotation-layout`，本任务不碰。
 
 ### 1.3 范围
 
-- 文件所有权：<文件级清单>
-- 禁止触碰：<具体路径>
-- 预计时长：<数字>
-- 影响面：新增/修改的接口 <…>；会变长的文件 <…>（触发重构条件？是/否；越过阈值 <无 / 按格式申报>）
+- 文件所有权：`src/components/TopBar.tsx`、`src/App.tsx`、`src/components/TopBar.test.tsx`、`src/integration/layout.test.tsx`、`.docs/tasks/safe-area.md`（本文档）
+- 禁止触碰：`src/lib/layout.ts`（算式不动，只把已有 insets 接到顶栏）、`src-tauri/**`（原生已四边上报）、`src/components/SettingsPopover.tsx` 与 `src/components/CameraView.tsx`（建议·待批，拍板前不动）、`.docs/design/**`
+- 预计时长：2 小时（含模拟器四组合实测、截图、送审）
+- 影响面：`TopBarProps` 新增 `leftInset` / `rightInset`（必填），唯一调用点 `src/App.tsx:653`；`TopBar.tsx` 123 → 约 130 行，不触发重构；无落盘格式变更。
+- 历史已批：
+  - 沿用：`ui-design-spec` 的顶栏外观（`.docs/design/ui-design-spec/mock.html` + `DESIGN.lock`）。
+  - **推翻**：`.docs/design/ui-design-spec/spec.md:385`「左右安全区本轮不做（用户 2026-12-12 明确）」——与本任务 2026-12-13 的原话直接冲突，按新原话执行；**这一条要用户拍板确认**。
 
 ### 1.4 结构动作（宏观）
 
-<!-- 不选类型，只回答一个问题：这次的变化由哪一层吸收？防的是看到报错就补一行，补到第 100 个也不抽一次。 -->
+选中：**已有接口吸收** —— 变化由顶栏这个已有接口吸收。它已经用 props 吃进上边距（`src/components/TopBar.tsx:37`），左右是同一件事的两个方向；调用点只有 `src/App.tsx:653` 一处，调用方不必改结构。
 
-| 由谁吸收 | 什么时候 | 必须写出来 |
-|---|---|---|
-| **已有接口吸收** | 只改实现，调用方不变 | 改哪个接口的实现；为什么调用方可以不动 |
-| **扩接口** | 现有抽象接不住这个变化 | 旧签名 → 新签名、全部调用点、兼容策略 |
-| **建接口** | 没有这个抽象：新建模块，或把散落的收进来 | 职责一句话 + 对外签名 + 谁调用；收进来的旧实现清单 |
-| **迁接口** | 抽象存在，但位置或层次错了 | 从哪挪到哪、为什么不是就地改、数据流方向怎么变 |
-| **不建** | 一次性 / 即将删 / 止血且已排期替换 | 属于哪种；复发的代价（下次同类改动要碰几处） |
-
-选中：**<…>**，因为 <一句话>；不做更彻底那档的代价是 <一句话>。
-
-**三件必答**：
-
-1. **缝在哪**——下次同类改动落在哪个文件、哪个函数。指不出一个具体位置，说明这次只修了症状。
-2. **公开符号怎么变**——新增哪些导出、改了哪些签名、删掉哪些旧调用点。（审核者会去数）
-3. **选「不建」的**——写清属于哪种合法情形，以及复发时要花多少。
-
-**红线**：`references/modules.md` 的「何时该重构」命中任一，不许选「不建」；
-同一模式打到第 2 个补丁，必须至少「建接口」。
+- 缝在哪：`src/components/TopBar.tsx:64` 的 `px: 2.5` 拆成 `pl: 20 + leftInset`、`pr: 20 + rightInset`。下次同类让位仍落在这一个函数里，不会散到各页面。
+- 公开符号：`TopBarProps` 增 `leftInset: number`、`rightInset: number`（必填，缺了编译就红，避免默认 0 悄悄失效）；无删除、无改名。
+- 不做更彻底那档（四边让位统一收到根容器）的代价：全屏浮层（设置、相机）仍需各自处理；收益是顶栏底色继续画到屏幕边，符合 `.docs/design/ui-design-spec/spec.md:79`。那一档留给建议 1、2 拍板后再做。
 
 ### 1.5 实现步骤（微观）
 
-<!-- 宏观定了之后，这里写具体单元：新增一个类还是一个函数、改哪几个文件、按什么顺序。测试不写在这（1.7）。 -->
-
 | # | 做什么（单元） | 动哪里 | 依赖 |
 |---|---|---|---|
-| 1 | <新增 `class X` / `function y()` / 改哪个文件> | `<file:line>` | — |
-| 2 | <…> | `<file:line>` | 1 |
+| 1 | `TopBarProps` 加 `leftInset` / `rightInset`；Toolbar 的 `px: 2.5` 换成 `pl` / `pr` | `src/components/TopBar.tsx:64` | — |
+| 2 | App 把 `layout.insets.left` / `right` 传给顶栏 | `src/App.tsx:653` | 1 |
+| 3 | 补用例：左右内边距 = 20 + insets（0 的老用例照旧守） | `src/components/TopBar.test.tsx` | 1 |
+| 4 | 补集成用例：横屏三键（right 48）下两个按钮的右边界 ≤ 视口宽 − 48 | `src/integration/layout.test.tsx` | 2 |
+| 5 | 模拟器四组合实测（探针 + 截图），填 §2.8 | `.dsh-tmp/safe-area/` | 2 |
 
-**拆的规矩**（三条）：
+### 1.6 容易错忘漏的地方
 
-1. **一步 = 一个改动单元**：加哪个类/函数、改哪个文件。写「优化一下」「搭好框架」不算。
-2. **每步做完代码要能编译**：接口不能改一半留给下一步。
-3. **依赖写出来**：谁必须在谁之后、哪几步能并行。
+- **`px` 与 `pl/pr` 打架**：Toolbar 现在写的是 `px: 2.5`，MUI `sx` 里两者同时存在时 `pl/pr` 覆盖 `px`，留下一个不生效的 20 兜底；改的时候要把 `px` 拆掉，别只补两行。
+- **未采信的 insets 必须回到 0**：原生回包越界时 `computeLayout` 整组丢弃（`src/lib/layout.ts:101`），顶栏要用 `layout.insets` 而不是原生原始回包；`src/integration/layout.test.tsx:45` 已有守卫用例会红。
+- **jsdom 量不到矩形**：测试里 `getBoundingClientRect()` 全是 0，只能断言 `getComputedStyle` 的内边距；真实矩形只在设备上用探针量。
+- **探针会连到上一个页面**：转屏后 Activity 重建、WebView 换 pid，`adb forward` 必须按新 pid 重连（`adb shell pidof com.ppocr.shell`）；不重连读到的是上一个方向的数字，看起来「已经修好」。
+- **手势导航横屏没有侧栏**：`right` 是 0，不要因为「有导航形态」就给固定边距，否则手势横屏会多出一条空带。
+- **转屏只用 `settings put system user_rotation`**（先 `accelerometer_rotation 0`），禁止 `wm size` / `wm density`。
 
-步数只是信号：T1 通常 ≤3，T2 通常 ≤8；超过很多说明任务该拆，回 1.0 报用户。
-
-### 1.6 容易错忘漏的地方（≥3）
-
-- <从同类任务的历史 bug 里找的具体坑，不写「注意边界」这种空话>
-
-### 1.7 验收指标
+### 1.7 验收指标（候选；拍板列全空，等用户逐条拍板）
 
 | # | 指标 | 来源 | 判定方式 | 前提 | 拍板 |
 |---|---|---|---|---|---|
-| 1 | <一句话，可判真假> | [→ 用户原话 …] | `<命令>` / `<截图>` | <版本 / 网络 / 端口 / 硬件> | <用户 + 日期 / 未拍板> |
+| 1 | 四种组合下，顶栏内每个带文字或 aria-label 的元素外接框都不与系统栏矩形相交 | [→ 用户原话 2026-12-13T09:55 + 完成判据「内容不被系统栏遮挡」] | `node .dsh-tmp/safe-area/check-safe-area.mjs`：`adb shell dumpsys window displays` 取 `InsetsSource` 物理矩形 ÷ dpr 得安全区，CDP 探针取元素矩形，逐组打印发送 `combo … PASS/FAIL`，末行 `4/4 combos PASS`，exit 0 | emulator-5556（Android 15 / 1080×2400 / dpr 2.625）；本分支构建的 APK 已安装；WebView devtools 可连（`/proc/net/unix` 里有 `webview_devtools_remote_<pid>`） | 未拍板 |
+| 2 | 四种组合下内容容器 `padding-left/right/bottom` 等于对应系统栏 CSS 宽（±1px），顶栏 Toolbar `padding-top/left/right` 等于「上边距 / 左边距+20 / 右边距+20」（±1px） | [→ 完成判据「也不留多余空白」] | 同一脚本后半段打印「实测 padding vs 系统栏」两列与 `4/4 combos PASS`，exit 0 | 同 1 | 未拍板 |
+| 3 | insets 为 0 或越界时，顶栏内边距回到 20px（本改动不引入固定让位） | [→ 用户原话 2026-12-13T09:55「四种组合」的回归面] | `npx vitest run src/components/TopBar.test.tsx src/integration/layout.test.tsx` → 末行 `Tests  N passed`，exit 0 | 仓库 node_modules（junction，只读） | 未拍板 |
 
-准入见 `references/contracts.md` §二。**未被拍板的不算验收**；删掉它不影响任何一行验收的功能，不许加。
+补充证据（不计入验收）：四组合各一张原图截图（1080×2400 / 2400×1080，不拼图）与横屏反向一张，路径写进 §2.4。
 
 ### 1.8 参考与交付
 
-- 参考文档：<路径 + 为什么读>
-- 交付物：<产物清单：代码 / 测试 / 文档；外观任务加截图>
+- 参考文档：`.docs/design/ui-design-spec/spec.md` §1.3（顶栏通栏）、§5.4（安全区口径）；`src/integration/layout.test.tsx`（既有让位用例）；`.docs/subagent-overlay.md`（门禁命令）
+- 交付物：代码（`TopBar.tsx`、`App.tsx`）+ 测试（两个测试文件）+ 设备实测日志与四张截图（`.dsh-tmp/safe-area/`，不入 git）+ §2.8 验收对照
 
 ---
 
