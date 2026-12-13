@@ -428,3 +428,19 @@ H1/H2/H3/H4：四条都改了，按行核过（轮次说明 / 拍板来源标注
 | F5(P1) 热区措辞矛盾 | §2.5 第 8 条改成「先改后申报」+ lead 追认可改 + 偏离另走 §1.1.1 裁定；删掉「已在 §1.3 申报」 | 文档 | 不适用（文档项） |
 | F6(P2) 行数 | §2.1 改成脚本真实行数（第 1 轮 167；第 3 轮补注释后 175，已同步） | 文档与实物一致 | 不适用 |
 | F7(P2) 末尾换行 | `MainActivity.kt` 末尾补回 `\n`（实测末两字节 125,10） | `git diff` 不再出现 `\ No newline at end of file` | 不适用 |
+
+---
+
+## §5 收尾
+
+- 闸口记录：G0 建档（`629877c`）→ G1 闸门 exit 0 → 验收六条经用户 2026-12-12T22:1x「任务1批准」拍板 → 实现 → 审查 4 轮（第 1 轮 P0×2/P1×3 需修 → 第 4 轮「可合并」，P0/P1/P2 全 0）。
+- 裁定：**偏离 1 处，用户 2026-12-12T23:3x「暂定接受」**——根界面按返回时结束进程（`finishAndRemoveTask` + `killProcess`），而不是任务书 §1.4 原计划的「在 `run()` 接 `RunEvent::ActivityRequested` 重建 WebView」。后者的上游路被 tauri 2.13 注册表挡住（`a webview with label main already exists`）。「暂定」的含义：**上游修好 wry #15671 后应回到正解**。
+- 合并：`dbfa773`（`--no-ff`），`Review: crash-owner/reviewer-q07@2026-12-12T23:08+08:00`。
+- 合并后主干门禁：`npx tsc --noEmit` exit 0；`npm test` 34 files / 236 passed；`npm run build` exit 0；`cargo test -j 1 --test merge` 2 passed。全量 `cargo test` 见下方遗留 1。
+- 验收：6/6 达成（§2.8）。
+- 清理：worktree `git status --porcelain` 为空 → `git worktree remove` → `git branch -d`。
+- 遗留：
+  1. **全量 `cargo test` 未跑完**：本机 rustc 自身崩溃（`0xc0000409`，见 §2.3/§2.8 附注），非测试失败；换机或换时间需复跑确认。
+  2. **上游 `tauri#15671` 修好后回 §1.4 正解**，届时可取消「返回即杀进程」，去掉每次进入 2–4 s 的冷启动代价。
+  3. 同根因未覆盖路径（Activity 被系统销毁而进程还在）建议另立项（审核者 F9）。
+  4. 回退变异两组包型不同（mutant 是 debug、修复版是 release），且 mutant 只跑到 8 轮（AVD 被清），**不是同类对比**，别据此下强结论（§4 F3 已写明）。
