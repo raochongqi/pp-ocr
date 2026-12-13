@@ -206,3 +206,10 @@ Cause: null pointer dereference
 主干门禁：`tsc` 0 / `npm test` 33 files 220 passed / `npm run build` 0 / `playwright` 2 passed / `cargo test -j 1` 全 target ok。
 界面已是 MUI 9.6.0 + 设计件布局；手机竖屏/横屏、平板竖屏/横屏四种组合真机验过。
 **已知未修**：Q-07 启动闪退仍在；状态栏配色「平板刷顶栏同色」尚未经用户逐字追认（见任务文档 §5 遗留 3）。
+
+## 2026-12-13T10:53 app-icon 已合并
+
+用户原话：「合并」。分支 `task/app-icon` 合并为 `e9ec5db`，`Review: icon-reviewer@2026-12-13T10:27+08:00`。
+交付：源图 `.docs/design/app-icon/icon.svg`（用户提供）、生成器 `scripts/gen-app-icon.ps1`、说明与设计锁。
+**图标不进 git**：合并后在主干跑 `.scriptsgen-app-icon.ps1 -Install` 装回原位（已执行）；换机器/新克隆必须重跑，否则还是 Tauri 默认图标。
+遗留：macOS 打包未验；方形启动器被圆蒙版时四角约 2.4% 越界（圆蒙版由 `ic_launcher_round.png` 承担）；16 px 下「A」内孔消失（用户已接受）。
