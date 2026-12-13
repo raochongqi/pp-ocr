@@ -156,3 +156,12 @@ Copy-Item "$src\x86_64\libonnxruntime.so" "$dst\x86_64\" -Force
 - 每次动设备前先 `adb wait-for-device`，并确认 `dumpsys package com.ppocr.shell` 里 app 还在、版本是你期望的那个。
 - 探针脚本要能容忍中途掉线（记录到第几轮、为什么停），不要把「被清掉」写成「测试通过」。
 - 需要多轮证据时，宁可分两段跑并各自留档，也别指望一次跑满。
+
+### 共享 node_modules 的 worktree 绝对不许跑 `npm ci` / `npm install`
+
+2026-12-13 事故：主仓 `node_modules` 变成空目录（0 条目），根因是某个 worktree 的 `node_modules` 是 junction 指向主仓，而它跑了 `npm ci`——npm 会先清空 `node_modules` 再装，通过 junction 等于把主仓那份清掉了。
+
+规矩：
+- 用 junction 共享 `node_modules` 的 worktree，**只许读、只许跑 `npm test` 之类**；要装依赖必须先断链（`cmd /c rmdir "$wt\node_modules"`）再在 worktree 里 `npm ci`。
+- 主仓 `node_modules` 是空目录时，症状是 `'vitest' is not recognized` 或 `Cannot find module '@mui/material'`；修复就是主仓重跑一次 `npm ci`（约 8 分钟）。
+- 判断是否被误清：`(Get-ChildItem node_modules -Force).Count` 为 0 即命中。
