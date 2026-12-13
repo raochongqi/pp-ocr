@@ -163,7 +163,7 @@ export function Stage(props: StageProps) {
               {showsRegions &&
                 props.regions.map((r) => {
                   const all = r.lines.length > 0 && r.lines.every((i) => props.lines[i] && props.selected.has(props.lines[i].id));
-                  // 块框只表达「这段在哪」和「整段是否全选」；有行被选中时它不动（已批样张 A）
+                  // 块框只表达「这段在哪」「整段是否全选」和「这段已展开」；有行被选中时它不动（已批样张 A）
                   const hot = props.expanded.has(r.order);
                   return (
                     <Box
@@ -180,7 +180,8 @@ export function Stage(props: StageProps) {
                         cursor: "pointer",
                         border: 1,
                         borderColor: all ? "error.main" : hot ? "primary.main" : "primary.light",
-                        bgcolor: "transparent",
+                        // 展开态的浅底是既有语义（样张只覆盖段内，没画这一档），全选态按样张不填底
+                        bgcolor: hot ? "action.selected" : "transparent",
                         transition: "border-color 120ms ease-out",
                       }}
                     />

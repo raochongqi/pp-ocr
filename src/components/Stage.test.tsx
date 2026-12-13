@@ -133,6 +133,17 @@ describe("Stage 图片与框线", () => {
     expect(getComputedStyle(screen.getByTestId("box-region")).borderTopWidth).toBe("1px");
   });
 
+  it("段落视图里展开的段落仍有深蓝边与浅底（既有语义，样张未覆盖）", () => {
+    renderWithTheme(
+      <Stage
+        {...stage({ screen: "result", image: "data:image/png;base64,AA", lines, regions, view: "para", expanded: new Set([1]) })}
+      />,
+    );
+    const box = screen.getByTestId("box-region");
+    expect(getComputedStyle(box).borderColor).toBe("rgb(25, 118, 210)");
+    expect(getComputedStyle(box).backgroundColor).toBe("rgba(0, 0, 0, 0.08)");
+  });
+
   it("没有版面区域时即使段落视图也只画行框", () => {
     renderWithTheme(<Stage {...stage({ screen: "result", image: "data:image/png;base64,AA", lines })} />);
     expect(screen.queryAllByTestId("box-region")).toHaveLength(0);

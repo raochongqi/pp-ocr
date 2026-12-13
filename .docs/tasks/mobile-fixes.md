@@ -17,11 +17,19 @@ worktree：`F:/programing/ocr2_wt/mobile-fixes`
 
 （三条原文见上；第 1 条的「桌面端不变」按字面理解——桌面端保持**现在的**文案，不是换成移动端现在那句。）
 
+用户原话（2026-12-13T17:3x，经 lead 转达；第 2 条交互形态的补正，§1.1 第 3 条的来源）：
+
+「正是如此」
+
+（同期用户还强调过「底层布局不变…图片选择区从来都不用动」，§1.1 第 3 条引用了这句但仓库里没有逐字原话——lead 收尾时补一份，见 §3 F6。）
+
 用户原话（2026-12-13T17:4x，对 §1.7 验收的拍板）：
 
 「批准5条」
 
 （据此：§1.7 各条的「拍板」列记为用户拍板。当时表里是 5 行，第 3 行随后拆成第 3、4 两行，故现在 6 行对应同一批 5 条要求。）
+
+（**lead 收尾请核这一句**：仓库里查不到「当时是 5 行」的直接证据——`a7a5e4e`（17:35）时 §1.7 已是 6 行，而「批准5条」这句话最早出现在 18:17 那笔文档提交里。见 §3 F6。）
 
 用户原话（2026-12-13T17:5x，对块框线宽的裁定）：
 
@@ -85,7 +93,7 @@ coverage: 只覆盖「段内」模式的框线形态（块框 1px 浅蓝 + 行�
 - §2 记录口径：按「覆盖旧记录」写，不写成实现走样。
 - **2026-12-13T18:2x 用户「改。批准建议」**：`spec.md` 第 110 / 111 / 177 行已按 lead 给的建议措辞改成本次实现口径，原文与新文逐行对照见 §4；第 177 行的标记由【补齐】改为【现状】（它现在是已实现的口径，不再是待补）。`DESIGN.lock` 不受影响（它只锁 `mock.html`）。
 
-**块框线宽 1.5 → 1（2026-12-13T17:5x 用户裁定「批准1px」）**：已批样张 A 画的是块框 1.5px，但仓库的写死 px 守卫（`src/lib/style-guard.test.ts`，白名单来自 `spec.md` §5.9）只放行 1 / 2 / 3 这类「细线物理含义」档，1.5 会判红；`spec.md` 第 449 行把边框归在「任意 DPR 下都该是 1 个物理像素级」，第 451 行又写了「样张里的像素只是线框画法，以本节与各小节的写法为准」。前任 owner 未经批准已按 1px 落地（守卫保持绿），用户 17:5x 追认 1px、守卫不放宽；样张与 `DESIGN.lock` 由本 owner 同步改为 1px 并重算 sha256，属同一份设计的修订，不是新批准。
+**块框线宽 1.5 → 1（2026-12-13T17:5x 用户裁定「批准1px」）**：已批样张 A 画的是块框 1.5px，`spec.md` 第 449 行把边框归在「任意 DPR 下都该是 1 个物理像素级」（白名单里的 1 / 2 / 3 就是这一档），第 451 行又写了「样张里的像素只是线框画法，以本节与各小节的写法为准」。**修正**：此前这里写「守卫会判 1.5 红」不成立——守卫的 `SIZE_PROPS` 不含 `border` / `borderWidth`，`border: 1.5` 这种数字写法过闸，只有写成 `border: "1.5px solid …"` 才会红（见 §3 F3）。真正站得住的是 §5.9 的物理像素口径，所以块框与行框都取 1px、白名单不放宽。前任 owner 未经批准已按 1px 落地（守卫保持绿），用户 17:5x 追认 1px、守卫不放宽；样张与 `DESIGN.lock` 由本 owner 同步改为 1px 并重算 sha256，属同一份设计的修订，不是新批准。
 
 第 2 条还剩一个**未决的交互形态**（下拉到底是缩小抽屉还是收起、松手吸不吸附），见 §1.7 第 3 条的依赖说明——这个没定就写不出可判定的期望值。
 
@@ -164,7 +172,7 @@ coverage: 只覆盖「段内」模式的框线形态（块框 1px 浅蓝 + 行�
 | 5 | 「段内」视图同时出现块框与行框 | [→ 用户原话 2026-12-13T17:0x] | 断言 `box-region` 与 `box-line` 同时存在 | 有版面区域 | 用户 2026-12-13T17:4x |
 | 6 | 「段内」选中多行块中的某一行，该行框为红色（`error.main`），不是蓝 | [→ 用户原话 2026-12-13T17:0x] | 断言该行框 computed border-color 等于主题 error 色 | 同上 | 用户 2026-12-13T17:4x |
 
-编号说明：用户原话是「批准5条」，当时 §1.7 是 5 行；第 3 条随后拆成第 3、4 两行（同一个交互的两个断言），所以现在 6 行对应同一批 5 条要求。若 lead/用户认为只是 5 行、有一行没批，请指出是哪一行。
+编号说明：用户原话是「批准5条」。表里现在是 6 行——第 3、4 行是同一条需求（拖动时取景区跟着抽屉上沿）的两个断言，合起来对应「批准5条」里的一条。**待 lead 收尾确认**：仓库里查不到「批准时是 5 行」的直接证据（`a7a5e4e` 17:35 时已是 6 行，「批准5条」最早出现在 18:17 的文档提交里）；第 3、4 行的来源是 17:3x 的「正是如此」，已补进 §0。若认为有一行没批，请指出是哪一行。
 
 第 3、4 条是同一个交互的两面，必须在实视口量；如果只能用 jsdom，就只能断言「取景区高 = 内容区高 − 抽屉高」这个算式，那不是验收，只是护栏——报告里要写清楚哪部分是实测、哪部分是算式。
 
@@ -173,6 +181,7 @@ coverage: 只覆盖「段内」模式的框线形态（块框 1px 浅蓝 + 行�
 - 参考文档：
   - `.docs/design/ui-design-spec/spec.md` 第 106 行（空态文案）、第 110–112 行（两种框线与点击语义）、第 177 行（抽屉拖拽）、第 66 行（抽屉末态与 basePad）——**前三条正是本任务要改的，先读再改**；
   - `.docs/design/ui-design-spec/DESIGN.lock`（锁的是 mock.html，判断改完要不要更新锁）；
+  - `.docs/design/mobile-fixes/variant-b.html` / `variant-c.html`（同一轮出的另两个候选，落选留档；只有 `mock.html` 进 `DESIGN.lock`）；
   - `src/lib/layout.ts` 顶部的尺寸算式说明——第 2 条要动的地方。
 - 交付物：`src/components/Stage.tsx`、`src/components/Sheet.tsx`、`src/lib/layout.ts`、`src/App.tsx` 与对应测试；移动 360×800 与桌面 1280×800 两档截图（`.dsh-tmp/mobile-fixes/evidence/`）。
 
@@ -184,25 +193,27 @@ coverage: 只覆盖「段内」模式的框线形态（块框 1px 浅蓝 + 行�
 
 > 本支开工时工作区里有前任 owner（被误派）留下的未提交改动：`Stage.tsx`、`Stage.test.tsx`、`lib/layout.ts`、`Sheet.tsx`、`App.tsx` + 任务文档。**没有还原，保留后逐条重核**：文案、段内画两种框、块框去蓝都可用；拖拽那条推翻了——它把「抽屉高度」回灌给 `Sheet` 自己的 `height`，位移又从起点算总量，于是每帧减两次（实测 533 → 433 → 233，抽屉飞走，见 §2.2 M1 的红）。现在改成：`Sheet` 只位移、把「静止高 − 总位移」报给上层，抽屉高度与垫高都不动。
 >
-> 前任还留了一处未获批准的偏离（样张块框 1.5px，守卫只放行 0/1/2/3/16/…，它自己落成 1px）。用户 2026-12-13T17:5x「批准1px」追认，样张与 `DESIGN.lock` 随之改为 1px 并重算 hash（见 §0、§1.1.1）。
+> 前任还留了一处未获批准的偏离（样张块框 1.5px，它自己落成 1px）。用户 2026-12-13T17:5x「批准1px」追认，样张与 `DESIGN.lock` 随之改为 1px 并重算 hash（见 §0、§1.1.1）。**注意**：说「守卫会判 1.5 红」是不成立的（守卫的 `SIZE_PROPS` 不含 `border`/`borderWidth`，数字写法 1.5 过闸；只有 `"1.5px solid …"` 这种字符串才红，§3 F3）。站得住理由是 `spec.md` §5.9 的「1 个物理像素级」口径。
 
 | 文件:行 | 为什么 |
 |---|---|
 | `src/components/Stage.tsx:68` | 移动端空态副文案改「拍照或从相册选择」；桌面分支逐字未动 [§1.7-1/2] |
 | `src/components/Stage.tsx:147-149` | 新增 `showsLines`：「段内」与行视图都画行框；没有版面区域时仍只画行框 [§1.7-5] |
-| `src/components/Stage.tsx:163-188` | 块框 1px `primary.light` 常显；整段全选转 `error.main`（样张第三种状态）；**去掉「该段有选中行即变 `primary.main` 并填底」**——那就是用户说的「仍然是变蓝」 [§1.7-6] |
-| `src/components/Stage.tsx:189-215` | 行框 1px 浅蓝常显；选中行 2px `error.main` + 浅底（样张第一种与第二种状态） [§1.7-6] |
+| `src/components/Stage.tsx:163-189` | 块框 1px `primary.light` 常显；整段全选转 `error.main`（样张第三种状态）；**去掉「该段有选中行即变 `primary.main` 并填底」**——那就是用户说的「仍然是变蓝」 [§1.7-6]；**保留**「该段已展开 → `primary.main` + 浅底」（段落视图的既有语义，样张没画这一档）。整段全选的浅底按样张去掉（样张第三种状态里区域框只有红边、底色由行框承担） |
+| `src/components/Stage.tsx:190-216` | 行框 1px 浅蓝常显；选中行 2px `error.main` + 浅底（样张第一种与第二种状态） [§1.7-6] |
 | `src/components/Sheet.tsx:18-24,42-55,63-67` | 拖动位移折算成「当前抽屉高」报给上层，**从起点算总量**；抽屉自己只位移、不换高度（松手行为与改动前一致） [§1.7-3] |
-| `src/components/Sheet.tsx:83-84` | 松手清位移并报 `null`；> 60 才 `onDragClose`（阈值没动） |
-| `src/components/Sheet.tsx:111` | 抽屉 `zIndex: 2`：取景区会拖长到抽屉上沿并压在导入面板之上，抽屉要再压一层，顶边阴影才不被盖住 |
+| `src/components/Sheet.tsx:83-91` | 松手时把「清位移 + 上报结束」推迟到下一帧：那一帧补间已重新打开，抽屉与取景区同用 220ms 回位（原来抽屉瞬回，图片在抽屉停稳后再缩一下）；> 60 才 `onDragClose`（阈值没动） |
+| `src/components/Sheet.tsx:105-111` | 退出结果态时清掉残留的 inline `transform`：拖动中被 Esc/返回打断不会有 touchend（§3 F2） |
+| `src/components/Sheet.tsx:126` | 抽屉 `zIndex: 2`：取景区会拖长到抽屉上沿并压在导入面板之上，抽屉要再压一层，顶边阴影才不被盖住 |
 | `src/lib/layout.ts:41-46,77-84` | `LayoutInput.dragDrawerH` 只作用于 `stageH`；`drawerH`/`basePad` 仍按静止值；新增 `stageRestH`（导入面板钉住的那条底边） |
 | `src/lib/layout.ts:124-130` | 拖动高夹在 `[0, bodyH]`；`stageH = body − 拖动高`；`stageRestH` 与 `basePad` 与拖动无关 [§1.7-3/4] |
 | `src/App.tsx:84-85,100-102` | 接住拖动高（`null` = 没在拖），喂给 `computeLayout` |
-| `src/App.tsx:728,731-743` | 取景区层 `position: relative` + `zIndex: 1`（盖住导入面板）；拖动中关掉高度补间，松手恢复 |
-| `src/App.tsx:774-777` | 结果态把导入面板改成绝对定位、钉在 `stageRestH`：整个拖动过程中它的 rect 不变 [§1.7-4] |
-| `src/App.tsx:783` | `onDragHeight` 接上 |
+| `src/App.tsx:105-109` | 离开结果态就清拖动高：拖动中被 Esc/返回打断时没有 touchend，留着会让下次进结果态从错位高度开始（§3 F2） |
+| `src/App.tsx:733,735-747` | 取景区层 `position: relative` + `zIndex: 1`（盖住导入面板）；拖动中关掉高度补间，松手恢复 |
+| `src/App.tsx:779-782` | 结果态把导入面板改成绝对定位、钉在 `stageRestH`：整个拖动过程中它的 rect 不变 [§1.7-4] |
+| `src/App.tsx:788` | `onDragHeight` 接上 |
+| `src/integration/drawer-drag.test.tsx` | 新增的测试文件：下拉跟随与「拖动中被打断」两条用例从 `layout.test.tsx`（207 行）拆出来，压回 200 行以内（§3 F8） |
 | `.docs/design/mobile-fixes/mock.html` / `DESIGN.lock` | 用户「批准1px」：块框 1.5px → 1px，重算 sha256（`a23ebe26…`），`approved_quote` 记两条原话「第三张A」「批准1px」 |
-| `src/components/Sheet.tsx:83-90` | 松手时把「清位移 + 上报结束」推迟到下一帧：那一帧补间已重新打开，抽屉与取景区同用 220ms 回位（原来抽屉瞬回，图片在抽屉停稳后再缩一下） |
 | `.docs/tasks/mobile-fixes.md` §0 / §1.1 / §1.1.1 / §1.5-2b | 同一条裁定入档 |
 | `.docs/design/ui-design-spec/spec.md:110-111,177` | 用户 2026-12-13T18:2x「改。批准建议」：三行改为本次实现口径（逐行新旧对照见 §4） |
 
@@ -219,14 +230,16 @@ coverage: 只覆盖「段内」模式的框线形态（块框 1px 浅蓝 + 行�
 | `src/components/Stage.test.tsx:87` 段内同时画块框与行框 | §1.7-5 | M4（段内不画行框）→ 红在 `:87`、`:95` |
 | `src/components/Stage.test.tsx:95` 段内选中某行：该行红 2px、块框 1px 不动 | §1.7-6 + 线宽（1/1/2） | M5（选中行仍 1px）→ 红在 `:95`；M6（块框跟着行选中变蓝）→ 红在 `:95` |
 | `src/components/Stage.test.tsx:118` 段内整块全选块框转红 | 样张第三种状态（现有语义保留） | M10（去掉 `all` 分支）→ 红在 `:118` |
-| `src/integration/layout.test.tsx:100` 竖屏结果态下拉 | 接线：`Sheet` 报的高度真的进了布局；抽屉高与 `import-slot` 的 `top` 不动；≤ 60 松手当帧还停在拖动高度、下一帧才回 219，且不关抽屉 | M7（App 不接 `onDragHeight`）→ 红；M8（面板 `top` 改用拖动高）→ 红 |
+| `src/integration/drawer-drag.test.tsx:26` 拖动中取景区高跟着抽屉上沿走 | 接线：`Sheet` 报的高度真的进了布局；抽屉高与 `import-slot` 的 `top` 不动；≤ 60 松手当帧还停在拖动高度、下一帧才回 219，且不关抽屉 | M7（App 不接 `onDragHeight`）→ 红；M8（面板 `top` 改用拖动高）→ 红 |
+| `src/integration/drawer-drag.test.tsx:52` 拖动中被 Esc 打断 | 离开结果态时清 `dragDrawerH` 与抽屉的 inline `transform`，再进结果态不许从错位高度开始（§3 F2） | M14（去掉 App 的清零）→ 红（`data-stage-h` 仍是 339）；M15（去掉 Sheet 的清位移）→ `expected 'translateY(120px)' to be ''` |
+| `src/components/Stage.test.tsx:136` 段落视图里展开的段落仍有深蓝边与浅底 | 保留既有「已展开」一档（样张只覆盖段内），§3 F4 | M13（浅底改回恒 `transparent`）→ `expected 'rgba(0, 0, 0, 0)' to be 'rgba(0, 0, 0, 0.08)'` |
 
 ### 2.3 门禁输出
 
 ```
 $ npm test
-Test Files  34 passed (34)
-Tests  255 passed (255)
+Test Files  35 passed (35)
+Tests  257 passed (257)
 exit 0
 
 $ npx tsc --noEmit
@@ -287,13 +300,13 @@ exit 0
 
 > 级别：T2　跳过：无。I0 调研直接做在本支；规划批准是用户对 §1.7 五条的拍板；外观批准已有 `DESIGN.lock`（本次按用户裁定修订，见 §2.1）。
 
-1. **变异**：11 个变异全部红（M1–M11），逐条落在哪条用例见 §2.2 的「变异证据」列。原文抽样：M1 把位移起点换成回灌后的高度 → `npx vitest run src/components/Sheet.test.tsx` → `expected the element to have attribute: data-sheet-h="333" / Received: data-sheet-h="233"`。
+1. **变异**：15 个变异全部红（M1–M15），逐条落在哪条用例见 §2.2 的「变异证据」列。原文抽样：M1 把位移起点换成回灌后的高度 → `npx vitest run src/components/Sheet.test.tsx` → `expected the element to have attribute: data-sheet-h="333" / Received: data-sheet-h="233"`。
 2. **接线**（删掉哪一行、哪条测试红）：
-   - `src/App.tsx:783` 的 `onDragHeight={setDragDrawerH}` → 删掉 → `src/integration/layout.test.tsx:100` 红（M7）；
+   - `src/App.tsx:788` 的 `onDragHeight={setDragDrawerH}` → 删掉 → `src/integration/drawer-drag.test.tsx:26` 红（M7）；
    - `src/lib/layout.ts:130` 的 `bodyH - (dragH ?? drawerH)` → 改回 `bodyH - drawerH` → `src/lib/layout.test.ts:61` 红（M2）；
-   - `src/App.tsx:776` 的 `top: layout.stageRestH` → 改用 `layout.stageH` → `src/integration/layout.test.tsx:100` 红（M8）；
+   - `src/App.tsx:781` 的 `top: layout.stageRestH` → 改用 `layout.stageH` → `src/integration/drawer-drag.test.tsx:26` 红（M8）；
    - `src/components/Stage.tsx:149` 的 `|| props.view === "inside"` → 删掉 → `src/components/Stage.test.tsx:87` 红（M4）。
-3. **用例名 vs 断言**：10 条新增/改用例逐个核过，名字里的动词都有对应断言，无「名字说 A、断言只查 B」。两个疑点已处理：`src/components/Sheet.test.tsx:50` 名字里的「只位移不换高度」由 `height: 533px` 与 `transform` 两条断言兜住；`src/components/Stage.test.tsx:95` 名字里的「块框不动」不只查颜色，还查 1px 线宽。
+3. **用例名 vs 断言**：12 条新增/改用例逐个核过，名字里的动词都有对应断言，无「名字说 A、断言只查 B」。两个疑点已处理：`src/components/Sheet.test.tsx:50` 名字里的「只位移不换高度」由 `height: 533px` 与 `transform` 两条断言兜住；`src/components/Stage.test.tsx:95` 名字里的「块框不动」不只查颜色，还查 1px 线宽。
 4. **测试的价值**：每条都能说出「它坏了用户会看到什么」——文案（读到旧句/别的句子）、段内框（只看到块框）、选中红（选中的是蓝框）、拖动（图片区不跟手 / 抽屉飞走 / 面板跳走）。夹具只有 2 行 1 段，没有堆同类数据；`Stage.test.tsx` 的三种状态各用一份独立数据，删掉任一状态仍会红。
 5. **注释 vs 事实**：本支写进代码与文档的每个数字都核过——533.33 = 800 × 2/3、218.67 = 752 − 533.33、433 = 533.33 − 100、333 = 533.33 − 200、319 = 752 − 433、`249/269/279` = round(752 − (533.33 − 30/50/60))、`a23ebe26…` = 改完样张后 `Get-FileHash` 的实测值；`spec.md` 的 110 / 111 / 177 / 449 / 451 行都回文件核过。`Sheet` 旧注释「下拉只位移抽屉，底层布局不动」已随实现改写（§2.1 第 5 行）。
 6. **静默路径**：本支全是布局与渲染路径——没有请求、没有错误分支，不会抛，也没有需要提示语的地方；失败时的「提示」就是视觉本身（图片区不跟手）。两个真实的静默点：导入面板高量不到（0）时 `basePad` 按 0 算、面板 `top` 仍是 `stageRestH`，布局不塌；拖动回调没接上时用户看到的就是「图片区不跟」，不会报错。**另有一处形态后果**：面板被取景区盖住后，结果态里用户看不到「重新识别此图片 / 拍照」——这是用户 17:3x 裁定的形态（面板留原位、被盖住），不是本支引入的缺陷。
@@ -304,6 +317,7 @@ exit 0
    - reach-in：没把别的模块内部当自己的用——`Stage` 只多一个本地判断 `showsLines`，`Sheet` 只多一个可选回调，`computeLayout` 只多一个可选入参 + 一个出参，现有调用点都还能用。
    - 重构触发：无（不新建抽象、不动后端接口）。
    - 格式三件：无落盘格式变化（不涉及版本 / 双读 / 回退）。
+   - **越界申报**：新增了一个测试文件 `src/integration/drawer-drag.test.tsx`——§1.3 的文件清单里没有它；为把 `layout.test.tsx` 压回 200 行以内（§3 F8），把本轮的下拉用例从那里拆了出来。
    - **越界申报**：改了 `.docs/design/mobile-fixes/mock.html` 与 `DESIGN.lock`。§1.1.1 与 §1.3 写明「改设计件与锁不由 owner 做」；这次是用户 2026-12-13T17:5x「批准1px」之后由 lead 直接指派我改（只改块框 1.5px → 1px 这一个值、重算 hash、`approved_quote` 记两条原话），属用户裁定的修订，不是自作主张。`.docs/design/ui-design-spec/**` 一个字没动（§5.9 白名单也不放宽）。
 
 ### 2.6 顺带发现（不在本支修）
@@ -311,6 +325,7 @@ exit 0
 - `spec.md` 第 110 / 111 / 177 行与实现不符——用户 2026-12-13T18:2x「改。批准建议」后**已在本支改掉**（逐行对照见 §4），不再算顺带发现。
 - `Sheet` 的松手回弹从来没走过 `sx` 里那句 `transform 220ms ease-out`（清 `transform` 时 `transition` 仍是 `none`）——本支随同一条裁定一并修掉（§2.1、§2.5 第 7 条 ①）。
 - `spec.md` 第 111 行的新措辞没提「已展开」这一档，而代码里还留着（`src/components/Stage.tsx:182` 的 `hot` 分支：段落视图里展开的段落仍是 `primary.main`）。补一句还是删掉这一档，需要 lead 转用户定。
+- 写死 px 守卫（`src/lib/style-guard.test.ts`）的 `SIZE_PROPS` 不含 `border` / `borderWidth`，所以数字写法的边框宽度（`border: 1.5`、`borderWidth: 1.5`）它拦不住，只有 `"1.5px solid …"` 这种字符串才红（§3 F3）。补不补是后续任务，本支不放宽也不收窄它。
 - 演示数据 `src/lib/demo.ts:24-27` 的 region 包围盒与 `DEMO_LINES` 的行框是两组独立手写坐标，所以演示画面里行框会跑出块框（§2.4 第 3、7 行判「不适用」的原因）。不是缺陷，但会让「样张与实现」的几何比对失真；要不要让 demo 的 region 由行框推出来，留给后续任务。
 
 ### 2.7 收尾证据
@@ -338,7 +353,7 @@ $ (Get-NetTCPConnection -LocalPort 1420 -State Listen | Measure-Object).Count
 | 5 | 「段内」视图同时出现块框与行框 | `npx vitest run src/components/Stage.test.tsx` → `Tests  10 passed (10)`（`src/components/Stage.test.tsx:87` 断言 `box-region` 1 个 + `box-line` 2 条）；实视口探针在同一画面里数到 `box-region=2 box-line=9`；截图 `.../after-inside-default.png` | 达成 |
 | 6 | 「段内」选中多行块中的某一行，该行框为红色（`error.main`），不是蓝 | `npx vitest run src/components/Stage.test.tsx` → `Tests  10 passed (10)`（`src/components/Stage.test.tsx:95` 断言 `rgb(211, 47, 47)` + 2px，其余行 1px `rgb(66, 165, 245)`）；实视口点了第 2 行的勾选框后读 computed style：第 2 条行框 `{"borderColor":"rgb(211, 47, 47)","borderWidth":"2px"}`，其余 `rgb(66, 165, 245)` / 1px，两个块框仍是 `rgb(66, 165, 245)` / 1px；截图 `.../after-inside-line.png` | 达成 |
 
-第 3、4 条是**实视口实测**（浏览器里真触摸事件 + `getBoundingClientRect`），不是 jsdom 里的算式；jsdom 侧另有一条护栏（`src/integration/layout.test.tsx:100` 断言 `data-stage-h` 跟着走、`import-slot` 的 `top` 不变），两者分开记。
+第 3、4 条是**实视口实测**（浏览器里真触摸事件 + `getBoundingClientRect`），不是 jsdom 里的算式；jsdom 侧另有一条护栏（`src/integration/drawer-drag.test.tsx:26` 断言 `data-stage-h` 跟着走、`import-slot` 的 `top` 不变），两者分开记。
 
 结果只许四种：**达成 / 未达成 / 没法验 / 不适用**。
 没法验写清缺什么前提（网络、端口、设备、系统时间）；不适用写清哪条需求被用户撤了。
@@ -352,13 +367,42 @@ $ (Get-NetTCPConnection -LocalPort 1420 -State Listen | Measure-Object).Count
      合并提交的 `Review:` 从这里抄，是审核者的会话 id，不是审核提交号。
      审核者写下面各轮，逐条编号，四要素：位置 / repro / 期望 / 实际（+影响）。 -->
 
-### 3.1 第 1 轮
+> owner 注（2026-12-13T18:5x）：本节有 4 处文件引用由 owner 补成了完整相对路径——`check-alignment --verify-refs` 只认能解析的路径，裸文件名会让闸门判红。findings 的文字、行号、判定都没动。
 
-```
-F1(P0) <file:line> | repro: <命令/测试> | 期望: <…> | 实际: <…> | 影响: <用户会怎样>
-```
+### 3.1 第 1 轮（区间 `16bc3543ce091d3f2c7f08506199fe5707743855..72fb8bb`，审核者 mobile-owner/reviewer-mobile@2026-12-13T18:44+08:00）
 
-没有 finding 就写「无」。判定：<可合并 / 需修>（不要预填一个结论；预填的 finding 和结论会被当成真的读）
+已核：C1 验收对账 / C2 变异 4 条 / C3 接线 / C4 静默路径 / C5 话术核对 / C6 受影响测试 + 类型 + 闸门 / C7 截图 / C8 模块边界 / D1 设计一致。
+证据（除注明外均为本轮现场重跑，命令都在本 worktree）：
+
+- C6：`npx vitest run src/components/Stage.test.tsx src/components/Sheet.test.tsx src/lib/layout.test.ts src/integration/layout.test.tsx` → `Test Files 4 passed (4) / Tests 54 passed (54)`，exit 0；`npx tsc --noEmit` 无输出 exit 0；`check-alignment.ps1 … --verify-refs` exit 0（引用 5 条 + 锁一致 + 引用目标存在）。`mock.html` 实算 sha256 = `a23ebe26992d17ae…`（与 `mobile-fixes/DESIGN.lock` 一致）；`ui-design-spec/mock.html` = `1fd9dd36a9ceff61…`（与它的锁一致；`spec.md` 不在该锁的 hash 里，改它不动锁）。
+- C2 变异：M12（把本轮 rAF 改回松手当帧 `applyDrag(0)`）→ `Sheet.test.tsx` 红（`expected '' to be 'translateY(200px)'`）+ `src/integration/layout.test.tsx:100` 红；`git checkout --` 后 `git status --porcelain` 为空。另 3 条（段内不画行框 / 删 App 的 `onDragHeight` 接线 / 取景区不跟拖动高）在 cf025cd 上验过红并复原，这三处源码在本轮增量里逐字未变。
+- C3 接线：删 `src/App.tsx:782` 的 `onDragHeight={setDragDrawerH}` → 集成用例红；`src/lib/layout.ts:130` 改回 `bodyH - drawerH` → `src/lib/layout.test.ts:61/73` 红。
+- 验收复现（360×800、DPR 1、Android UA、CDP 真触摸，自己写的探针）：空态 `拍照或从相册选择`；桌面 1280×800 `选择文件、粘贴，或拖进来`；拖动 dy=40/120 时 `stage-slot.bottom` 与 `sheet.top` 差 −0.01px、`import-slot` 的 top 恒 266.66；段内 2 个 `box-region` + 9 个 `box-line`，选中行 2px `rgb(211, 47, 47)`、块框仍 1px `rgb(66, 165, 245)`，全选块框转红。
+- D1：按 `DESIGN.lock` 的四项（块框 1px 浅蓝 / 行框 1px 浅蓝 / 选中行 2px 红 / 块框不动）分别打开样张与实现截图，逐项一致；§2.4 第 3、7 行判「不适用」成立——框与框的套合由 region 与行框各自的坐标决定，两处用同一坐标系百分比定位，差异来自 demo 数据（`src/lib/demo.ts:24-27`）。
+- 本轮增量（cf025cd..72fb8bb）：rAF 推迟一帧后逐帧采样，抽屉与取景区同一条 220ms 曲线回位（t≈24ms 起同时移动，全段取景区比抽屉上沿多 2.5→0px 始终不露缝，图片宽 171→132 连续缩小，不再瞬回）；M12 有效。
+- C8：扩接口的三处（`LayoutInput.dragDrawerH`、`SheetProps.onDragHeight`、`Layout.stageRestH`）调用点都跟上了，无 reach-in、无 `any`、无位置参数堆叠。
+
+F1(P2) `.docs/design/ui-design-spec/spec.md:177` | repro: 360×800 实视口读 `import-slot` 的 `getBoundingClientRect().top`：picker 态 506（新载入）/ 431（留图再回选择器），result 态 266.66 | 期望: 新措辞与实现、与同文件 §1.1 第 66 行「导入面板紧随其下，二者顶边互相对齐」一致 | 实际: 抽屉出现时面板上移 116–240px 钉在 `stageRestH`，「留在选择器态原位」不成立（只有「拖动中不动」成立） | 影响: 用户 18:2x 批的这句设计稿写的是另一个布局；后来者照它「修」代码会把面板放回选择器位，与 §1.1:66 冲突，面板还会露在抽屉顶边以下。
+
+F2(P2) `src/App.tsx:85,782` + `src/components/Sheet.tsx:83-90` | repro: 360×800 实视口 `Input.dispatchTouchEvent` 在抽屉上沿 `touchStart` → `touchMove` +120 → 派发 `keydown Escape`（回选择器，Sheet 挂在 document 上的监听随 `handle=false` 摘掉）→ `touchEnd` → 再点 `import-file` 进结果态 | 期望: 离开结果态时拖动状态清零，重进后 `stageH=218.66`、`sheet.top=266.67`、`stage-slot` 的 transition 回到 `height 220ms` | 实际: `stageH=338.66`、`sheet.top=386.67`（都 +120），transition 停在 `none`，要等下一次拖动才复位 | 影响: 拖动中按返回（硬件返回 / Esc）后再进结果态，抽屉比正常低 120px、取景区跟着长高，布局卡在错位状态（抽屉侧是旧债，`dragDrawerH` 是本支新增的留值）。
+
+F3(P2) `.docs/tasks/mobile-fixes.md` §0（块框 1.5 → 1 那段）与 §1.1.1 | repro: 把 `src/components/Stage.tsx:181` 的 `border: 1` 改成 `border: 1.5` → `npx vitest run src/lib/style-guard.test.ts` → `Tests 1 passed (1)`；改 `borderWidth: 1.5` 同样绿；只有写成 `border: "1.5px solid #42a5f5"` 才红（守卫报的是 `components\Stage.tsx` 第 181 行、`数字+px = 1.5`） | 期望: 「守卫只放行 1 / 2 / 3，1.5 会判红」与仓库事实一致 | 实际: 守卫的 `SIZE_PROPS` 不含 `border` / `borderWidth`，仓库现有写法（数字）升到 1.5 完全过闸 | 影响: 用户是据此把已批样张的 1.5px 裁成 1px 的；这条理由不成立（真正站得住的是 `.docs/design/ui-design-spec/spec.md:449` 的「1 个物理像素级」）。改成「px 字符串写法会判红、数字写法守卫不拦，按 §5.9 的物理含义取 1px」即可。
+
+F4(P3) `src/components/Stage.tsx:182-183` | repro: `git show 16bc354:src/components/Stage.tsx` 的 `bgcolor: all || hit ? "action.selected" : "transparent"`（`hit` 含 `expanded`）对照新码恒 `"transparent"`；`expanded` 由 `src/App.tsx:406 toggleExpand` 写入 | 期望: §2.1 只申报了「该段有选中行即变 primary.main 并填底」被删 | 实际: 展开态（`hot`）的浅底也一起没了，§4.1 那句「本支没动它」只对边框成立 | 影响: 段落视图点「展开」后，图上那段块只剩蓝边变深、没有底色（设计锁只覆盖段内，这一态无锁无批）。
+
+F5(P3) `.docs/design/ui-design-spec/spec.md:111` | repro: 新句 + 样张第三种状态 | 期望: 全选时行框也转 2px 红（实现如此、样张也这么画） | 实际: 只写了「全选（区域框转红）」 | 影响: 照这句实现会漏掉「全选时行框全红」这一视觉效果。
+
+F6(P3) `.docs/tasks/mobile-fixes.md` §1.7 编号说明、§0 | repro: `git log --format='%h %ad %s' --date=iso -- .docs/tasks/mobile-fixes.md`；`git show a7a5e4e:.docs/tasks/mobile-fixes.md` 的 §1.7 已是 6 行且全标「未拍板」（17:35:15）；`git log -S'批准5条'` 只在 cf025cd（18:17:03）出现 | 期望: 「用户 17:4x 批准时 §1.7 是 5 行」能在历史里对上 | 实际: 17:35 起文件里就是 6 行；17:3x「正是如此」（第 3、4 行的来源）没进 §0 | 影响: 第 3、4 行（第 2 条需求的验收）的授权在仓库里不可复核；合并前请 lead 把 17:3x 原话补进 §0 并确认 5/6 行的对应关系。
+
+F7(P3) `.docs/tasks/mobile-fixes.md` §2.5 第 2 条 | repro: `src/App.tsx:775,782` | 期望: 行号与文件一致 | 实际: 写的是 `src/App.tsx:783` / `:776`，实际 782 / 775 | 影响: 定位差一行。
+
+F8(P3) `src/integration/layout.test.tsx` | repro: `(Get-Content src\integration\layout.test.tsx).Count` → 207 | 期望: 按角色卡单文件不超过 200 行 | 实际: 207 行 | 影响: 走查成本；建议把本轮下拉用例拆到独立文件。
+
+F9(P3) `.docs/design/mobile-fixes/variant-b.html`、`variant-c.html` | repro: 全仓 grep `variant-b` → 无引用 | 期望: 进仓的设计件要么被锁要么被任务书引用 | 实际: 两份落选变体随支进仓，`DESIGN.lock` 与任务文档只指 `mock.html` | 影响: 仓里多两份无人引用的设计件。
+
+F10(P3) `.docs/design/mobile-fixes/DESIGN.lock:3` | repro: 对照 §0 的用户原话段 | 期望: `approved_quote` 是 §0 里的用户原话 | 实际: 「第三张A」在 §0 里没有，§1.1 自认是 lead 转达、「若准确措辞不是这五个字，合并前请 lead 更正」 | 影响: 设计锁的用户原话只能靠 lead 背书，合并前请 lead 核对一次。
+
+判定：**需修**（P0 0 / P1 0 / P2 3 / P3 7）
 
 ---
 
@@ -368,6 +412,21 @@ F1(P0) <file:line> | repro: <命令/测试> | 期望: <…> | 实际: <…> | �
 
 | F | 改了什么 | 钉住它的测试 | 变异证据 |
 |---|---|---|---|
+
+### 4.3 第 1 轮审查的逐条回应
+
+| F | 回应 | 钉住它的测试 | 变异证据 |
+|---|---|---|---|
+| F1(P2) `.docs/design/ui-design-spec/spec.md:177` 措辞与实现、与 §1.1:66 不符 | 改述为：「拖动时抽屉上沿跟手，**取景区底边贴住抽屉上沿**；导入面板在结果态钉在抽屉静止时的顶边上（与抽屉顶边重合，同 §1.1），整个拖动过程中不动、被取景区盖住；松手 > 60 回选择器、≤ 60 回弹。」这句是用户 18:2x 批过的那条的事实修正（lead 给的措辞「留在选择器态原位」与实测不符：picker 态面板 top 506/431、result 态 266.66），**请 lead 收尾时再向用户确认一次** | 文档改动，无测试 | — |
+| F2(P2) 拖动中被打断后 `dragDrawerH` 与抽屉位移留在原地 | 修两处：`src/App.tsx:105-109` 离开结果态清 `dragDrawerH`；`src/components/Sheet.tsx:105-111` 退出结果态清残留的 inline `transform` | `src/integration/drawer-drag.test.tsx:52` | M14（去掉 App 的清零）→ `data-stage-h` 仍 339，红；M15（去掉 Sheet 的清位移）→ `expected 'translateY(120px)' to be ''`，红 |
+| F3(P2) 「守卫会判 1.5 红」不成立 | 承认错：守卫的 `SIZE_PROPS` 不含 `border`/`borderWidth`，`border: 1.5` 过闸；只有 `"1.5px solid …"` 才红。§1.1.1 与 §2.1 的措辞改成「数字写法守卫不拦，按 `spec.md` §5.9 的『1 个物理像素级』取 1px」；守卫本身不放宽、也不在这支收窄（守卫缺口记进 §2.6） | 文档改动，无测试 | — |
+| F4(P3) 展开态的浅底被一起删掉、未申报 | 修：块框恢复 `bgcolor: hot ? "action.selected" : "transparent"`（已展开 → 深蓝边 + 浅底，既有语义）；整段全选的浅底按样张第三种状态去掉（区域框只有红边，底色由行框承担），这一条在 §2.1 里申报 | `src/components/Stage.test.tsx:136` | M13（浅底改回恒 `transparent`）→ `expected 'rgba(0, 0, 0, 0)' to be 'rgba(0, 0, 0, 0.08)'`，红 |
+| F5(P3) `.docs/design/ui-design-spec/spec.md:111` 漏了「全选时行框也红」 | 修：补成「全选（区域框转红，块内行框同时转红）」 | 文档改动，无测试 | — |
+| F6(P3) §1.7「当时是 5 行」不可复核；17:3x 原话没进 §0 | 部分修：§0 补了「正是如此」（注明经 lead 转达），并写清「底层布局不变…图片选择区从来都不用动」只有 §1.1 的转述、需 lead 补逐字原话；§1.7 的编号说明改成「仓库里查不到 5 行的直接证据，待 lead 收尾确认」。剩下的两句原话只能由 lead 补 | 文档改动，无测试 | — |
+| F7(P3) §2.5 第 2 条的行号差一行 | 修：按改后的文件重述为 `src/App.tsx:788`（`onDragHeight` 接线）与 `:781`（面板 `top`）；§2.1/§2.2/§2.8 的同类行号一并重述 | 文档改动，无测试 | — |
+| F8(P3) `layout.test.tsx` 207 行过 200 | 修：本轮下拉与「拖动中被打断」两条用例拆到新文件 `src/integration/drawer-drag.test.tsx`，`layout.test.tsx` 回到 180 行（新文件已在 §2.5 第 8 条申报） | 两个文件各自跑绿 | — |
+| F9(P3) `variant-b/c.html` 无人引用 | 反驳：技能 SKILL.md「产物放哪」写明文本样张落 `.docs/design/<slug>/variant-*.html`、可提交能 diff，变体留档是流程要求，不必被锁；另已把两份变体写进任务书 §1.8 的参考列表，引用即可追 | 文档改动，无测试 | — |
+| F10(P3) `approved_quote` 的「第三张A」不在 §0 | 需 lead：这句是 lead 转达的用户原话，我无从核实；§1.1 的「若准确措辞不是这五个字，合并前请 lead 更正」仍然有效。请 lead 在 §5 之前核一次（对就写进 §0，不对就改锁并重报用户） | 文档改动，无测试 | — |
 
 ### 4.1 用户批准的设计稿修订（非 finding）
 
@@ -380,6 +439,8 @@ F1(P0) <file:line> | repro: <命令/测试> | 期望: <…> | 实际: <…> | �
 | 177 | 拖动只位移抽屉，底层布局不变；抽屉上沿先露出导入面板（它的顶边与抽屉顶边重合），再往下拖才会露到面板下面的空垫层。 | 拖动时抽屉上沿跟手，**取景区底边贴住抽屉上沿**，导入面板留在选择器态原位、被取景区盖住；松手 > 60 回选择器、≤ 60 回弹。 | 【补齐】→【现状】：它现在是已实现的口径，不再是待补 |
 
 标注处理的理由：110 / 111 本来就是【现状】（记录既有实现），改述后仍是【现状】；177 是当日「补齐的八条」里那条暂定，现在被用户裁定成实现口径，故改【现状】。若 lead/用户认为 177 应留【补齐】，改回一个字即可。
+
+**这之后又改了一次**：审查 F1 指出 177 的「导入面板留在选择器态原位」与实现、与同文件 §1.1:66 不符，已按实测改述（见 §4.3 F1）；F5 同样补了 111 的「块内行框同时转红」。这两处是**用户批过的那句话的事实修正**，收尾时请 lead 再确认一次。
 
 Row 111 的新措辞没有覆盖「已展开」这一档：代码里 `src/components/Stage.tsx:182` 仍保留 `expanded.has(order) → primary.main`（段落视图里展开的段落高亮）。本支没动它，要不要在 spec 里补一句、或把这一档删掉，需要用户定。
 

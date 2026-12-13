@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { ANDROID_UA, getBackend, renderApp, resetBackend, setEnv } from "./helpers";
 
@@ -95,33 +95,6 @@ describe("三种视口的布局算式（设计稿 §5.4 / §1.2）", () => {
     await waitFor(() => expect(screen.getByTestId("app")).toHaveAttribute("data-screen", "result"), { timeout: 6000 });
     expect(screen.getByTestId("sheet")).toHaveAttribute("data-sheet-h", "485");
     expect(screen.getByTestId("stage-slot")).toHaveAttribute("data-stage-h", "195");
-  });
-
-  it("竖屏结果态下拉：取景区高跟着抽屉上沿走，抽屉与导入面板都不动", async () => {
-    const click = user();
-    setEnv(360, 800, ANDROID_UA);
-    renderApp();
-    await click.click(screen.getByTestId("import-file"));
-    await waitFor(() => expect(screen.getByTestId("app")).toHaveAttribute("data-screen", "result"), { timeout: 6000 });
-    expect(screen.getByTestId("stage-slot")).toHaveAttribute("data-stage-h", "219");
-    expect(screen.getByTestId("sheet")).toHaveAttribute("data-sheet-h", "533");
-    const panelTop = getComputedStyle(screen.getByTestId("import-slot")).top;
-
-    fireEvent.touchStart(document, { touches: [{ clientY: 10 }] });
-    // 抽屉 533.33 − 位移；取景区 = 752 − 抽屉高
-    for (const [dy, stageH] of [[30, "249"], [50, "269"], [60, "279"]] as const) {
-      fireEvent.touchMove(document, { touches: [{ clientY: 10 + dy }] });
-      expect(screen.getByTestId("stage-slot")).toHaveAttribute("data-stage-h", stageH);
-      // 抽屉自己还是静止高度，导入面板钉在原地
-      expect(screen.getByTestId("sheet")).toHaveAttribute("data-sheet-h", "533");
-      expect(getComputedStyle(screen.getByTestId("import-slot")).top).toBe(panelTop);
-    }
-
-    // 松手 ≤ 60：回弹到静止态（不关抽屉）。清位移与「拖动结束」推迟到补间重新打开的那一帧
-    fireEvent.touchEnd(document, { changedTouches: [{ clientY: 70 }] });
-    expect(screen.getByTestId("stage-slot")).toHaveAttribute("data-stage-h", "279");
-    await waitFor(() => expect(screen.getByTestId("stage-slot")).toHaveAttribute("data-stage-h", "219"));
-    expect(screen.getByTestId("app")).toHaveAttribute("data-screen", "result");
   });
 
   it("导入面板是内容撑开的：面板量到高度时取景区跟着缩", async () => {

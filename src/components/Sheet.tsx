@@ -102,6 +102,14 @@ export function Sheet(props: SheetProps) {
     };
   }, [props.handle, props.onDragClose, applyDrag]);
 
+  // 拖动中被 Esc / 返回打断时收不到 touchend：退出结果态时把位移清掉，
+  // 否则下次打开抽屉还是偏的（实测复现：卡在 +120px）
+  useEffect(() => {
+    if (props.handle) return;
+    const el = sheetRef.current;
+    if (el) el.style.transform = "";
+  }, [props.handle]);
+
   const open = props.height > 0;
 
   return (
