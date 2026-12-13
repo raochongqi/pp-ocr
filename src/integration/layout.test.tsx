@@ -117,4 +117,38 @@ describe("三种视口的布局算式（设计稿 §5.4 / §1.2）", () => {
     expect(screen.getByTestId("app")).toHaveAttribute("data-screen", "result");
     expect(screen.getAllByTestId("para-block")).toHaveLength(2);
   });
+
+  it("竖屏 → 横屏 → 竖屏：取景区按切回后重新量到的导入面板高让出（旧盒子不能留着上次的数）", async () => {
+    setEnv(360, 800, ANDROID_UA);
+    // 形态切换会换掉这个盒子（分栏与竖屏是两处 JSX）：量到的高度跟着盒子走
+    let panelH = 367;
+    // clientHeight 由 Element.prototype 提供；这里加的是自己的一层，还原要按「有没有自己加的」处理
+    const own = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "clientHeight");
+    Object.defineProperty(HTMLElement.prototype, "clientHeight", {
+      configurable: true,
+      get(this: HTMLElement) {
+        return this.dataset?.testid === "import-slot" ? panelH : 0;
+      },
+    });
+    try {
+      renderApp();
+      await waitFor(() => expect(screen.getByTestId("stage-slot")).toHaveAttribute("data-stage-h", "385"));
+
+      panelH = 120;
+      setEnv(800, 360, ANDROID_UA);
+      window.dispatchEvent(new Event("resize"));
+      await waitFor(() => expect(screen.getByTestId("app")).toHaveAttribute("data-mode", "panes"));
+
+      setEnv(360, 800, ANDROID_UA);
+      window.dispatchEvent(new Event("resize"));
+      await waitFor(() => expect(screen.getByTestId("app")).toHaveAttribute("data-mode", "drawer"));
+      // 752 = 800 − 48；切回竖屏后必须按「切回后量到的 120」让出，不是上次的 367
+      await waitFor(() => expect(screen.getByTestId("stage-slot")).toHaveAttribute("data-stage-h", "632"));
+    } finally {
+      if (own) Object.defineProperty(HTMLElement.prototype, "clientHeight", own);
+      else Reflect.deleteProperty(HTMLElement.prototype, "clientHeight");
+    }
+    // 还原必须真的生效：留着这层 getter，后面往这个文件加用例会静默量到 0
+    expect(Object.getOwnPropertyDescriptor(HTMLElement.prototype, "clientHeight")).toEqual(own);
+  });
 });
