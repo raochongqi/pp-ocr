@@ -65,7 +65,7 @@ function EmptyState(props: { android: boolean; availableW: number }) {
         </Box>
         <Typography variant="subtitle1">此处放置图片</Typography>
         <Typography variant="caption" color="text.secondary" sx={{ textAlign: "center" }}>
-          {props.android ? "从相册选择，或拖进来" : "选择文件、粘贴，或拖进来"}
+          {props.android ? "拍照或从相册选择" : "选择文件、粘贴，或拖进来"}
         </Typography>
       </Box>
     </Box>
@@ -145,6 +145,8 @@ export function Stage(props: StageProps) {
   const w = Math.round(iw * scale);
   const h = Math.round(ih * scale);
   const showsRegions = props.regions.length > 0 && props.view !== "line";
+  // 「段内」要同时看到块框与行框；没有版面区域时（无论哪个视图）只剩行框可画
+  const showsLines = props.regions.length === 0 || props.view === "line" || props.view === "inside";
 
   return (
     <Box ref={wrapRef} data-testid="stage" sx={{ position: "relative", flex: 1, minHeight: 0, bgcolor: "background.default", overflow: "hidden" }}>
@@ -158,58 +160,60 @@ export function Stage(props: StageProps) {
           )}
           {props.screen === "result" && (
             <Box sx={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0, pointerEvents: "none" }}>
-              {showsRegions
-                ? props.regions.map((r) => {
-                    const hit =
-                      props.expanded.has(r.order) ||
-                      r.lines.some((i) => props.lines[i] && props.selected.has(props.lines[i].id));
-                    const all = r.lines.length > 0 && r.lines.every((i) => props.lines[i] && props.selected.has(props.lines[i].id));
+              {showsRegions &&
+                props.regions.map((r) => {
+                  const all = r.lines.length > 0 && r.lines.every((i) => props.lines[i] && props.selected.has(props.lines[i].id));
+                  // 块框只表达「这段在哪」「整段是否全选」和「这段已展开」；有行被选中时它不动（已批样张 A）
+                  const hot = props.expanded.has(r.order);
+                  return (
+                    <Box
+                      key={"r" + r.order}
+                      data-testid="box-region"
+                      onClick={() => props.onPickRegion(r)}
+                      sx={{
+                        position: "absolute",
+                        left: `${r.x * 100}%`,
+                        top: `${r.y * 100}%`,
+                        width: `${r.w * 100}%`,
+                        height: `${r.h * 100}%`,
+                        pointerEvents: "auto",
+                        cursor: "pointer",
+                        border: 1,
+                        borderColor: all ? "error.main" : hot ? "primary.main" : "primary.light",
+                        // 展开态的浅底是既有语义（样张只覆盖段内，没画这一档），全选态按样张不填底
+                        bgcolor: hot ? "action.selected" : "transparent",
+                        transition: "border-color 120ms ease-out",
+                      }}
+                    />
+                  );
+                })}
+              {showsLines &&
+                props.lines
+                  .filter((l) => l.box)
+                  .map((l) => {
+                    const b = l.box!;
+                    const on = props.selected.has(l.id);
                     return (
                       <Box
-                        key={"r" + r.order}
-                        data-testid="box-region"
-                        onClick={() => props.onPickRegion(r)}
+                        key={l.id}
+                        data-testid="box-line"
+                        onClick={() => props.onPickBox(l.id)}
                         sx={{
                           position: "absolute",
-                          left: `${r.x * 100}%`,
-                          top: `${r.y * 100}%`,
-                          width: `${r.w * 100}%`,
-                          height: `${r.h * 100}%`,
+                          left: `${b.x * 100}%`,
+                          top: `${b.y * 100}%`,
+                          width: `${b.w * 100}%`,
+                          height: `${b.h * 100}%`,
                           pointerEvents: "auto",
                           cursor: "pointer",
-                          border: 1,
-                          borderColor: all ? "error.main" : hit ? "primary.main" : "primary.light",
-                          bgcolor: all || hit ? "action.selected" : "transparent",
+                          border: on ? 2 : 1,
+                          borderColor: on ? "error.main" : "primary.light",
+                          bgcolor: on ? "action.selected" : "transparent",
                           transition: "background 120ms ease-out, border-color 120ms ease-out",
                         }}
                       />
                     );
-                  })
-                : props.lines
-                    .filter((l) => l.box)
-                    .map((l) => {
-                      const b = l.box!;
-                      return (
-                        <Box
-                          key={l.id}
-                          data-testid="box-line"
-                          onClick={() => props.onPickBox(l.id)}
-                          sx={{
-                            position: "absolute",
-                            left: `${b.x * 100}%`,
-                            top: `${b.y * 100}%`,
-                            width: `${b.w * 100}%`,
-                            height: `${b.h * 100}%`,
-                            pointerEvents: "auto",
-                            cursor: "pointer",
-                            border: 1,
-                            borderColor: props.selected.has(l.id) ? "error.main" : "primary.light",
-                            bgcolor: props.selected.has(l.id) ? "action.selected" : "transparent",
-                            transition: "background 120ms ease-out, border-color 120ms ease-out",
-                          }}
-                        />
-                      );
-                    })}
+                  })}
             </Box>
           )}
         </Box>

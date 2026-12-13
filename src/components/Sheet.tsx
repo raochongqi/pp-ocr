@@ -14,6 +14,14 @@ export type SheetProps = {
   handle: boolean;
   /** 下拉超过阈值时回调，由 App 回选择器 */
   onDragClose: () => void;
+  /**
+   * 拖动中上报抽屉当前高度，松手报 null。
+   *
+   * 抽屉自己不动尺寸（仍只位移），上层拿这个数重算取景区高，于是取景区底边跟着抽屉上沿走。
+   *
+   * @param height 当前高度 = 静止高度 − 本次拖动的总位移；null 表示拖动结束
+   */
+  onDragHeight?: (height: number | null) => void;
   children: ReactNode;
 };
 
@@ -21,19 +29,29 @@ export type SheetProps = {
  * 竖屏结果抽屉：高度 2H/3，顶边落在 H/3；把手可下拉收起。
  *
  * 触摸监听挂在 document 上：Android WebView 里元素级手势收不到，这是现状实现
- * 踩过的坑。下拉只位移抽屉，底层布局不动；松手 ≤ 阈值回弹、> 阈值收起。
+ * 踩过的坑。下拉只位移抽屉，抽屉自己的高度不变；位移折算成当前高度报给上层，
+ * 由上层让取景区长到抽屉上沿。松手 ≤ 阈值回弹、> 阈值收起，两者都走 MUI 的 220ms 补间。
  *
- * @param props 高度、把手与收起回调
+ * @param props 高度、把手、收起回调和拖动高度回调
  */
 export function Sheet(props: SheetProps) {
   const sheetRef = useRef<HTMLDivElement | null>(null);
   const activeRef = useRef(false);
   const startRef = useRef(0);
   const [dragging, setDragging] = useState(false);
+  // 拖动过程中回调只在事件里用，用 ref 拿最新值，免得每次高度变化都重挂监听
+  const heightRef = useRef(props.height);
+  heightRef.current = props.height;
+  const onDragHeightRef = useRef(props.onDragHeight);
+  onDragHeightRef.current = props.onDragHeight;
+  // 本次拖动的起点高度：位移是从起点算的总量，不能拿上一次上报的结果再减一遍
+  const startHRef = useRef(0);
 
+  /** 位移既写到抽屉上（跟手），也折算成当前高度报给上层 */
   const applyDrag = useCallback((dy: number) => {
     const el = sheetRef.current;
     if (el) el.style.transform = dy > 0 ? `translateY(${dy}px)` : "";
+    onDragHeightRef.current?.(dy > 0 ? Math.max(0, startHRef.current - dy) : null);
   }, []);
 
   useEffect(() => {
@@ -45,6 +63,7 @@ export function Sheet(props: SheetProps) {
       if (touch.clientY >= top - 10 && touch.clientY <= top + HIT) {
         activeRef.current = true;
         startRef.current = touch.clientY;
+        startHRef.current = heightRef.current;
         setDragging(true);
       }
     };
@@ -61,7 +80,14 @@ export function Sheet(props: SheetProps) {
       setDragging(false);
       const touch = event.changedTouches[0];
       const moved = Math.max(0, (touch ? touch.clientY : startRef.current) - startRef.current);
-      applyDrag(0);
+      // 等这一帧把补间重新打开再清位移与上报结束：同步清会撞在 transition: none 上，
+      // 抽屉瞬回、取景区却按 220ms 补间，两边对不上（松手后图片会缩一下）
+      requestAnimationFrame(() => {
+        if (activeRef.current) return;
+        const el = sheetRef.current;
+        if (el) el.style.transform = "";
+        onDragHeightRef.current?.(null);
+      });
       if (moved > CLOSE_THRESHOLD) props.onDragClose();
     };
     document.addEventListener("touchstart", onStart, { passive: true });
@@ -76,6 +102,14 @@ export function Sheet(props: SheetProps) {
     };
   }, [props.handle, props.onDragClose, applyDrag]);
 
+  // 拖动中被 Esc / 返回打断时收不到 touchend：退出结果态时把位移清掉，
+  // 否则下次打开抽屉还是偏的（实测复现：卡在 +120px）
+  useEffect(() => {
+    if (props.handle) return;
+    const el = sheetRef.current;
+    if (el) el.style.transform = "";
+  }, [props.handle]);
+
   const open = props.height > 0;
 
   return (
@@ -88,6 +122,8 @@ export function Sheet(props: SheetProps) {
         left: 0,
         right: 0,
         bottom: 0,
+        // 取景区会拖长到抽屉上沿并压在导入面板之上，抽屉得再压一层（顶边阴影才不被盖住）
+        zIndex: 2,
         height: props.height,
         display: "flex",
         flexDirection: "column",
