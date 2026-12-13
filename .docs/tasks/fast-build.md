@@ -314,7 +314,7 @@ $ Get-CimInstance Win32_Process | Where-Object { $_.Name -match 'cargo|rustc|lin
 
 ---
 
-## §3 审查意见
+## §3 审查意见（审核者 reviewer-1@2026-12-13T15:18+08:00）
 
 <!-- owner 写标题：`## §3 审查意见（审核者 <标识>）`（T1 写 `## 审查（审核者 <标识>）`）——
      合并提交的 `Review:` 从这里抄，是审核者的会话 id，不是审核提交号。 -->
