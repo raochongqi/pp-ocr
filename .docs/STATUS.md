@@ -213,3 +213,25 @@ Cause: null pointer dereference
 交付：源图 `.docs/design/app-icon/icon.svg`（用户提供）、生成器 `scripts/gen-app-icon.ps1`、说明与设计锁。
 **图标不进 git**：合并后在主干跑 `.scriptsgen-app-icon.ps1 -Install` 装回原位（已执行）；换机器/新克隆必须重跑，否则还是 Tauri 默认图标。
 遗留：macOS 打包未验；方形启动器被圆蒙版时四角约 2.4% 越界（圆蒙版由 `ic_launcher_round.png` 承担）；16 px 下「A」内孔消失（用户已接受）。
+
+## 2026-12-13T12:2x 进行中的三支（快照）
+
+| 任务 | 分支 / HEAD | 状态 |
+|---|---|---|
+| `safe-area` | `task/safe-area` `f925215` | 代码+文档完成，§2.8 四条全达成，已派审核者 `reviewer-safearea@2026-12-13T12:20+08:00`，等判定 |
+| `rotation-layout` | `task/rotation-layout` | 第 1 轮审核需修（P1×2/P2×2/P3×2）修到一半，补跑测试与 360×800 截图后复审 |
+| `fast-build` | `task/fast-build` | B 实现完成（`ocr-tauri.exe` 107→52.4 MB），第二次冷构建与 `debug info` 对照在测；安卓真机验证未做 |
+
+### safe-area 已验的结论（设备侧）
+emulator-5556 上 {三键,手势}×{竖,横} 四种组合 + 反向，主界面 5/5、设置浮层 5/5、相机取景 5/5 全 PASS；顶栏此前只让上边距，左右没让——这是用户所报横屏主题按钮落进导航栏的根因。
+
+### fast-build 关键更正（lead 判断有误）
+「构建期 zstd 压缩模型是干净编译大头」是错的：压缩只占 16.5 s。真正的大头是 ocr-tauri 自己的产物各存 55.8 MB 模型（实测带模型的是 3 个产物，不是 9 个）。用户已定「按 B 做」（模型改应用资源、不再 `include_bytes!`），验收改为双指标：干净构建 ≤ 1000 s + 构建期不再压模型且 exe ≤ 约 53 MB。
+
+## 2026-12-13 事故记录：worktree 依赖链接
+
+- 用 `mklink /J`（junction）把三个 worktree 的 `node_modules` 链到主仓；任何一次 `npm ci` 都会**穿透 junction 清空主仓那份**，当天坏了两次。
+- 其中一次是我（lead）为了「修复」直接 `Remove-Item node_modules\* + npm ci`，把部分损坏放大成 11 分钟全量重装，还抹掉了判断真凶的现场，并一度误问 owner 是否跑了 `npm ci`。
+- 技能 `references/roles/lead.md:137`、`phases.md:146`、`contracts.md:283`、`failure-modes.md:184` 早就写明「`Remove-Item -Recurse` 会跟随 junction 删到主仓」。
+- **已改**：三个 worktree 全部换成 `/D` 目录符号链接（实测：删链接不穿透，目标完好）。overlay 已同步（`8aacbf5`）。
+- 仍未查明：10:53 之后、10:57 之前是什么把 `node_modules` 弄坏的——没有证据，按「未查明」记。
