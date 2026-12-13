@@ -110,8 +110,8 @@ approved_quote: 「这设计得太丑了...用这个C:\Users\1\Downloads\ocr.svg
 6. 图标引用点三处：src-tauri/tauri.conf.json:29 的 bundle.icon 列了 5 个文件（32x32.png / 128x128.png / 128x128@2x.png / icon.icns / icon.ico）；Windows 资源由 src-tauri/build.rs:37 的 tauri_build::build() 读；安卓入口是 AndroidManifest.xml 第 11 行 android:icon 指向 @mipmap/ic_launcher。
 7. .gitignore 第 32–35 行覆盖 /src-tauri/icons/、/src-tauri/gen/android/app/src/main/res/mipmap-*/、res/drawable/ic_launcher_background.xml、res/drawable-v24/ic_launcher_foreground.xml。git check-ignore -v 实测：icons 与 mipmap 路径都是 IGNORED（mipmap-anydpi-v26/ic_launcher.xml 也被 mipmap-*/ 盖住），但 res/values/ic_launcher_background.xml 是 TRACKED。
 8. 安卓现状没有 mipmap-anydpi-v26/，也没有 res/values/ic_launcher_background.xml → 走 legacy 方形 PNG，ic_launcher_foreground.png 不被任何资源引用。
-9. 源图实测：730 字节，sha256 6237966d…，单条 path + 单个 fill="#107CEE"，width/height 声明 128、viewBox 1024。把它归一成 width/height 1024 再栅格化，512 px 输出边缘清晰、无 128 放大痕迹（与 Chrome 直接渲染源图比，256 px 的平均绝对差 0.06/255）。
-10. icon.icns 的条目顺序由编码器哈希表决定：连跑三次，条目集合相同、顺序各不相同（整文件 sha256 不同）。所以「可复现」只能按条目比，不能按整文件比。其余 30 个文件逐字节确定。
+9. 源图实测：730 字节，sha256 6237966d…，单条 path + 单个 fill="#107CEE"，width/height 声明 128、viewBox 1024。**实测声明尺寸不影响输出**：把 128 改成 1024 再生成，15 个桌面文件与 12 个 icns 条目逐字节相同（resvg 按 viewBox 栅格化）——所以脚本不碰尺寸声明，只换 fill。与 Chrome 直接渲染源图比，生成物 256 px 的平均绝对差 0.06/255（口径见 §2.4）。
+10. icon.icns 条目顺序：npx tauri icon **直接产出**的容器里，条目顺序由编码器哈希表决定（连跑三次三样，整文件 sha256 不同）；条目内容本身确定。生成器在拷贝前把条目按类型名排序并自检（重写后重新解析，条目数与内容必须一致），使 icon.icns 逐字节可复现——重跑一次生成，31 个文件（含 icns）全等。
 11. 16 px 实测：取景框四角保留，「A」的内孔消失、退化成实心三角；32 px 起「A」清晰可读。这是单份几何的固有代价，不是生成错误（见 1.7 第 5 条与证据 pixels.html）。
 12. manifest 模式（android_bg + android_fg 传 SVG）实测 exit 1：Failed to generate android icons: Error loading image → 若以后要走自适应图标，前景图得先给 PNG（未验证）。
 13. 截图手段实测：npx playwright screenshot 不可用（本机没装 chromium headless shell），改用系统 Chrome 的 --headless=new --screenshot。
@@ -152,7 +152,7 @@ approved_quote: 「这设计得太丑了...用这个C:\Users\1\Downloads\ocr.svg
 | # | 做什么（单元） | 动哪里 | 依赖 |
 |---|---|---|---|
 | 1 | 把用户源图逐字节拷进设计目录（sha256 不变） | .docs/design/app-icon/icon.svg | — |
-| 2 | 写生成器：读源图 → 按 -Ink 换 fill、归一尺寸 → npx tauri icon → 按清单拷 16 + 15 个文件 | scripts/gen-app-icon.ps1 | 1 |
+| 2 | 写生成器：读源图 → 按 -Ink 换 fill → npx tauri icon → 把 icon.icns 条目排序并自检 → 按清单拷 16 + 15 个文件 | scripts/gen-app-icon.ps1 | 1 |
 | 3 | 生成原色版与白墨版各一套 | .dsh-tmp/app-icon/gen/{107CEE,FFFFFF} | 2 |
 | 4 | 装原色版到工程原位 | src-tauri/icons/、res/mipmap-*/ | 3 |
 | 5 | 落证据：ICO 里 16/24/32/48/256 的真实像素、放大 8 倍、深浅底色各一版；源图渲染与生成物的像素差 | .dsh-tmp/app-icon/evidence/ | 4 |
@@ -162,7 +162,7 @@ approved_quote: 「这设计得太丑了...用这个C:\Users\1\Downloads\ocr.svg
 ### 1.6 容易错忘漏的地方
 
 - **tauri icon 的输出比现有集合多东西**：多一个 64x64.png；android 下还多 mipmap-anydpi-v26/ic_launcher.xml 与 values/ic_launcher_background.xml。整目录复制会改掉安卓 launcher 的渲染方式（legacy → adaptive），还会带进一个不被 .gitignore 覆盖的 XML（1.2 第 7 条）。脚本按清单逐文件拷，不整目录覆盖。
-- **icon.icns 每次顺序不同**（1.2 第 10 条）：用整文件 hash 验「可复现」会得到假红。
+- **icon.icns 的条目顺序必须自己管**（1.2 第 10 条）：CLI 直接产出的每次顺序都不同，用整文件 hash 验「可复现」会得到假红；脚本排序后才是确定的。改脚本时别把这一步弄丢。
 - **16 px 会丢「A」的内孔**（1.2 第 11 条）：这是单份几何的固有代价，交付里要把实际像素摆出来，不许只给大图。
 - **安卓圆裁**：ic_launcher_round.png 会被系统按圆形裁切，四角角标在圆形蒙版下会被切掉一截；源图四角本来就离边缘有距离，实测圆裁后仍在内切圆内。
 - **主源图不能有文字元素**：本任务源图是手绘路径，没有 text；若以后有人把「A」改成 font，跨机器渲染与 hash 都不可复现。
@@ -177,7 +177,7 @@ approved_quote: 「这设计得太丑了...用这个C:\Users\1\Downloads\ocr.svg
 | 1 | 桌面图标 16 个文件名与现有集合逐一相同，且 tauri.conf.json 声明的 5 个路径都存在 | [→ 用户原话 2026-12-13T09:55] | Get-ChildItem src-tauri/icons -Name 与 1.2 第 3 条清单 Compare-Object → 无输出；bundle.icon 五项逐个 Test-Path → 5 个 True | Windows + PowerShell 5.1+，在 worktree 根执行 | 用户 2026-12-13T10:2x |
 | 2 | icon.ico 内含 16 / 24 / 32 / 48 / 64 / 256 六个尺寸；icon.icns 首 4 字节为 icns 且大于 10 KB | [→ 用户原话 2026-12-13T09:55] | Pillow 读 Image.open(icon.ico).info['sizes'] → 含这六项；ReadAllBytes 前 4 字节转 ASCII → icns | Python 3 + Pillow（本机 bundled：C:\Users\1\.dsh\dsh-runtimes\dsh-primary-runtime\dependencies\python\python.exe） | 用户 2026-12-13T10:2x |
 | 3 | 安卓 15 个文件齐套，尺寸符合密度表（launcher 48/72/96/144/192，foreground 108/162/216/324/432） | [→ 用户原话 2026-12-13T09:55] | 列 res/mipmap-*/ 与 1.2 第 3 条清单比对 → 无差异；System.Drawing 输出每个 PNG 宽高与上表逐行相同 | 无需构建，文件在 worktree 内 | 用户 2026-12-13T10:2x |
-| 4 | 生成物可复现：按 README 的命令重跑到临时目录，31 个文件与交付件一致 | [→ 用户原话 2026-12-11T23:58（图标不进 git ⇒ 必须能重放）] | 照 README 跑一次，逐文件比：30 个 PNG/ICO 用 Get-FileHash 全等；icon.icns 按 ICNS 容器 12 个条目逐条比（**补充判定，2026-12-13 实测**：编码器条目顺序随机，整文件 hash 必然不同，见 1.2 第 10 条） | node_modules junction 可读、npx tauri icon 可用、同一份 icon.svg | 用户 2026-12-13T10:2x（第 4 条判定方式在实施中按上表补充，已上报） |
+| 4 | 生成物可复现：按 README 的命令重跑到临时目录，31 个文件与交付件一致 | [→ 用户原话 2026-12-11T23:58（图标不进 git ⇒ 必须能重放）] | 照 README 跑一次，逐文件比 Get-FileHash → 31/31 相同（icon.icns 的条目顺序由生成器排序固定，见 1.2 第 10 条） | node_modules junction 可读、npx tauri icon 可用、同一份 icon.svg | 用户 2026-12-13T10:2x |
 | 5 | 生成的图标与用户给的那版源图形态一致 | [→ 用户原话 2026-12-13T10:2x] | 源图渲染（Chrome）与生成物逐像素差：256 px 平均绝对差 ≤ 1/255、差异 >8/255 的像素占比 ≤ 1%；48/16 px 只允许栅格化器差异（mean ≤ 2/255）。另给审核者两张原图各看一遍 | 生成结果与渲染图落盘到 .dsh-tmp/app-icon/evidence/ | 用户 2026-12-13T10:2x |
 | 6 | 图标文件不进 git：git status --porcelain 为空，且 git check-ignore 命中 icons 与 mipmap 路径 | [→ 用户原话 2026-12-11T23:58] | 两条命令都跑：status 输出空（提交后）；check-ignore 对 src-tauri/icons/icon.ico 与 res/mipmap-mdpi/ic_launcher.png 都返回 0 | 在 worktree 根执行，提交完再跑 | 用户 2026-12-13T10:2x |
 | 7 | 设计锁三方一致：DESIGN.lock 的 sha256 等于源图实测值，approved_quote 是用户原话 | [→ 用户原话 2026-12-13T10:2x] | Get-FileHash 比 lock；check-alignment.ps1 加 --design-lock 跑出 exit 0 | 用户已给出源图与原话 | 用户 2026-12-13T10:2x |
@@ -211,7 +211,7 @@ approved_quote: 「这设计得太丑了...用这个C:\Users\1\Downloads\ocr.svg
 | .docs/design/app-icon/icon.svg:1 | 用户 2026-12-13 给的源图，逐字节拷入（730 B，sha256 6237966d…），设计锁锁的就是它 |
 | .docs/design/app-icon/DESIGN.lock:1 | 设计锁：源图 hash、viewBox 视口、覆盖范围、用户原话 |
 | .docs/design/app-icon/README.md:1 | 替换说明：一条命令生成并装回、两版墨色的取舍与对比度表、可复现性怎么比、已知坑 |
-| scripts/gen-app-icon.ps1:1 | 生成器 93 行：-Ink 换墨 / -Out 输出目录 / -Install 装回原位；按清单拷 16 + 15 个文件，不整目录覆盖 |
+| scripts/gen-app-icon.ps1:1 | 生成器 163 行：-Ink 换墨 / -Out 输出目录 / -Install 装回原位；icns 条目排序 + 自检；按清单拷 16 + 15 个文件，不整目录覆盖 |
 | .docs/tasks/app-icon.md:1 | §1 按 2026-12-13 拍板改写（外观：有 + 锁块 + 7 条验收）；§2 本节 |
 
 本地生成、**不进 git**（.gitignore 覆盖）：src-tauri/icons/ 16 个文件、src-tauri/gen/android/app/src/main/res/mipmap-{mdpi,hdpi,xhdpi,xxhdpi,xxxhdpi}/ 15 个文件。
@@ -223,9 +223,9 @@ approved_quote: 「这设计得太丑了...用这个C:\Users\1\Downloads\ocr.svg
 | 替代验证 | 守住什么 | 证据 |
 |---|---|---|
 | -Ink 换墨后位图真的变色 | 参数接线（不接线就等于白墨版还是蓝的） | 两条生成物 icon.png 不透明像素众数：默认 (16,124,238,255)，白墨 (255,255,255,255) |
-| 装回原位的文件 == 生成结果 | 装错目录 / 装旧文件 | 30 个文件与重生成结果逐字节相同，icon.icns 12 个条目相同（§2.8 第 4 条） |
+| 装回原位的文件 == 生成结果 | 装错目录 / 装旧文件 | 31 个文件与重生成结果逐字节相同（icon.icns 的条目已排序，见 1.2 第 10 条；§2.8 第 4 条） |
 | 文件名与工程引用一致 | 漏拷 / 多拷导致构建找不到图标 | Compare-Object 16/16 无差异；bundle.icon 五项 Test-Path 全 True（§2.8 第 1 条） |
-| 生成物与源图同形 | 栅格化跑偏（缩放裁切、颜色偏移） | 256 px 平均绝对差 0.06/255，差异 >8/255 的像素占 0.15%（§2.8 第 5 条） |
+| 生成物与源图同形 | 栅格化跑偏（缩放裁切、颜色偏移） | 256 px 平均绝对差 0.06/255、差异 >8/255 的像素占 0.15%（口径 A：合成到白底后按 RGB 算，见 §2.4；§2.8 第 5 条） |
 
 变异：没有新增测试，故不适用；上表第 1 行等价于对「-Ink 参数」做了一次变异（把颜色换掉，产物必须跟着变）。
 
@@ -260,8 +260,20 @@ scripts/gen-app-icon.ps1
 | 「A」的字形与比例 | 同上 | 同上 | 一致 |
 | 墨色 | #107CEE | 不透明像素众数 (16,124,238) | 一致 |
 | 边距与居中 | 源图几何 | 圆裁后四角仍在圆形蒙版内切区内 | 一致 |
-| 48 px 形态 | 48 px 渲染 | ICO 48 px 条目 | 一致（2.43% 像素差 >8，来自 Chrome 与 resvg 的栅格化差异） |
-| 16 px 形态 | 16 px 渲染（「A」内孔同样消失） | ICO 16 px 条目 | 一致（平均绝对差 0.81/255；两侧都退化成实心三角） |
+| 48 px 形态 | 48 px 渲染 | ICO 48 px 条目 | 一致（口径 A 0.50/255、>8 占 2.43%；口径 B 见下） |
+| 16 px 形态 | 16 px 渲染（「A」内孔同样消失） | ICO 16 px 条目 | 一致（口径 A 0.81/255；两侧都退化成实心三角） |
+
+**差值的两个口径**（源图是透明的，唯一有意义的是「它在某个底色上看起来怎样」）：
+
+| 口径 | 定义 | 256 px | 48 px | 16 px |
+|---|---|---|---|---|
+| A 白底 RGB（本节与 1.7 第 5 条采用） | 两张图各自按 alpha 合成到 #ffffff，比较 RGB 三通道的平均绝对差 | 0.06 | 0.50 | 0.81 |
+| B RGBA 直比（补充，供审计） | 不合成，直接比 RGBA 四通道的最大差 | 0.26 | 4.72 | 19.93 |
+| A 的「>8/255 像素占比」 | 平均通道差大于 8 的像素比例 | 0.15% | 2.43% | 1.17% |
+| B 的「>8/255 像素占比」 | 任一通道差大于 8 的像素比例 | 0.48% | 4.82% | 12.11% |
+| 墨迹覆盖率（alpha>128 的像素占比） | 设计件 / 实现 | 24.5% / 24.2% | 23.3% / 23.3% | 23.4% / 21.5% |
+
+B 在 16 px 上数值大，是因为 1 px 的取景框边与「A」的斜边在两种栅格化器下覆盖的亚像素不同：设计件多盖了约 1.9 个百分点的不透明/半透明像素，合成到白底后这 1.9% 的差被稀释成 A 口径的 0.81/255。审核者复核时若用 B 口径，会看到 19.93 与 12.11%——那是同一现象的不同读数，不是形态差异。
 
 截图（各自一张，供审核者分别看）：
 - 设计件渲染：.dsh-tmp/app-icon/evidence/design-256.png（另有 design-48.png、design-16.png）
@@ -278,7 +290,7 @@ scripts/gen-app-icon.ps1
 2. **接线**：用户能看到图标，靠的是 src-tauri/icons/icon.ico 存在——它由 src-tauri/build.rs:37 的 tauri_build::build() 读取，被 .docs/subagent-overlay.md「已知陷阱」记为「缺 icons 构建失败（tauri-build 找不到 icon.ico）」。本支没法实测这条（本机缺 5 个模型文件，构建会先在 build.rs 的模型打包处失败），只做了文件存在性与格式核对。
 3. **用例名 vs 断言**：无测试，不适用。
 4. **测试的价值**：无测试；§2.8 每一条都对应一个用户能看见的后果（图标不显示 / 尺寸错 / 换机后丢图 / 深浅容器看不见）。
-5. **注释 vs 事实**：README 与脚本里的数字都核过——16 / 15 / 31 个文件（Get-ChildItem 实测）、对比度四个值（按 WCAG 公式算，脚本见 .dsh-tmp 的临时脚本）、ICNS 12 个条目（容器解析）、ICO 6 个尺寸（Pillow）。README 里「30 个文件逐字节确定」由 30/30 实测支持。
+5. **注释 vs 事实**：README 与脚本里的数字都核过——16 / 15 / 31 个文件（Get-ChildItem 实测）、对比度四个值（按 WCAG 公式算，脚本见 .dsh-tmp 的临时脚本）、ICNS 12 个条目（容器解析）、ICO 6 个尺寸（Pillow）。README 里「31 个文件逐字节相同」由 31/31 实测支持。**第一轮漏核的一处已修**：脚本原注释说「把 128 声明归一成 1024，免得 resvg 先按 128 栅格化再放大会糊」，实测这步对输出毫无影响（删掉重跑，15 个桌面文件与 12 个 icns 条目逐字节相同），该步骤与注释一起删掉了（见 §4 F2）。
 6. **静默路径**：脚本失败都不静默——源图缺失 throw；npx 非 0 throw 并带退出码；生成集合缺文件 throw 并列出缺的名字；不带 -Install 时打印「已生成（未安装）」与目录；装完打印两个目标路径。用户不会遇到「跑完了但什么也没变」。
 7. **最薄弱的一处**：16 px 下「A」的内孔消失，图标退化成「框 + 实心三角」。这是「一份几何、全部尺寸」的固有代价，用户 2026-12-13 给的就是单份源图；要改善只能给小尺寸单独重绘（会违反 1.1 第 3 条「同一份几何」），需要用户拍板。
 8. **边界**：没把别的模块内部当自己的用（只写 gitignore 覆盖的两个图标目录）；没触发重构条件（1.4 已答不建）；没改任何落盘格式；新脚本用 PowerShell 5.1 兼容语法（无 ?? 、无三元），也没往 .dsh-tmp 之外写临时文件。
@@ -289,6 +301,7 @@ scripts/gen-app-icon.ps1
 - .gitignore 第 34–35 行忽略的 res/drawable/ic_launcher_background.xml 与 res/drawable-v24/ic_launcher_foreground.xml，在主仓 res/ 下并不存在（历史条目）。
 - tauri icon 每次还生成 ios/ 20 个文件；本工程没有 iOS 目标，脚本不拷。
 - res/mipmap-*/ic_launcher_foreground.png 仍不被任何资源引用（用户 2026-12-13 决定不做自适应图标，S1 不做）。
+- 方形版 ic_launcher.png 若被某些启动器套圆形蒙版，四角尖端的笔划约 2.4% 落在内切圆外（审核者复算：墨迹最远半径 98.3 / 内切圆 96，192 px 档）。本工程用 ic_launcher_round.png 承担圆蒙版场景，故不修；若以后做自适应图标，前景图要按 66/108 安全区重画。
 
 ### 2.7 收尾证据
 
@@ -308,8 +321,8 @@ $ git status --porcelain
 | 1 | 桌面图标 16 个文件名与现有集合逐一相同，且 tauri.conf.json 声明的 5 个路径都存在 | Compare-Object → "no difference (16/16)"；bundle.icon 五项 → 5 个 True | 达成 |
 | 2 | icon.ico 内含 16 / 24 / 32 / 48 / 64 / 256 六个尺寸；icon.icns 首 4 字节为 icns 且大于 10 KB | Pillow → [(16,16),(24,24),(32,32),(48,48),(64,64),(256,256)]；magic → icns，34,567 B | 达成 |
 | 3 | 安卓 15 个文件齐套，尺寸符合密度表 | 15 行输出逐行等于 48/72/96/144/192 与 108/162/216/324/432 | 达成 |
-| 4 | 生成物可复现：按 README 的命令重跑到临时目录，31 个文件一致 | 30/30 文件 sha256 相同；icon.icns 12/12 条目相同（order_same=False，符合 1.2 第 10 条）→ RESULT: PASS | 达成（判定方式按 1.7 第 4 条的补充说明执行） |
-| 5 | 生成的图标与源图形态一致 | 256 px：mean 0.06/255、>8 占比 0.15%；48 px：mean 0.50；16 px：mean 0.81 → 全部在阈值内 | 达成 |
+| 4 | 生成物可复现：按 README 的命令重跑到临时目录，31 个文件一致 | 重跑到 .dsh-tmp/app-icon/final → 「31 件逐字节比对：31 个文件，不一致 0 个 []」；icon.icns sha256 8a36ea82d242aa8d 两侧相同 | 达成 |
+| 5 | 生成的图标与源图形态一致 | 口径 A（白底 RGB）：256 px mean 0.06、>8 占 0.15%；48 px 0.50；16 px 0.81 —— 全部在阈值内。口径 B（RGBA 直比）另见 §2.4，16 px 为 19.93 / 12.11%，属同一现象的不同读数 | 达成 |
 | 6 | 图标文件不进 git：git status --porcelain 为空，且 git check-ignore 命中 | 提交后 status 为空；check-ignore 两条都返回命中 .gitignore:32 与 :33 | 达成 |
 | 7 | 设计锁三方一致 | check-alignment.ps1 --verify-refs --design-lock → exit 0，「✓ 设计锁一致：6237966d68af…」 | 达成 |
 
@@ -323,7 +336,65 @@ $ git status --porcelain
      合并提交的 `Review:` 从这里抄，是审核者的会话 id，不是审核提交号。
      审核者写下面各轮，逐条编号，四要素：位置 / repro / 期望 / 实际（+影响）。 -->
 
-### 3.1 第 1 轮
+### 3.1 第 1 轮（2026-12-13T10:36+08:00）
 
 ```
-F1(P0) <file:line> | repro: <命令/测试> | 期望: <…> | 实际: <…> | 影响: <用户会怎样>
+判定：需修
+P0：0   P1：1   P2：2   P3：2（不打回）
+
+已测：
+  C1 验收对账    过（§0 有完成判据；§1.7 七条四要素齐、每条被命令或图钉住；反查无静默扩范围——4 个新增文本文件都对得上需求 8/9）
+  C2 变异抽查    3 条：删换墨 replace → 白墨版变回 #107CEE（红）；$desktop 列表写错名 → exit 1 抛「生成的集合缺文件」（红）；删 width/height 归一 → 30 个生成物与交付件逐字节相同（不是红，暴露 F2）。三次 git checkout 后 git status --porcelain -- scripts/gen-app-icon.ps1 均为空
+  C3 接线        -Ink "#FF0000" 生成物不透明像素众数 (255,0,0)；bundle.icon 五项按 src-tauri 相对路径 Test-Path 全 True；src-tauri/build.rs:37 的 tauri_build::build() 与 AndroidManifest:11 @mipmap/ic_launcher 都在
+  C4 静默路径    五条路径读过且实跑：不带 -Install 打印目录、列表缺文件列出名字、npx 非 0 带退出码 throw、源图缺失 throw、装完打印两个目标
+  C5 话术核对    16/15/31、ICO 六尺寸、ICNS 12 条目 34,567 B、30/30 可复现、对比度四值、ios 20 个、index.html favicon 全部核到；核不到的是 F2
+  C6 复跑门禁    check-alignment.ps1 --verify-refs --design-lock → exit 0（三条 ✓）；本支无 .ts/.tsx/.rs 改动，前端与 Rust 门禁不适用
+  C7 真机截图    evidence/ 里 design-*、real-*-{16,24,32,48,256}、zoom8-*、pixels.html 齐；256 的差值与安卓尺寸我独立复算过
+  D1 设计一致    分别打开 design-256.png 与 real-107CEE-256.png、ICO 16/48 条目放大 8 倍（.dsh-tmp/app-icon/review-r1/cmp-16.png）、深浅容器合成图。几何与 #107CEE 一致，16 px「A」内孔两侧同样消失；差异只出在 F3 的口径
+  C8 模块边界    「不建」成立：无跨模块 import、无签名变化，31 个文件名与现状同名，落盘格式未动，补丁计数 0
+
+最重的一条：§1.7 第 4 条的判定方式在用户批准后被改成「icns 按条目比」，拍板栏仍是旧口径的时间戳，缺用户那一句确认。
+修完回看：①第 4 条的确认写进拍板栏与 §5；②§2.4 / §2.8 的差值口径。
+```
+
+#### findings
+
+F1(P1) .docs/tasks/app-icon.md §1.7 第 4 条 | repro: 独立重跑生成器到 .dsh-tmp/app-icon/review-r1/repro（逐文件 sha256 + ICNS 容器解析） | 期望: 验收口径变更由用户提出并拍板 | 实际: 原口径「31 个文件与交付件一致」实测永远红——同一份源图连跑两次，30 个非 icns 文件逐字节相同，icon.icns 12 个条目内容相同、顺序不同、整文件 sha256 不同；判定方式被改成「按条目比」并写进表格，但拍板栏仍是 10:2x 那次（批的是整文件全等），「已上报」只有声明，没有用户的字或 lead 的裁定 | 影响: 验收授权链断——用户以为自己批的是「31 个文件全等」，实际执行的是别的一条；不解决，§2.8「7/7 达成」里第 4 条就没有有效授权。
+
+F2(P2) scripts/gen-app-icon.ps1:27-28 | repro: 删掉 32-33 行的 width/height 归一，按同参数重跑（.dsh-tmp/app-icon/review-r1/mut2/raw） | 期望: 注释里「免得 resvg 先按 128 栅格化再放大会糊」成立 | 实际: 30 个生成物与交付件逐字节相同，归一化对输出没有任何影响，理由不成立；§2.5 第 5 条「README 与脚本里的数字都核过」没有覆盖这句 | 影响: 下一个人照注释理解生成链路，会以为漏掉这一步就会糊，也就看不出这步其实可以删。
+
+F3(P2) .docs/tasks/app-icon.md §2.4 表末行、§2.8 第 5 条 | repro: 同一对图两种口径（owner 的 .dsh-tmp/app-icon/tools/compare.py 与我按 RGBA 直比） | 期望: 「平均绝对差」写明口径 | 实际: 报出的 16 px 0.81 / 48 px 0.50 是「两张图各自压到白底后按 RGB 算」；按 RGBA 逐像素直比是 16 px mean 9.61/255、8.2% 像素差 >8（ink 覆盖率 38.3% vs 32.8%）、48 px 2.16/255。形态结论我认可（两侧同样退化成实心三角），但数字换一种读法就超过 §1.7 第 5 条给的 2/255 | 影响: 验收数字换人复核会红，无法审计。
+
+F4(P3，不打回) .dsh-tmp/app-icon/evidence/pixels.html | repro: 合并后 worktree 清理 | 期望: 需求第 9 条「16/24/32 真实像素随交付给出」在交付后仍看得见 | 实际: 唯一一份真实像素总览落在 .dsh-tmp，随 worktree 消失 | 影响: 用户以后看不到 16 px 到底长什么样，只能自己重跑脚本。交付消息里附上三张图即可，不必改文件。
+
+F5(P3，不打回) .docs/tasks/app-icon.md §3.1 | repro: 读文件 | 期望: 审核者这一节空着等审核者写 | 实际: owner 预填了「### 3.1 第 1 轮」和一行 F1(P0) 模板 | 影响: 占位块会被误读成已有一条 P0；本轮已由我替换，无实质影响。
+
+#### 复算证据（都在 worktree 内，未改任何产物）
+
+- 30 个二进制文件（16 桌面 + 15 安卓，除 icns）与独立重跑结果 sha256 全等；icon.icns magic=icns、34,567 B、12 条目（ic07–ic14、il32、is32、l8mk、s8mk），与重跑结果条目内容相同、顺序不同 → 印证 1.2 第 10 条。
+- ICO：Pillow 读出 [(16,16),(24,24),(32,32),(48,48),(64,64),(256,256)]。
+- 安卓 15 个尺寸逐行等于 48/72/96/144/192 与 108/162/216/324/432。
+- bundle.icon 五项（src-tauri 相对）全 True；16 个文件名与主仓 F:\programing\ocr2\src-tauri\icons 集合 Compare-Object 无差异。
+- git status --porcelain 空；git check-ignore 命中 .gitignore:32 / :33；mipmap-anydpi-v26 与 values/ic_launcher_background.xml 都不存在。
+- 源图：icon.svg 与用户 C:\Users\1\Downloads\ocr.svg 逐字节相同（730 B，sha256 6237966d…），与 DESIGN.lock 一致；check-alignment exit 0。
+- 对比度复算 4.09 / 3.68 / 3.99 / 4.59（#107CEE 对 #ffffff / #f3f3f3 / #202020 / #121212），白墨 1.00 / 1.11 / 16.29 / 18.73，与 README 表一致。
+- 形态：design-256 与 128x128@2x.png 白底 RGB 差 0.077/255、>8 占 0.101%（owner 报 0.06 / 0.15%，同法复算得同值）。
+- 安卓方形 ic_launcher.png 墨迹最远半径 98.3 / 内切圆 96（192 px），ic_launcher_round.png 88.7 → §1.6「圆裁后仍在圆内」对 round 版成立；方形版若被套圆形蒙版，四角尖端约 2.4% 越界，属需求变更范围，先记着。
+
+---
+
+## §4 修复记录
+
+### 4.1 第 1 轮回应（2026-12-13T10:4x）
+
+| # | 判定 | 改了什么 | 钉住它的证据 |
+|---|---|---|---|
+| F1(P1) | 成立，按「不改验收口径」修 | 第 4 条**恢复成用户批准的原话**（31 个文件与交付件一致，整文件比），不再有任何补充判定；让这条成立的工作放进生成器：拷贝前把 icon.icns 的容器条目按类型名排序，并自检（重写后重新解析、条目数与内容必须与排序前一致）。§1.7 第 4 条的判定方式与拍板栏保持 2026-12-13T10:2x 不动 | 两次独立生成（.dsh-tmp/app-icon/can5、can6）32/32 文件字节相同、icns 相同；装回原位后与重生成比对「31 个文件，不一致 0 个」；icon.icns 仍 34,567 B、12 条目、Pillow 可解析出 10 档图像尺寸 |
+| F2(P2) | 成立 | 删掉 width/height 归一那两行与那句注释；事实写进 1.2 第 9 条（声明 128 不影响输出，实测删掉后逐字节相同）；脚本注释改成只讲换 fill | 1.2 第 9 条；README「脚本做的事」同步删掉该步 |
+| F3(P2) | 成立 | §2.4 增加「差值的两个口径」表：A 白底 RGB（1.7 第 5 条采用）与 B RGBA 直比，两列都给出 256/48/16 的值与「>8」占比，并给出墨迹覆盖率；§2.8 第 5 条标明朝的是口径 A | §2.4 表；复算脚本 .dsh-tmp/app-icon/tools/compare2.py |
+| F4(P3) | 接受，不改文件 | 交付消息里直接给 16/24/32 的真实像素路径与说明；README 已写「过程证据随 worktree 消失，长期留存靠重跑脚本」 | 交付报告正文 |
+| F5(P3) | 已由审核者处理 | 无动作 | §3.1 |
+
+**F1 的返工过程（如实记）**：排序实现第一版把「长度」写在「类型」前面，Pillow 打不开该文件；第二版自检里 `Read-BeUInt32 $check 4 -ne $out.Count` 被 PowerShell 当成三个位置参数，自检误报长度不符。两次都是先跑起来才暴露，靠「写完自检 + 用 Pillow 反读」抓到并修掉；现在的版本连跑两次产物逐字节相同，且自检通过。
+
+**修复后重跑**：§2.8 七条全部重跑（不是只跑改动的几条），结果见 §2.8；`check-alignment.ps1 --verify-refs --design-lock` 仍 exit 0。

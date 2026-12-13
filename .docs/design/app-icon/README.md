@@ -22,7 +22,7 @@
 
 只生成不安装：` .\scripts\gen-app-icon.ps1 `，产物在 `.dsh-tmp/app-icon/gen/107CEE/raw`。
 
-脚本做的事：读 `icon.svg` → 按 `-Ink` 换 `fill`、把声明的 128 尺寸归一成 1024 → 调 `npx tauri icon` →
+脚本做的事：读 `icon.svg` → 按 `-Ink` 换 `fill` → 调 `npx tauri icon` → 把 `icon.icns` 的条目排序（见「已知」）→
 只拷与工程同名的 16 个桌面文件与 15 个安卓文件（`tauri icon` 多产的 `64x64.png`、`mipmap-anydpi-v26/ic_launcher.xml`、
 `values/ic_launcher_background.xml` 一概不要，避免改动安卓资源结构与引入未忽略的文件）。
 
@@ -60,39 +60,30 @@ python -c "from PIL import Image; print(sorted(Image.open(r'src-tauri/icons/icon
 git status --porcelain      # 不应出现 src-tauri/icons 或 res/mipmap-*
 ```
 
-### 可复现性怎么比（icns 不能比整文件）
+### 可复现性：重跑一次，31 个文件逐字节相同
 
 ```powershell
 .\scripts\gen-app-icon.ps1 -Out .dsh-tmp\app-icon\repro      # 重新生成到临时目录
 ```
 
 ```python
-import hashlib, struct, pathlib
+import hashlib, pathlib
 repo = pathlib.Path(".")                      # 仓库根
 raw  = repo / ".dsh-tmp/app-icon/repro/raw"
-sha  = lambda b: hashlib.sha256(b).hexdigest()
-bad = []
-for p in sorted((repo / "src-tauri/icons").iterdir()) + sorted((repo / "src-tauri/gen/android/app/src/main/res").glob("mipmap-*/*.png")):
-    if p.name.endswith(".icns"):              # icns 按条目比，见下
-        continue
-    if sha(p.read_bytes()) != sha((raw / p.name if p.parent.name == "icons" else raw / "android" / p.parent.name / p.name).read_bytes()):
-        bad.append(str(p))
-def entries(path):
-    b = path.read_bytes(); total = struct.unpack(">I", b[4:8])[0]; i, out = 8, {}
-    while i < total:
-        typ = b[i:i+4].decode(); ln = struct.unpack(">I", b[i+4:i+8])[0]
-        out[typ] = sha(b[i+8:i+ln]); i += ln
-    return out
-print("bad:", bad, "| icns entries equal:", entries(repo / "src-tauri/icons/icon.icns") == entries(raw / "icon.icns"))
+sha  = lambda p: hashlib.sha256(p.read_bytes()).hexdigest()
+pairs = [(p, raw / p.name) for p in sorted((repo / "src-tauri/icons").iterdir())]
+for d in sorted((repo / "src-tauri/gen/android/app/src/main/res").glob("mipmap-*")):
+    pairs += [(p, raw / "android" / d.name / p.name) for p in sorted(d.glob("*.png"))]
+print("不一致:", [a.name for a, b in pairs if sha(a) != sha(b)], "共", len(pairs), "个")
 ```
 
-预期：`bad: [] | icns entries equal: True`。
+预期：`不一致: [] 共 31 个`。整文件比就够——`icon.icns` 的容器条目已由脚本排序，不再随运行变化。
 
 ## 已知
 
-- `npx tauri icon` 生成的 `icon.icns` **每次条目顺序不同**（编码器用哈希表），整文件 sha256 会变、内容不变。
-  要比对可复现性就按 ICNS 容器逐条目比（12 条：`ic07`–`ic14`、`il32`、`is32`、`l8mk`、`s8mk`），不要比整文件。
-- 除 `icon.icns` 之外的 30 个文件是逐字节确定的，重生成后 sha256 相同。
+- `npx tauri icon` **直接产出**的 `icon.icns` 每次条目顺序都不同（编码器内部用哈希表迭代），整文件 sha256 随之变化。
+  脚本在拷文件之前把容器条目按类型名排序并自检（12 条：`ic07`–`ic14`、`il32`、`is32`、`l8mk`、`s8mk`），
+  所以**走脚本**可复现；绕过脚本直接调 CLI，就不要拿整文件 hash 判等。
 - macOS 的 `.icns` 只验过格式，本机没有 macOS，没打过包。
 - 安卓走的是 legacy 方形 PNG（工程里没有 `mipmap-anydpi-v26/`）。用户 2026-12-13 决定不做自适应图标；
   `ic_launcher_foreground.png` 因此仍不被任何资源引用，但按「同名同密度」的替换口径照样生成。
