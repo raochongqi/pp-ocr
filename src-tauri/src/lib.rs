@@ -41,6 +41,7 @@ impl LayoutState {
      * @param app 应用句柄
      */
     pub fn warmup(&self, _app: &tauri::AppHandle) {
+        let started = std::time::Instant::now();
         self.set_phase(LayoutPhase::Loading);
         let raw = match zstd::decode_all(std::io::Cursor::new(LAYOUT_BUNDLED)) {
             Ok(raw) => raw,
@@ -56,6 +57,7 @@ impl LayoutState {
                     *guard = Some(model);
                 }
                 self.set_phase(LayoutPhase::Ready);
+                eprintln!("[版面] 就绪 用时 {}", models::fmt_duration(started.elapsed()));
             }
             Err(e) => {
                 eprintln!("版面模型加载失败：{e}");
@@ -100,22 +102,39 @@ impl LayoutState {
     }
 }
 
-/// 模型准备状态：识别引擎与版面模型是否都已就绪。
-#[derive(serde::Serialize, Clone, Copy)]
+/// 模型准备状态：识别引擎的阶段与版面模型阶段。
+#[derive(serde::Serialize, Clone)]
 pub struct AppPhase {
-    /// 识别引擎（标准模型）是否就绪
-    pub ocr: bool,
+    /// 识别引擎阶段：idle / loading / ready / failed
+    pub ocr: &'static str,
+    /// 加载失败的原因（只有 ocr 为 failed 时有值），界面直接显示这一句
+    pub ocr_error: Option<String>,
     /// 版面模型阶段
     pub layout: LayoutPhase,
 }
 
-/// 查询模型准备状态，供界面显示「加载模型中 / 离线」。
+/// 查询模型准备状态，供界面显示「加载模型中 / 加载失败 / 离线」。
+///
+/// 只读阶段快照，不碰引擎锁：这个命令跑在主线程上，绝不能被一轮加载或推理挡住。
 #[tauri::command]
 fn app_phase(ocr: tauri::State<'_, OcrState>, layout: tauri::State<'_, LayoutState>, model: String) -> AppPhase {
+    let phase = ocr.phase(ModelKind::from_str(&model));
     AppPhase {
-        ocr: ocr.is_ready(ModelKind::from_str(&model)),
+        ocr: phase.as_str(),
+        ocr_error: phase.error().map(str::to_string),
         layout: layout.phase(),
     }
+}
+
+/// 让后端按前端当前选的档位准备识别引擎（可能要解压落盘并建图，几秒级）。
+///
+/// 异步命令：跑在异步运行时上，不占主线程，界面照常可交互；进度由前端轮询 app_phase。
+/// 失败时返回可读原因，同时阶段置为 failed，两条路都能让用户看到。
+#[tauri::command]
+async fn warmup_model(app: tauri::AppHandle, state: tauri::State<'_, OcrState>, model: String) -> Result<(), String> {
+    let kind = ModelKind::from_str(&model);
+    let data = app_data(&app);
+    state.ensure(kind, data.as_deref())
 }
 
 /// 应用数据目录（Android 上是私有目录）。
@@ -576,12 +595,8 @@ pub fn run() {
                 let state = for_layout.state::<LayoutState>();
                 state.warmup(&for_layout);
             });
-            let for_ocr = app.handle().clone();
-            std::thread::spawn(move || {
-                let state = for_ocr.state::<OcrState>();
-                let data = app_data(&for_ocr);
-                state.warmup(ModelKind::Tiny, data.as_deref());
-            });
+            // 识别引擎不在这里预热：用哪一档由前端在挂载时用 warmup_model 说明，
+            // 后端不再假定「启动即轻量」——否则保存的是标准档时，界面永远等不到就绪。
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -589,6 +604,7 @@ pub fn run() {
             recognize,
             recognize_data_url,
             app_phase,
+            warmup_model,
             set_system_bars,
             set_back_consumable,
             system_insets

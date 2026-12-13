@@ -62,7 +62,10 @@ export default function App() {
   const [model, setModel] = useState<ipc.ModelKind>(() => (window.localStorage.getItem("ppocr.model") === "small" ? "small" : "tiny"));
   const [layoutOn, setLayoutOn] = useState(() => window.localStorage.getItem("ppocr.layout") !== "off");
   const [layoutPhase, setLayoutPhase] = useState<"loading" | "ready" | "off">("loading");
-  const [ocrReady, setOcrReady] = useState(false);
+  /** 识别引擎的准备阶段：idle / loading / ready / failed */
+  const [ocrPhase, setOcrPhase] = useState<ipc.OcrPhase>("idle");
+  /** 重试计数：失败后再点一次当前档位会 +1，用来重新发起加载与轮询 */
+  const [loadAttempt, setLoadAttempt] = useState(0);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [cameraOpen, setCameraOpen] = useState(false);
   const [dropOver, setDropOver] = useState(false);
@@ -178,7 +181,7 @@ export default function App() {
   // 记住两项设置
   useEffect(() => {
     window.localStorage.setItem("ppocr.model", model);
-    setOcrReady(false);
+    setOcrPhase("idle");
   }, [model]);
 
   useEffect(() => {
@@ -187,31 +190,76 @@ export default function App() {
     setView(layoutOn ? "para" : "line");
   }, [layoutOn]);
 
-  // 版面模型在后台准备，界面轮询状态
+  // 切档/挂载：先让后端按目标档开始加载，等这次请求落定之后才开始轮询。
+  //
+  // 轮询不能与请求挤在同一个 tick 上：app_phase 是同步命令、就地执行，warmup_model 要等
+  // 异步运行时调度，所以第一次轮询很容易读到上一轮的 failed，然后把自己停死——
+  // 后端随后就绪也没人再问（真机复现过：点「重试」后端已就绪，界面仍停在失败态）。
+  //
+  // 兜底：请求迟迟不回也要开始轮询，否则又变回「永远加载中」。
   useEffect(() => {
     if (!ipc.isTauri()) {
       setLayoutPhase("off");
       return;
     }
     let stopped = false;
+    let started = false;
+    let poll: number | undefined;
+
     const tick = async () => {
+      if (stopped) return;
       try {
         const phase = await ipc.appPhase(model);
         if (stopped) return;
-        setOcrReady(phase.ocr);
+        setOcrPhase(phase.ocr);
         setLayoutPhase(phase.layout);
-        if (!phase.ocr || (layoutOn && phase.layout === "loading")) window.setTimeout(tick, 600);
+        // 失败是终态：轮询到此为止，把原因摆出来等用户重试
+        if (phase.ocr === "failed") {
+          setError(phase.ocr_error || "模型加载失败");
+          return;
+        }
+        if (phase.ocr !== "ready" || (layoutOn && phase.layout === "loading")) poll = window.setTimeout(tick, 600);
       } catch {
-        if (!stopped) setLayoutPhase("off");
+        // 问不到状态也要给出终止态：静默停轮询会让界面永远停在「加载中」
+        if (!stopped) {
+          setOcrPhase("failed");
+          setError("读取模型状态失败，请重试");
+        }
       }
     };
-    void tick();
+
+    const start = () => {
+      if (started || stopped) return;
+      started = true;
+      void tick();
+    };
+
+    const fallback = window.setTimeout(start, 5000);
+    void ipc
+      .warmupModel(model)
+      .catch(() => {
+        // 原因由 appPhase 的 ocr_error 带回界面，这里只负责别留未处理的拒绝
+      })
+      .finally(() => {
+        window.clearTimeout(fallback);
+        start();
+      });
+
     return () => {
       stopped = true;
+      window.clearTimeout(fallback);
+      if (poll !== undefined) window.clearTimeout(poll);
     };
-  }, [model, layoutOn]);
+  }, [model, layoutOn, loadAttempt]);
 
-  const loading = ipc.isTauri() ? !ocrReady || (layoutOn && layoutPhase === "loading") : false;
+  /** 浏览器里没有后端，按就绪处理（演示数据不等人） */
+  const modelPhase: ipc.OcrPhase = ipc.isTauri() ? ocrPhase : "ready";
+  const layoutLoading = layoutOn && layoutPhase === "loading";
+  /** 版面还在准备时顶栏仍说「加载模型中」，与状态点的呼吸保持一致（旧行为） */
+  const statusPhase: ipc.OcrPhase = modelPhase === "failed" ? "failed" : layoutLoading ? "loading" : modelPhase;
+  // 失败是终态、轮询也停了：别让状态点还在呼吸（否则看起来像还在加载）
+  const loading =
+    modelPhase === "idle" || modelPhase === "loading" || (layoutLoading && modelPhase !== "failed");
   const running = screen === "running";
 
   /** 回选择器（T5）：清结果与选择态，图片保留 */
@@ -392,9 +440,22 @@ export default function App() {
     writeStoredMode(window.localStorage, next);
   }, [themeMode]);
 
-  const changeModel = useCallback((next: ipc.ModelKind) => {
-    // 同档位连点不重复重建引擎（设计稿 §5.8）
-    setModel((current) => (current === next ? current : next));
+  const changeModel = useCallback(
+    (next: ipc.ModelKind) => {
+      // 同档位连点不重复重建引擎（设计稿 §5.8）：段控本来就不会把同值再报一次
+      if (next === model) return;
+      setError("");
+      setModel(next);
+    },
+    [model],
+  );
+
+  /** 重试一次模型加载：失败后由错误条上的「重试」触发 */
+  const retryModel = useCallback(() => {
+    setError("");
+    // 先把本地阶段拨回加载中，避免重试期间界面还挂着上一轮的失败
+    setOcrPhase("loading");
+    setLoadAttempt((n) => n + 1);
   }, []);
 
   /** 返回键 / Esc 共用：先关最上层浮层，再看结果与页签，都没有就交还系统（用户 2026-12-12T15:18） */
@@ -590,7 +651,7 @@ export default function App() {
         sx={{ height: "100vh", display: "flex", flexDirection: "column", overflow: "hidden", bgcolor: "background.default" }}
       >
         <TopBar
-          status={statusText(!loading, running)}
+          status={statusText(statusPhase, running)}
           loading={loading}
           running={running}
           dark={themeMode === "dark"}
@@ -602,7 +663,12 @@ export default function App() {
             setSettingsOpen(true);
           }}
         />
-        <ErrorBar message={error} onClose={() => setError("")} topBarH={layout.topBarH} />
+        <ErrorBar
+          message={error}
+          onClose={() => setError("")}
+          action={modelPhase === "failed" ? { label: "重试", onClick: retryModel } : undefined}
+          topBarH={layout.topBarH}
+        />
         <Box
           data-testid="content"
           sx={{

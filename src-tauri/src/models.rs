@@ -1,6 +1,7 @@
 //! 模型：轻量 / 标准两档 OCR 模型，构建期压缩、运行时解压，离线可用。
 
 use std::path::{Path, PathBuf};
+use std::time::{Duration, Instant};
 
 /// 模型档位。
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -81,18 +82,38 @@ fn expected_size(name: &str) -> Option<u64> {
     })
 }
 
+/// 把耗时写成一句人话：1 秒以上用秒，否则用毫秒。
+pub(crate) fn fmt_duration(spent: Duration) -> String {
+    if spent.as_secs_f64() >= 1.0 {
+        format!("{:.1}s", spent.as_secs_f64())
+    } else {
+        format!("{}ms", spent.as_millis())
+    }
+}
+
+/// 把字节数写成 MB（一位小数）。
+pub(crate) fn fmt_size(bytes: u64) -> String {
+    format!("{:.1}MB", bytes as f64 / (1024.0 * 1024.0))
+}
+
 /**
  * 把内置模型解压到应用数据目录，已存在且大小正确则跳过。
  *
  * ONNX Runtime 需要真实文件路径，而打包资源在 Android 上不是文件，所以先落盘。
+ *
+ * 失败要带上是哪一步、哪个文件：这一句会一路显示到界面上的错误条里。
  *
  * @param app_data 应用数据目录
  * @param kind 模型档位
  * @returns 三个模型文件路径
  */
 pub fn ensure_bundled(app_data: &Path, kind: ModelKind) -> Result<ModelFiles, String> {
+    let started = Instant::now();
     let dir = app_data.join("models").join(kind.dir_name());
-    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    // 错误文案会被顶到界面错误条上，一项一行；长绝对路径会把真正原因挤出可视区
+    std::fs::create_dir_all(&dir).map_err(|e| format!("模型目录不可写：{e}"))?;
+
+    let mut written: Vec<String> = Vec::new();
     for (name, blob) in kind.packed() {
         let dest = dir.join(name);
         let manifest_name = format!("{}_{}", kind.dir_name(), name);
@@ -102,12 +123,18 @@ pub fn ensure_bundled(app_data: &Path, kind: ModelKind) -> Result<ModelFiles, St
         }
         let raw = zstd::decode_all(std::io::Cursor::new(blob))
             .map_err(|e| format!("解压 {manifest_name} 失败：{e}"))?;
-        std::fs::write(&dest, raw).map_err(|e| e.to_string())?;
+        std::fs::write(&dest, &raw).map_err(|e| format!("写 {name} 失败：{e}"))?;
+        written.push(format!("{name} {}", fmt_size(raw.len() as u64)));
     }
     let dict = dir.join("dict.bin");
     if !dict.exists() {
-        std::fs::write(&dict, kind.dict_bytes()).map_err(|e| e.to_string())?;
+        let bytes = kind.dict_bytes();
+        std::fs::write(&dict, bytes).map_err(|e| format!("写 dict.bin 失败：{e}"))?;
+        written.push(format!("dict.bin {}", fmt_size(bytes.len() as u64)));
     }
+
+    let what = if written.is_empty() { "已在盘上".to_string() } else { written.join(" / ") };
+    eprintln!("[模型] {} 落盘：{what}，用时 {}", kind.label(), fmt_duration(started.elapsed()));
     Ok(files_at(&dir))
 }
 

@@ -36,12 +36,21 @@ export type Region = { order: number; class: string; x: number; y: number; w: nu
 /** 后端回包：recognize_data_url 的完整结果 */
 export type RecognizeOut = { image: PickedImage; result: OcrResult; regions: Region[] };
 
+/**
+ * 识别引擎的准备阶段。
+ *
+ * 三态必须能分开：「还在加载」与「加载失败」共用一句话时，用户永远不知道
+ * 切档到底成没成功。
+ */
+export type OcrPhase = "idle" | "loading" | "ready" | "failed";
+
 /** 后端回包：模型准备状态 */
-export type AppPhase = { ocr: boolean; layout: "loading" | "ready" | "off" };
+export type AppPhase = { ocr: OcrPhase; ocr_error: string | null; layout: "loading" | "ready" | "off" };
 
 /** 前端会调用的后端命令名（与 src-tauri/src/lib.rs 的 generate_handler! 一一对应） */
 export const COMMANDS = {
   appPhase: "app_phase",
+  warmupModel: "warmup_model",
   recognizeDataUrl: "recognize_data_url",
   setSystemBars: "set_system_bars",
   setBackConsumable: "set_back_consumable",
@@ -61,6 +70,17 @@ export function isTauri(): boolean {
  */
 export function appPhase(model: ModelKind): Promise<AppPhase> {
   return tauriInvoke<AppPhase>(COMMANDS.appPhase, { model });
+}
+
+/**
+ * 让后端按指定档位准备识别引擎。
+ *
+ * 加载本身可能几秒级，进度用 appPhase 轮询；失败时 Promise reject，原因可读。
+ *
+ * @param model 目标档位
+ */
+export function warmupModel(model: ModelKind): Promise<void> {
+  return tauriInvoke<void>(COMMANDS.warmupModel, { model });
 }
 
 /**

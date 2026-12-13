@@ -13,6 +13,7 @@ const backend = vi.hoisted(() => ({
   readClipboardImage: vi.fn(),
   pickImageAsDataUrl: vi.fn(),
   appPhase: vi.fn(),
+  warmupModel: vi.fn(),
   setSystemBars: vi.fn(),
   setBackConsumable: vi.fn(),
   systemInsets: vi.fn(),
@@ -31,6 +32,7 @@ vi.mock("../ipc", async (importOriginal) => {
     readClipboardImage: backend.readClipboardImage,
     pickImageAsDataUrl: backend.pickImageAsDataUrl,
     appPhase: backend.appPhase,
+    warmupModel: backend.warmupModel,
     recognizeDataUrl: backend.recognize,
     setSystemBars: backend.setSystemBars,
     setBackConsumable: backend.setBackConsumable,
@@ -57,7 +59,8 @@ export function resetBackend() {
   backend.writeClipboard.mockResolvedValue(undefined);
   backend.readClipboardImage.mockResolvedValue(null);
   backend.pickImageAsDataUrl.mockResolvedValue(null);
-  backend.appPhase.mockResolvedValue({ ocr: true, layout: "ready" });
+  backend.appPhase.mockResolvedValue({ ocr: "ready", ocr_error: null, layout: "ready" });
+  backend.warmupModel.mockResolvedValue(undefined);
   backend.setSystemBars.mockResolvedValue(undefined);
   backend.setBackConsumable.mockResolvedValue(undefined);
   backend.systemInsets.mockResolvedValue({ top: 0, bottom: 0, left: 0, right: 0 });

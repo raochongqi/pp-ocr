@@ -62,11 +62,17 @@ describe("copyPayload", () => {
 
 describe("statusText", () => {
   it("模型没就绪时显示加载中", () => {
-    expect(statusText(false, false)).toBe("加载模型中");
+    expect(statusText("loading", false)).toBe("加载模型中");
+    expect(statusText("idle", false)).toBe("加载模型中");
   });
 
   it("就绪后按识别状态显示", () => {
-    expect(statusText(true, true)).toBe("识别中");
-    expect(statusText(true, false)).toBe("离线");
+    expect(statusText("ready", true)).toBe("识别中");
+    expect(statusText("ready", false)).toBe("离线");
+  });
+
+  it("加载失败有自己的文案，不混进「加载模型中」", () => {
+    expect(statusText("failed", false)).toBe("模型加载失败");
+    expect(statusText("failed", true)).toBe("模型加载失败");
   });
 });

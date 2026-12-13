@@ -14,6 +14,7 @@ import {
   recognizeDataUrl,
   setSystemBars,
   systemInsets,
+  warmupModel,
   writeClipboard,
 } from "./ipc";
 
@@ -29,10 +30,16 @@ const readImageMock = vi.mocked(clipboardReadImage);
 const writeTextMock = vi.mocked(clipboardWriteText);
 
 describe("命令调用形状（接缝：前端 → 后端）", () => {
-  it("app_phase 传 model", async () => {
-    invokeMock.mockResolvedValue({ ocr: true, layout: "ready" });
-    await expect(appPhase("small")).resolves.toEqual({ ocr: true, layout: "ready" });
+  it("app_phase 传 model，带回阶段与失败原因", async () => {
+    invokeMock.mockResolvedValue({ ocr: "ready", ocr_error: null, layout: "ready" });
+    await expect(appPhase("small")).resolves.toEqual({ ocr: "ready", ocr_error: null, layout: "ready" });
     expect(invokeMock).toHaveBeenCalledWith("app_phase", { model: "small" });
+  });
+
+  it("warmup_model 传 model，让后端真的去准备这一档", async () => {
+    invokeMock.mockResolvedValue(null);
+    await warmupModel("small");
+    expect(invokeMock).toHaveBeenCalledWith("warmup_model", { model: "small" });
   });
 
   it("recognize_data_url 传 camelCase 的 dataUrl / model / layout", async () => {
@@ -63,6 +70,7 @@ describe("命令调用形状（接缝：前端 → 后端）", () => {
       "set_back_consumable",
       "set_system_bars",
       "system_insets",
+      "warmup_model",
     ]);
   });
 

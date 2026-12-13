@@ -13,6 +13,7 @@ export type Region = {
 };
 
 import type { Line } from "../data";
+import type { OcrPhase } from "../ipc";
 
 
 const LABELS: Record<string, string> = {
@@ -88,12 +89,16 @@ export function copyPayload(lines: Line[], selected: Set<number>): string {
 /**
  * 顶栏状态文案。
  *
- * @param ready 两个模型是否都已就绪
+ * 加载中 / 加载失败 / 就绪三态各有各的话：切档后一直停在「加载模型中」，
+ * 用户就分不出「还没好」和「已经坏了」。
+ *
+ * @param phase 识别引擎的准备阶段
  * @param running 是否正在识别
  * @returns 状态文案
  */
-export function statusText(ready: boolean, running: boolean): string {
-  if (!ready) return "加载模型中";
+export function statusText(phase: OcrPhase, running: boolean): string {
+  if (phase === "failed") return "模型加载失败";
+  if (phase !== "ready") return "加载模型中";
   if (running) return "识别中";
   return "离线";
 }
