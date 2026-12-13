@@ -40,13 +40,9 @@ export type Layout = {
   sideW: number;
   /** 竖屏结果态抽屉高 = 内容高 × 2/3；非结果态为 0，拖动中不变 */
   drawerH: number;
-  /** 竖屏结果态取景区高；拖动中跟着抽屉上沿变 */
+  /** 竖屏结果态的图片区高：跟着实时抽屉高走，封顶在「内容区 − 导入面板高」 */
   stageH: number;
-  /** 抽屉静止时的取景区高：结果态导入面板钉在这条底边上，拖动时不挪 */
-  stageRestH: number;
-  /** 竖屏结果态底层垫高 = 抽屉高 − 导入面板高 */
-  basePad: number;
-  /** 竖屏选择器 / 识别中态取景区高 = body − 导入面板实测高 */
+  /** 竖屏选择器 / 识别中态图片区高 = body − 导入面板实测高；它同时是结果态的封顶点 */
   pickerStageH: number;
   /** 导入面板矮屏上限 = 内容区 2/3（超过就滚动） */
   importMaxH: number;
@@ -77,8 +73,10 @@ export type LayoutInput = {
   /**
    * 拖动中的抽屉当前高度（CSS px）。
    *
-   * 只作用在取景区高上：给了就按它算，于是取景区底边恒等于抽屉上沿；不给仍按内容高 × 2/3。
-   * 抽屉本身的高度（{@link Layout.drawerH}）、底层垫高与导入面板的位置都不受它影响。
+   * 只作用在取景区高上：给了就按它算，于是取景区底边贴住抽屉上沿；不给仍按内容高 × 2/3。
+   * 取景区高另有封顶（见 {@link Layout.pickerStageH}）：抽屉比导入面板矮时停在封顶点，
+   * 由用户 2026-12-13T20:5x 的式子 min(内容区 − 选图区, 内容区 − 抽屉) 决定。
+   * 抽屉本身的高度（{@link Layout.drawerH}）不受它影响。
    */
   dragDrawerH?: number;
 };
@@ -87,11 +85,11 @@ export type LayoutInput = {
  * 算一次布局。
  *
  * 竖屏结果态的四块（设计稿 §5.4 的式子，基数改成内容高）：
- * 抽屉高 = 内容高 × 2/3；取景区高 = body − 抽屉高；
- * basePad = 抽屉高 − 导入面板高，于是导入面板顶边恒等于抽屉顶边。
+ * 抽屉高 = 内容高 × 2/3；图片区高 = min(body − 实时抽屉高, body − 导入面板高)。
+ * 于是抽屉比导入面板高时图片区底边贴住抽屉上沿，抽屉更矮时停在封顶点、把选图区让出来
+ * （用户 2026-12-13T20:5x 的原话式子）。选图区贴不贴底由 App 的弹性垫层决定，这里不参与。
  *
- * 拖动中只换取景区高：{@link LayoutInput.dragDrawerH} 有值时取景区底边跟着抽屉上沿，
- * 抽屉高与 basePad 仍按静止值算，于是导入面板在整个拖动过程中不动。
+ * 拖动中只换取景区高：{@link LayoutInput.dragDrawerH} 有值时底边跟着抽屉上沿，但不超过封顶点。
  *
  * 系统栏若没有让位（Android 15+ 强制 edge-to-edge），上边距由顶栏自己吸收（topBarH 里加），
  * 下边距由内容区让出（contentH 里减），两者都只在实测值 > 0 时生效。
@@ -126,12 +124,10 @@ export function computeLayout(env: LayoutEnv, input: LayoutInput = {}): Layout {
   const drawerH = drawer ? (contentH * 2) / 3 : 0;
   // 拖动中的抽屉高夹在 [0, bodyH]：拖到比内容区还高时取景区变 0，不能变负
   const dragH = input.dragDrawerH == null ? null : Math.min(Math.max(0, input.dragDrawerH), bodyH);
-  // 取景区底边跟着抽屉上沿走；静止时与 stageRestH 相同
-  const stageH = drawer ? Math.max(0, bodyH - (dragH ?? drawerH)) : bodyH;
-  // 导入面板钉在静止态那条底边上，抽屉怎么拖它都不动
-  const stageRestH = drawer ? Math.max(0, bodyH - drawerH) : bodyH;
-  const basePad = drawer ? Math.max(0, drawerH - importPanelH) : 0;
+  // 选择器 / 识别中态的图片区高，同时是结果态的封顶点
   const pickerStageH = Math.max(0, bodyH - importPanelH);
+  // 结果态：底边跟抽屉上沿走，但封顶在「内容区 − 导入面板」——再往下拖就露出选图区
+  const stageH = drawer ? Math.min(Math.max(0, bodyH - (dragH ?? drawerH)), pickerStageH) : bodyH;
   const importMaxH = (contentH * 2) / 3;
   // 右栏宽按「让位之后的内容宽」算，侧边导航栏不该把它挤窄到放不下
   const sideW = Math.round(Math.min(MU * 70, Math.max(MU * 40, contentW * 0.4)));
@@ -146,8 +142,6 @@ export function computeLayout(env: LayoutEnv, input: LayoutInput = {}): Layout {
     sideW,
     drawerH,
     stageH,
-    stageRestH,
-    basePad,
     pickerStageH,
     importMaxH,
     insets: { top: insetsTop, bottom: insetsBottom, left: insetsLeft, right: insetsRight },

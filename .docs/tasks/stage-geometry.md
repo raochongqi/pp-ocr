@@ -179,73 +179,131 @@ depends: 同目录 wire.css（线框样式，被 mock.html 引用但不单独锁
 
 | 文件:行 | 为什么 |
 |---|---|
+| `src/lib/layout.ts:127`–`:130` | 图片区高加封顶：`stageH = min(body − 实时抽屉高, body − 导入面板高)`；先算 `pickerStageH` 再夹 `stageH`（用户 2026-12-13T20:5x 的式子） |
+| `src/lib/layout.ts:41`–`:45` | `Layout` 去掉 `stageRestH` / `basePad` 两个字段（垫层改成弹性元素后它们没有消费者），`stageH` 注释改成「跟手 + 封顶」 |
+| `src/lib/layout.ts:74`–`:81`、`:86`–`:95` | `dragDrawerH` 与 `computeLayout` 的文档同步改口径（旧文档写「底边恒等于抽屉上沿」，现在是「跟手，不超过封顶点」） |
+| `src/App.tsx:772` | 新增弹性垫层 `base-pad`（用户 2026-12-13T20:58 的方案）：`flex: 1` / `minHeight: 0`、无底色，夹在图片区与选图区之间 |
+| `src/App.tsx:782`–`:784` | 结果态选图区不再绝对定位（删 `top: stageRestH` + `zIndex: 0`），回到流里、由垫层顶到内容区底部 |
+| `src/App.tsx:736`–`:738` | 删 `base` 的 `padding-bottom` 与那条 220ms 补间：旧的「垫高」是 padding，只会把选图区往上推 |
+| `src/App.tsx:743`–`:751` | 删图片区的 `position: relative` + `zIndex: 1`：它与选图区不再重叠，留着会让人以为还在互相盖 |
+| `src/App.tsx:724`–`:729` | 分栏右栏的 `import-slot` 改成 `flex: 1 1 0` / `minHeight: 0` / `overflowY: auto`：矮屏手机横屏时页签内容在栏内滚动，不再溢出屏幕 |
+| `src/App.tsx:567` | 删 `basePad` 局部变量 |
+| `src/lib/layout.test.ts`、`src/integration/drawer-drag.test.tsx`、`src/integration/layout.test.tsx` | 见 2.2 |
 
 ### 2.2 新增/修改的测试及其守住的行为
 
 | 测试 | 守住什么 | 变异证据（改坏后红在哪条） |
 |---|---|---|
+| `src/lib/layout.test.ts:61` 拖动中：取景区底边跟抽屉上沿走，抽屉自己不换高 | 跟手段：`dragDrawerH: 433` ⇒ `stageH = 752 − 433 = 319`，`drawerH` 不变 | 与下一条共用 M1（它守跟手段，删封顶不咬它） |
+| `src/lib/layout.test.ts:70` 抽屉拖到比导入面板还矮时封顶 | 封顶点 `= body − 面板高`：`dragDrawerH` 50 / 0 / 100 三种都夹在 652 | **M1**（删掉 `Math.min(…, pickerStageH)`）→ `AssertionError: expected 702 to be close to 652` |
+| `src/lib/layout.test.ts:95` 面板高超过内容区时被夹住 | 封顶值为 0 的极端边界：`dragDrawerH: 10` 时 `stageH` 仍是 0 | **M1** → `AssertionError: expected 742 to be +0` |
+| `src/integration/drawer-drag.test.tsx:48` 拖动中图片区底边跟着抽屉上沿走 | 30/50/60px 三档 `data-stage-h` = 249/269/279；抽屉高恒 533；≤60 松手回弹 | —（同上，守跟手段） |
+| `src/integration/drawer-drag.test.tsx:71` 拖到比导入面板还矮时封顶 | 桩住面板高 367 后 `data-stage-h` = **385**（而不是 519） | **M1** → `Expected the element to have attribute`（219/519 与 385 不符） |
+| `src/integration/drawer-drag.test.tsx:96` 结果态选图区不再绝对定位 | 垫层在 stage 与 panel 之间、`flexGrow=1`、选图区 `position: static` | **M2**（删掉垫层元素）→ `Unable to find an element by: [data-testid="base-pad"]` |
+| `src/integration/drawer-drag.test.tsx:113` 拖动中被 Esc 打断 | 离开结果态后 `transform` 与图片区高都复位（沿用上一版接线） | —（M1/M2 都不咬它） |
+| `src/integration/layout.test.tsx:123` 800×360 横屏：右栏导入页签改成可滚动 | `overflowY: auto`、`minHeight: 0`、`flexGrow: 1` | **M3**（删掉这组样式）→ `AssertionError: expected 'visible' to be 'auto'` |
 
 ### 2.3 门禁输出
 
 ```
-$ <命令>
-<最后一行>
-exit <code>
+$ npm test
+ Test Files  35 passed (35)
+      Tests  261 passed (261)
+exit 0
+
+$ npx tsc --noEmit
+(无输出)
+exit 0
 ```
+
+没跑的与为什么：层依赖门禁本项目没有；`cargo test` 不用跑（本支没改 Rust）；`npx playwright test` 的 webServer 写死 `http://localhost:1420` + `reuseExistingServer: true`，而 1420 此刻被 theme-contrast 的 dev server 占着 —— 连上去等于测另一支的代码，所以本轮用真机探针替代，e2e 留给 G5 在主干跑。构建：`npx tauri android build --debug --target aarch64 --apk` → 1 个 APK（`src-tauri/gen/android/app/build/outputs/apk/universal/debug/app-universal-debug.apk`），装到真机 `3460316519002W0` 后跑的探针见 2.8。
 
 ### 2.4 设计一致性（有设计稿时）
 
-<!-- 这张表来自 §五 的看图助手（≤10 行那张）；图片不进 owner 上下文。
-     不一致的项自己先修，修完重拍受影响的状态、再问一次。不拼并排图。 -->
+看图助手（一次性，只比对图、不读文档）给的差异表，原样照抄：
 
-| 项 | 设计件 | 实现 | 状态 |
-|---|---|---|---|
+| 组 | 项 | 设计稿 | 实现 | 判定 |
+|---|---|---|---|---|
+| 1 | ① 顶栏 | 53px | 48px | 一致 |
+| 1 | ② 空态虚框 | 300×200 | 252×189 | 宽度偏窄 |
+| 1 | ② 取景区高 | 422px | 448px | 高度偏高 |
+| 1 | ④⑤ 导入面板 | 起 500，说明 1 行 | 起 524，说明 2 行贴底 | 有差异 |
+| 2 | ① 顶栏 | 53px | 48px | 一致 |
+| 2 | ② 图区高 | 213px | 217px | 一致 |
+| 2 | ③ 抽屉 | 顶 267、占 67% | 顶 265、占 67% | 一致 |
+| 3 | ① 顶栏 | 53px | 40px | 高度偏矮 |
+| 3 | ② 取景区 | 67–348 | 54–345 | 一致 |
+| 3 | ④ 右栏 | x480、占 40% | x480、占 40% | 一致 |
 
-截图（各自一张，供审核者分别看）：
-- 设计件渲染：`F:/programing/ocr2_wt/stage-geometry/.dsh-tmp/stage-geometry/evidence/design.png`
-- 实现：`F:/programing/ocr2_wt/stage-geometry/.dsh-tmp/stage-geometry/evidence/after-<state>.png`
+逐条判（差异都是「线框遗留」或「内容驱动」，没有本支引入的布局变化）：
 
-### 2.5 自审（T2/T3 八条；T1 只做 1/5/6）
+- **顶栏 53 / 53 / 53**：样张是线框，画的时候顶栏还是 53；已批的 spec §5.9 与 §7.4 把顶栏内容高钉成竖屏 48 / 横屏 40，实现按 spec。属**有意差异**（spec 明确作废了样张的那个数）。
+- **空态虚框 300×200 → 252×189**：spec §2.2 明写「样张帧里画的 300×200 只是示意尺寸，**不按它**」，实现按 `min(容器宽 × 70%, 37.5μ)` = `min(252, 300)` = 252、高 = 宽 × 3/4。属**有意差异**。
+- **第 1 组「面板起 524 / 说明 2 行」**：`import-hint` 那行文案在实现里折成两行（MUI 字号 + 360 宽），面板内容高 369；样张的说明只有一行。取景区高 = 内容区 − 面板高，所以跟着差 26px（助手把取景区量成 448 是它在图上找边界找偏了，实现实测 383）。属**内容驱动**，位置关系（面板贴内容区底部）一致。
+- **第 2、3 组**（竖屏结果、横屏结果）是本支真正会影响的帧：图区、抽屉比例、右栏宽都一致。
 
-> 级别：<T1 / T2 / T3>　跳过：<I0、规划批准、C3–C6…，附理由；外观批准不在可跳项里>
+截图（各自一张，供审核者分别看，不拼图）：
+- 设计件渲染：`F:/programing/ocr2_wt/stage-geometry/.dsh-tmp/stage-geometry/evidence/design-v-picker.png`、`design-v-result.png`、`design-v-landscape.png`
+- 实现（浏览器，同视口 DPR 1）：`after-picker-portrait.png`、`after-result-portrait.png`、`after-result-landscape.png`
+- 实现（真机，DPR 3）：`device-portrait-rest.png`、`device-portrait-drag-160.png`、`device-portrait-drag-300.png`、`device-portrait-fastdrag.png`、`device-landscape-import.png`
 
-1. 变异：<变异 / 期望红 / 实际红在哪条>
-2. 接线：<哪一行，删掉哪条测试红>
-3. 用例名 vs 断言：<…>
-4. 注释 vs 事实：<grep 了什么>
-5. 静默路径：<失败时用户看到什么>
-6. 最薄弱的一处：<如实写>
-7. 边界：<reach-in / 重构触发 / 格式三件 / 越界申报>
+### 2.5 自审（T2/T3 八条）
+
+> 级别：T2　跳过：无（I0 调研者未派，自己跑探针；规划批准已由用户 21:0x 给）
+
+1. **变异**：三处，都做了「改坏 → 跑受影响测试 → 贴失败断言原文 → 复原」。
+   - M1 删掉封顶（`stageH` 不再夹 `pickerStageH`）→ `layout.test.ts` 两条红（`expected 702 to be close to 652`、`expected 742 to be +0`），`drawer-drag.test.tsx` 一条红（`data-stage-h` 不是 385）。
+   - M2 删掉垫层元素 → `drawer-drag.test.tsx` 红：`Unable to find an element by: [data-testid="base-pad"]`。
+   - M3 删掉分栏 `import-slot` 的滚动样式 → `integration/layout.test.tsx` 红：`expected 'visible' to be 'auto'`。
+2. **接线**：①「跟手」靠 `sheet` 上报的 `dragDrawerH`（`src/App.tsx:100` → `src/lib/layout.ts:126`），删掉 `onDragHeight` 则 `drawer-drag` 第一条红；②「封顶」靠 `src/lib/layout.ts:130` 的 `Math.min`，删掉则两条红（M1）；③「选图区贴底」靠 `src/App.tsx:772` 的垫层，删掉则第三条红（M2）；④「横屏可滚」靠 `src/App.tsx:726` 的样式，删掉则横屏用例红（M3）。
+3. **用例名 vs 断言**：`跟着抽屉上沿走` ↔ 三档 `data-stage-h` + 抽屉高不变；`封顶` ↔ 385（不是 519）；`不再绝对定位` ↔ `position: static` + 垫层夹在中间 + `flexGrow=1`；`变成可滚动` ↔ `overflowY/minHeight/flexGrow` 三个断言；`Esc 打断` ↔ `transform` 与高度都复位。都有对应断言，没有「名字有动词、断言没有」。
+4. **测试的价值**：`封顶` 两条坏了用户会看到「下拉时图片被放大到整屏」（就是这次报的第 2 条）；`垫层` 那条坏了用户会看到「图片区和抽屉之间露出选图区」（第 3 条）；横屏那条坏了用户会看到「右栏内容被挤出屏幕、点不到」（第 7 条）。夹具只用了现成的 demo 数据（14 行 2 段），没有堆无关数据。
+5. **注释 vs 事实**：核过——`layout.ts` 里「min(body − 实时抽屉高, body − 导入面板高)」与代码一致；`src/App.tsx:769-771` 的注释说「缝里是垫层的页面底色」，真机实测 24 次采样里 12 次有缝、12 次命中都是 `base-pad`（见 2.8 第 4 条）；`importMaxH` 仍只在抽屉形态用；grep 了 `stageRestH` / `basePad`，源码里已无残留（`Sheet` 的 `onDragHeight` 仍在且本支没动它）。
+6. **静默路径**：最要紧的一条——**面板量不到高时封顶会失效**（`importPanelH = 0` ⇒ 封顶点 = 内容区高 ⇒ 图片又能长到整屏），这时界面不报错，只是回到旧行为。现有实现每帧都在量（ResizeObserver + 节点换挂重接），但这是「没有一句话」的失败模式，记在这里；要彻底堵住得给量不到时一个兜底（不在本轮验收里）。
+7. **最薄弱的一处**：jsdom 测不到真实 flex 布局，三条测试只钉住「喂进去的值与节点接线」；真正的几何（垫层吃掉多少、封顶点在哪）只有真机/浏览器探针能证。也就是说如果哪天有人把垫层的 `flex: 1` 改成 `flex: 0 1 auto`，单测仍然全绿，只有探针会发现。
+8. **边界**：没有把别的模块内部当自己的用（只读 `layout.*`）；没触发 `modules.md` 的重构条件；不改任何落盘格式；没有越过 §1.3 的文件所有权（改的就是声明的 5 个文件 + 任务文档，`src-tauri/gen/android/gradlew` 是构建工具的换行副作用，已 `git checkout` 还原）。
 
 ### 2.6 顺带发现（不在本支修）
 
-- <…>
+- **构建环境：没有 `npm.bat`**。tauri 的 android gradle 插件在 Windows 上直接找 `npm.bat`（本机只有 `npm.cmd` / `npm.ps1`），于是 `:app:rustBuildArm64Debug` 报 `A problem occurred starting process 'command 'npm.bat''`。本轮用 `.dsh-tmp/stage-geometry/bin/npm.bat`（转调 `npm.cmd`）前置 PATH 绕过。建议写进 overlay。
+- **构建环境：cargo registry 里的 Kotlin 增量缓存会让插件 build.rs 崩**。`~/.cargo/registry/src/.../tauri-2.13.0/mobile/android/build` 里残留 398 个 Kotlin 缓存文件时，`tauri-plugin-*/build.rs` 报 `failed to copy tauri-api to the plugin project`（os error 2）。删掉那个 `build` 目录后一次通过。三支并行时会同时写同一个 registry 目录，更容易撞。
+- **构建前置**：除 overlay 已记的 `resources/models/**` 与 `jniLibs/<abi>/libonnxruntime.so`，新 worktree 还缺 `src-tauri/icons/**` 与 `res/mipmap-*`（缺了 AAPT 直接失败）；本轮从主仓/ocr2 拷入（都被 gitignore）。
+- **真机开局在锁屏**：`adb install` 报 `INSTALL_FAILED_ABORTED: User rejected permissions`，`input swipe` 解锁后才装上。派活给真机前先确认设备已解锁。
+- 分栏形态的 `import-slot` 变成可滚动后，它的 `clientHeight` 是可视高而不是内容高：从横屏转回竖屏的那一帧，封顶点会用旧值（一帧），随后按新挂载的盒子重算。
+- 极矮屏（内容区 < 图片区 + 选图区）时垫层为 0、选图区溢出底部 —— 既有边界，本支没加补偿。
+- `src/lib/layout.ts` 末尾补了换行（原文件缺），属顺手，非行为改动。
+- **过程留痕（必须写进文档的偏离）**：`apply_patch` 的默认工作目录是主仓 `F:\programing\ocr2`（不是 worktree），我一次把 `layout.ts` 的补丁打进了主仓。发现后立刻 `git checkout -- src/lib/layout.ts` 还原，并核对主仓 `git status --porcelain` 为空（当时主仓没有别的未提交改动，所以还原是干净的，没覆盖任何人的工作）。之后所有补丁改用绝对路径，并在每次落盘后核 `git -C <worktree> status`。
 
 ### 2.7 收尾证据
 
 ```
-# POSIX
-$ ps -eo pid,ppid,args | grep -E '<测试/构建/浏览器进程名>'
-# PowerShell
-$ Get-CimInstance Win32_Process | Where-Object CommandLine -match '<同上>'
-<输出：应只有这条命令自己>
+$ Get-NetTCPConnection -LocalPort 1431 -State Listen   # 我起的 dev server 用的端口
+0                                                       # 已停
+$ (Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -match 'stage-geometry' -and $_.Name -match 'node|java|gradle|cargo' } | Measure-Object).Count
+0                                                       # 本 worktree 没有残留进程
+$ adb -s 3460316519002W0 forward --remove tcp:9333
+(无输出)                                                  # CDP 端口转发已撤
+$ git status --porcelain                                 # 提交后应为空
 ```
+
+设备侧：APK 已装（`com.ppocr.shell`），应用停在竖屏结果态；转屏设置已恢复（`accelerometer_rotation 1`、`user_rotation 0`）。
 
 ### 2.8 验收对照
 
-<!-- owner 写，G2 报告前必须填完。§1.7 有几条这里就有几行；编号与指标原文照抄，不重新措辞。 -->
+全部在真机 `3460316519002W0`（vivo V2157A，Android 14，WebView Chrome、DPR 3、视口 360×800 CSS px）上用 CDP 探针实测。命令：`node .dsh-tmp/stage-geometry/device.mjs 3460316519002W0 probe|fast|landscape`（脚本连 `adb forward tcp:9333 localabstract:webview_devtools_remote_<pid>`，用 `Runtime.evaluate` 读 rect、`Input.dispatchTouchEvent` 真触摸拖动）。真机读数：顶栏 80（含上内边距 32）、内容区 **720**、导入面板 **369**、抽屉 **512**、封顶线 431。
 
 | # | 指标（抄 §1.7） | 判定方式实测 | 结果 |
 |---|---|---|---|
-| 1 | <同 §1.7 原文> | `<命令>` → `<最后一行>`，exit <code> | 达成 |
-
-结果只许四种：**达成 / 未达成 / 没法验 / 不适用**。
-没法验写清缺什么前提（网络、端口、设备、系统时间）；不适用写清哪条需求被用户撤了。
-「跑过了」「应该没问题」不算实测——要命令、要最后一行输出、要截图路径。
+| 1 | 竖屏结果态：图片区高 == min(内容区高 − 导入面板实测高, 内容区高 − 实时抽屉高)，误差 ≤1px；5 个拖动位置读数都成立 | `probe`：dy=0 → `min(720−369, 720−512) = 208`，实测 208（差 0.00）；dy=80 → `min(351, 288) = 288`，实测 288；dy=120 → `min(351, 328) = 328`，实测 328；dy=160 → `min(351, 368) = 351`，实测 351；dy=200 → 351/351；dy=300 → 351/351 | 达成 |
+| 2 | 封顶与贴边：抽屉高 ≥ 导入面板高 时 `stage-slot.bottom == sheet.top`（≤1px）；抽屉高 < 导入面板高 时 `stage-slot.bottom == content.bottom − importSlot.clientHeight`（≤1px） | 同一组读数：dy=0/80/120 取景区底边 288/368/408 == 抽屉上沿 288/368/408（差 0.00）；dy=160/200/300 取景区底边恒 **431** == 封顶线 `800 − 369 = 431`（差 0.00），抽屉上沿 448/488/588 继续下移 | 达成 |
+| 3 | 图片渲染高 == 按 contain 适配「图片区高 − 32」的值（≤1px）；到封顶点后不再变大 | 6 次读数图片都是 **328×148**；样张图 3264×1472，`scale = min((360−32)/3264, (208−32)/1472, 1) = 0.1005` ⇒ 328×148 ✓；封顶后仍是 328×148（宽度先到上限，没有再放大） | 达成 |
+| 4 | 快速下拉且抽屉高 ≥ 导入面板高 + 1px 的采样点上，[图片区底边, 抽屉顶边] 区间内 `elementFromPoint` 命中元素不得是导入面板及其子元素；该子集 ≥ 12 次采样 | `fast`：12 次 `touchMove`（每次 10px），页内同帧采样得 24 个点，抽屉高 512→392 全程 ≥ 370，其中 12 个点有缝（10.00px）、12 个点无缝；**12 个有缝点命中全是 `base-pad < base < content < app`**，0 次命中 `import-*`；截图 `device-portrait-fastdrag.png` | 达成 |
+| 5 | 横屏 800×360：右栏底边 ≤ 视口高；导入页签内容超高时 `import-slot` 可滚动，滚到底后提示行底边 ≤ 视口高；横竖两个方向都 `documentElement.scrollWidth == innerWidth` | `landscape`：视口 800×360、`colBottom 360`（= 视口底）；`slotClientH 252 < slotScrollH 369`、`overflowY: auto`；提示行滚动前底边 475.83、`scrollTop = 117` 后 **358.83 ≤ 360**；`scrollW 800 == innerW 800`。竖屏：`innerWidth 360 == scrollWidth 360`（`probe` 的 viewport 读数）。截图 `device-landscape-import.png` | 达成 |
+| 6 | 已批样张不退化：竖屏选择器 / 竖屏结果 / 横屏结果三帧，实现截图与设计件渲染图逐帧对照无明显差异 | 看图助手表见 §2.4：第 2、3 组（结果帧）全部一致；第 1 组的三处差异都是「线框遗留（顶栏 53）」或「spec 明确不按样张（虚框 300×200）」或「文案折行导致面板高不同」，无本支引入的布局变化 | 达成 |
 
 ---
 
-## §3 审查意见
+## §3 审查意见（审核者 reviewer-stage-geometry@2026-12-13T21:45+08:00）
 
 <!-- owner 写标题：`## §3 审查意见（审核者 <标识>）`（T1 写 `## 审查（审核者 <标识>）`）——
      合并提交的 `Review:` 从这里抄，是审核者的会话 id，不是审核提交号。
