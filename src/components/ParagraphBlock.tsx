@@ -19,6 +19,8 @@ export type ParagraphBlockProps = {
   instant: boolean;
   onToggleExpand: () => void;
   onToggle: (lineId: number) => void;
+  /** 整段一次切换：已全选 ⇒ 全部取消，否则全部选中（用户 2026-12-13T23:56 第 2 条） */
+  onToggleGroup: (lineIds: number[]) => void;
   onCopy: (lineId: number) => void;
 };
 
@@ -29,7 +31,8 @@ const CLAMPED_HEIGHT = "3.44em";
  * 一个版面段落在结果区的呈现。
  *
  * 收起态最多两行，是否出现「展开」按渲染高度判定（不是字数），窗口宽度变化后重判；
- * 展开 / 收起是 160ms 的高度过渡（动效 A11）。
+ * 展开 / 收起是 160ms 的高度过渡（动效 A11）。勾选框按整段切换：部分选中时点一下是全选，
+ * 不是把每行各自取反。
  *
  * @param props 段落、行与勾选 / 复制回调
  */
@@ -77,7 +80,7 @@ export function ParagraphBlock(props: ParagraphBlockProps) {
           slotProps={{ input: { "aria-label": "勾选这一段" } }}
           data-testid="para-check"
           checked={groupOn}
-          onChange={() => props.lines.forEach((line) => props.onToggle(line.id))}
+          onChange={() => props.onToggleGroup(props.lines.map((line) => line.id))}
           onClick={(event) => event.stopPropagation()}
         />
       </Box>

@@ -12,7 +12,7 @@ import { resolveBack, type BackAction } from "./lib/back-priority";
 import { resolveResultPane } from "./lib/result-pane";
 import * as ipc from "./ipc";
 import { DEMO_IMAGE, demoResult } from "./lib/demo";
-import { copyPayload, statusText, type ViewMode } from "./lib/result";
+import { copyPayload, statusText, toggleGroup, type ViewMode } from "./lib/result";
 import type { Line } from "./data";
 import { TopBar } from "./components/TopBar";
 import { Stage } from "./components/Stage";
@@ -61,6 +61,8 @@ export default function App() {
   const [expanded, setExpanded] = useState<Set<number>>(new Set());
   const [model, setModel] = useState<ipc.ModelKind>(() => (window.localStorage.getItem("ppocr.model") === "small" ? "small" : "tiny"));
   const [layoutOn, setLayoutOn] = useState(() => window.localStorage.getItem("ppocr.layout") !== "off");
+  /** 复制时去掉行间换行（用户 2026-12-13T23:56 第 4 条）：默认勾上，不持久化（用户 2026-12-14T00:1x「不用」） */
+  const [stripLineBreaks, setStripLineBreaks] = useState(true);
   const [layoutPhase, setLayoutPhase] = useState<"loading" | "ready" | "off">("loading");
   /** 识别引擎的准备阶段：idle / loading / ready / failed */
   const [ocrPhase, setOcrPhase] = useState<ipc.OcrPhase>("idle");
@@ -419,8 +421,28 @@ export default function App() {
   }, []);
 
   const toggleAll = useCallback(() => {
-    setSelected((prev) => (prev.size === lines.length && lines.length > 0 ? new Set() : new Set(lines.map((line) => line.id))));
+    setSelected((prev) => toggleGroup(prev, lines.map((line) => line.id)));
   }, [lines]);
+
+  /** 整段切换：段落勾选框用（全选 / 取消，不是逐行取反） */
+  const toggleLines = useCallback((ids: number[]) => {
+    setSelected((prev) => toggleGroup(prev, ids));
+  }, []);
+
+  /**
+   * 点图片上段落的框：该段全选 ⇄ 取消（用户 2026-12-13T23:56 第 1、3 条）。
+   *
+   * @param region 被点的版面区域（lines 是行下标，不是行 id）
+   */
+  const pickRegion = useCallback(
+    (region: ipc.Region) => {
+      const ids = region.lines
+        .map((index) => lines[index]?.id)
+        .filter((id): id is number => id !== undefined);
+      setSelected((prev) => toggleGroup(prev, ids));
+    },
+    [lines],
+  );
 
   /** 写剪贴板；失败时给错误条（设计稿 §5.3） */
   const copyText = useCallback(async (text: string) => {
@@ -443,11 +465,11 @@ export default function App() {
   );
 
   const copyAll = useCallback(() => {
-    void copyText(copyPayload(lines, selected));
+    void copyText(copyPayload(lines, { selected, regions, stripLineBreaks }));
     setCopiedAll(true);
     window.clearTimeout(copyAllTimer.current);
     copyAllTimer.current = window.setTimeout(() => setCopiedAll(false), 1500);
-  }, [copyText, lines, selected]);
+  }, [copyText, lines, regions, selected, stripLineBreaks]);
 
   const toggleTheme = useCallback(() => {
     const next = toggleMode(themeMode);
@@ -613,6 +635,7 @@ export default function App() {
         copied={copied}
         expanded={expanded}
         onToggle={toggle}
+        onToggleGroup={toggleLines}
         onCopy={copyLine}
         onToggleExpand={toggleExpand}
       />
@@ -630,6 +653,7 @@ export default function App() {
         copied={copied}
         expanded={expanded}
         onToggle={toggle}
+        onToggleGroup={toggleLines}
         onCopy={copyLine}
         onToggleExpand={toggleExpand}
       />
@@ -711,10 +735,7 @@ export default function App() {
                 expanded={expanded}
                 selected={selected}
                 android={/Android/i.test(navigator.userAgent)}
-                onPickRegion={(region) => region.lines.forEach((index) => {
-                  const line = lines[index];
-                  if (line && !selected.has(line.id)) toggle(line.id);
-                })}
+                onPickRegion={pickRegion}
                 onPickBox={toggle}
               />
               <SideColumn
@@ -759,10 +780,7 @@ export default function App() {
                       expanded={expanded}
                       selected={selected}
                       android={/Android/i.test(navigator.userAgent)}
-                      onPickRegion={(region) => region.lines.forEach((index) => {
-                        const line = lines[index];
-                        if (line && !selected.has(line.id)) toggle(line.id);
-                      })}
+                      onPickRegion={pickRegion}
                       onPickBox={toggle}
                     />
                   </Box>
@@ -798,8 +816,10 @@ export default function App() {
           rightInset={layout.insets.right}
           model={model}
           layoutOn={layoutOn}
+          stripLineBreaks={stripLineBreaks}
           onModel={changeModel}
           onLayout={setLayoutOn}
+          onStripLineBreaks={setStripLineBreaks}
           onClose={() => setSettingsOpen(false)}
         />
         {cameraOpen && (

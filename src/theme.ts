@@ -20,6 +20,14 @@ export function createAppTheme(mode: ThemeMode): Theme {
   return createTheme({
     palette: mode === "dark" ? { mode, ...darkPalette() } : { mode },
     components: {
+      // 界面文字一律不可选中、不可复制（用户 2026-12-13T23:56 第 5 条）。
+      // 落在 body 上：设置浮层与相机层是 Portal 到 body 的，写在应用根容器上盖不住。
+      // 结果正文靠 Row / ParagraphBlock 自己声明 user-select: text 抵消。
+      MuiCssBaseline: {
+        styleOverrides: {
+          body: { WebkitUserSelect: "none", userSelect: "none" },
+        },
+      },
       MuiTabs: {
         styleOverrides: {
           // 页签条总高按设计件 36（MUI 默认 48）

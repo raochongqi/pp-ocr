@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Line } from "../data";
-import { copyPayload, groupByRegion, paragraphText, regionLabel, statusText } from "./result";
+import { copyPayload, groupByRegion, paragraphText, regionLabel, statusText, toggleGroup } from "./result";
 
 /** 造一行文本 */
 const line = (id: number, text: string, score = 0.99): Line => ({
@@ -48,15 +48,52 @@ describe("paragraphText", () => {
   });
 });
 
-describe("copyPayload", () => {
-  const lines = [line(1, "第一行"), line(2, "第二行"), line(3, "第三行")];
-
-  it("没有勾选时复制全部", () => {
-    expect(copyPayload(lines, new Set())).toBe("第一行\n第二行\n第三行");
+describe("toggleGroup", () => {
+  it("整段都没选时点一下 = 整段全选", () => {
+    expect([...toggleGroup(new Set<number>(), [1, 2])].sort()).toEqual([1, 2]);
   });
 
-  it("有勾选时只复制勾选的，保持原顺序", () => {
-    expect(copyPayload(lines, new Set([3, 1]))).toBe("第一行\n第三行");
+  it("只选了部分行时点一下 = 整段全选，不是逐行取反", () => {
+    expect([...toggleGroup(new Set([1]), [1, 2])].sort()).toEqual([1, 2]);
+  });
+
+  it("整段已全选时点一下 = 整段取消", () => {
+    expect([...toggleGroup(new Set([1, 2, 3]), [1, 2])].sort()).toEqual([3]);
+  });
+
+  it("不动入参：调用方拿着上一版状态时不能被动改掉", () => {
+    const before = new Set([1]);
+    toggleGroup(before, [2]);
+    expect([...before]).toEqual([1]);
+  });
+});
+
+describe("copyPayload", () => {
+  const lines = [line(1, "第一行"), line(2, "第二行"), line(3, "第三行")];
+  const twoRegions = [
+    { order: 1, class: "doc_title", x: 0, y: 0, w: 1, h: 0.1, lines: [0, 1] },
+    { order: 2, class: "text", x: 0, y: 0.1, w: 1, h: 0.4, lines: [2] },
+  ];
+  const keep = { selected: new Set<number>(), regions: twoRegions, stripLineBreaks: false };
+
+  it("开关关掉时与以前一致：没有勾选就逐行换行拼接", () => {
+    expect(copyPayload(lines, keep)).toBe("第一行\n第二行\n第三行");
+  });
+
+  it("开关关掉时只复制勾选的，保持原顺序", () => {
+    expect(copyPayload(lines, { ...keep, selected: new Set([3, 1]) })).toBe("第一行\n第三行");
+  });
+
+  it("开关勾上：段内各行直接相连，段与段之间留一个换行", () => {
+    expect(copyPayload(lines, { ...keep, stripLineBreaks: true })).toBe("第一行第二行\n第三行");
+  });
+
+  it("开关勾上且只勾了段内一行：不因为「段边界」凭空多出换行", () => {
+    expect(copyPayload(lines, { ...keep, selected: new Set([2]), stripLineBreaks: true })).toBe("第二行");
+  });
+
+  it("开关勾上且没有版面区域：全文连成一串，没有换行", () => {
+    expect(copyPayload(lines, { ...keep, regions: [], stripLineBreaks: true })).toBe("第一行第二行第三行");
   });
 });
 

@@ -10,18 +10,21 @@ const popover = (over: Partial<Parameters<typeof SettingsPopover>[0]> = {}) => (
   rightInset: 0,
   model: "tiny" as const,
   layoutOn: true,
+  stripLineBreaks: true,
   onModel: vi.fn(),
   onLayout: vi.fn(),
+  onStripLineBreaks: vi.fn(),
   onClose: vi.fn(),
   ...over,
 });
 
 describe("SettingsPopover", () => {
-  it("打开时显示两项设置", () => {
+  it("打开时显示三项设置", () => {
     renderWithTheme(<SettingsPopover {...popover()} />);
     expect(screen.getByRole("dialog", { name: "设置" })).toBeInTheDocument();
     expect(screen.getByText("识别模型")).toBeInTheDocument();
     expect(screen.getByText("版面识别")).toBeInTheDocument();
+    expect(screen.getByText("移除末尾换行符")).toBeInTheDocument();
   });
 
   it("关闭时不渲染内容", () => {
@@ -51,6 +54,16 @@ describe("SettingsPopover", () => {
     renderWithTheme(<SettingsPopover {...popover({ onModel })} />);
     await userEvent.click(screen.getByTestId("settings-model-small"));
     expect(onModel).toHaveBeenCalledWith("small");
+  });
+
+  it("第三项「移除末尾换行符」默认勾上，点一下把 false 交回去", async () => {
+    const onStripLineBreaks = vi.fn();
+    renderWithTheme(<SettingsPopover {...popover({ onStripLineBreaks })} />);
+    const box = screen.getByRole("switch", { name: "移除末尾换行符" }) as HTMLInputElement;
+    expect(screen.getByText("移除末尾换行符")).toBeInTheDocument();
+    expect(box.checked).toBe(true);
+    await userEvent.click(box);
+    expect(onStripLineBreaks).toHaveBeenCalledWith(false);
   });
 
   it("版面开关按当前值取反", async () => {

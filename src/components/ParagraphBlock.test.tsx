@@ -22,6 +22,7 @@ const block = (over: Partial<Parameters<typeof ParagraphBlock>[0]> = {}) => ({
   instant: false,
   onToggleExpand: vi.fn(),
   onToggle: vi.fn(),
+  onToggleGroup: vi.fn(),
   onCopy: vi.fn(),
   ...over,
 });
@@ -34,11 +35,18 @@ describe("ParagraphBlock", () => {
     expect(screen.getByTestId("para-text")).toHaveTextContent("各入驻单位：特此通知");
   });
 
-  it("整段勾选框把每一行都交给回调", async () => {
-    const onToggle = vi.fn();
-    renderWithTheme(<ParagraphBlock {...block({ onToggle })} />);
+  it("整段没选时点勾选框：整段的行 id 一次性交给回调（全选）", async () => {
+    const onToggleGroup = vi.fn();
+    renderWithTheme(<ParagraphBlock {...block({ onToggleGroup })} />);
     await userEvent.click(screen.getByRole("checkbox", { name: "勾选这一段" }));
-    expect(onToggle.mock.calls.map((call) => call[0])).toEqual([1, 2]);
+    expect(onToggleGroup.mock.calls).toEqual([[[1, 2]]]);
+  });
+
+  it("部分选中时点勾选框也是整段（不是逐行反选）", async () => {
+    const onToggleGroup = vi.fn();
+    renderWithTheme(<ParagraphBlock {...block({ selected: new Set([1]), onToggleGroup })} />);
+    await userEvent.click(screen.getByRole("checkbox", { name: "勾选这一段" }));
+    expect(onToggleGroup.mock.calls).toEqual([[[1, 2]]]);
   });
 
   it("整段都选中时勾选框为选中", () => {
