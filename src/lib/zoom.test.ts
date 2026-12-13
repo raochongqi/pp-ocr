@@ -1,13 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { ZOOM_MAX, ZOOM_MIN, clampScale, clampView, panBy, zoomAround, type ZoomView } from "./zoom";
+import { clampScale, clampView, panBy, zoomAround, type ZoomView } from "./zoom";
 
 /** 1× 的起始状态：图与取景区同心 */
 const start: ZoomView = { scale: 1, x: 0, y: 0 };
 
 describe("缩放倍数", () => {
   it("夹在 1× 与 4× 之间：捏合不会缩得比适配还小，也不会放大到糊成一片", () => {
-    expect(ZOOM_MIN).toBe(1);
-    expect(ZOOM_MAX).toBe(4);
     expect(clampScale(0.4)).toBe(1);
     expect(clampScale(9)).toBe(4);
     expect(clampScale(2.5)).toBe(2.5);
@@ -66,7 +64,7 @@ describe("以锚点缩放", () => {
     const content = { w: 200, h: 200 };
     const viewport = { w: 100, h: 100 };
     const view = zoomAround({ view: { scale: 3.5, x: 0, y: 0 }, nextScale: 50, anchor: { x: 50, y: 50 }, content, viewport });
-    expect(view.scale).toBe(ZOOM_MAX);
+    expect(view.scale).toBe(4);
   });
 
   it("缩回 1× 时平移归零（图回到适配居中）", () => {

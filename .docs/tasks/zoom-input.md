@@ -93,7 +93,7 @@ emulator-5556    product:sdk_gphone64_x86_64  model:sdk_gphone64_x86_64
 - 热区申报：**无**（原方案的 `MainActivity.kt` 改动已按用户 21:1x 原话撤回）。
 - 预计时长：4 小时（含两端证据；Android debug 包构建约 15 分钟）
 - 影响面：新增导出 1 个类型 + 2 个常量 + 4 个纯函数（`src/lib/zoom.ts`）、1 个组件（`ImageZoom`）、1 个安装函数（`installContextMenuGuard`）；`Stage` 的 props 签名不变；无落盘格式变化。
-- 越界申报：新增净行预算估计 ~520 行（实现 ~270 / 测试 ~250），越过默认 +150 行，理由是新旧两块纯逻辑都要单测，且本项目的门禁是 `npm test` 全量跑；文件数 8，未越过 8 文件阈值。
+- 越界申报：**文件数 11、净行 +579（新增 582 / 删除 3）**，同时越过默认的 8 文件与 +150 净行两条预算（`git diff --numstat $(git merge-base main HEAD) -- . ':!.docs'`）。理由：三块纯逻辑（缩放数值、手势层、右键守卫）与入口接线各要一条测试才守得住，测试文件本身就占 5 个；实现部分 425 行、测试部分 154 行。
 
 ### 1.4 结构动作（宏观）
 
@@ -153,6 +153,7 @@ emulator-5556    product:sdk_gphone64_x86_64  model:sdk_gphone64_x86_64
 - **双击复位**：现在只接双指与滚轮，双击不接。要我加「双击在 1× / 2× 之间切换」请说一句。
 - **倍数指示**：放大后没有倍数读数。加它等于新增控件，要走设计件，本轮不做。
 - **meta 不生效时的两档备选**（用户 21:1x「如果不行再说」，由用户裁定，本支不自行采用）：A 全局 `html, body { touch-action: pan-x pan-y }`（纯 web，不碰原生）；B 覆写热区文件 `MainActivity.kt` 的 `onWebViewCreate` 设 `setSupportZoom(false)`。
+- **桌面鼠标拖动平移**（审核者 P3）：现在桌面只能滚轮缩放（以指针为锚点，能看框线但换角要先缩小再放大）。加它就是本支之外的新交互，等你一句话。
 - **框线不随缩放变粗**：可选做法是把框线宽按 1/scale 反向补偿，让放大后线仍是 1 个屏幕像素；与「框线跟随图片」的直觉冲突，等你定。
 
 ---
@@ -170,7 +171,9 @@ emulator-5556    product:sdk_gphone64_x86_64  model:sdk_gphone64_x86_64
 | `src/components/Stage.tsx:156` | 把图片与框线整体包进 `ImageZoom`（同一坐标系一起缩放）；`key={props.screen}` 让换图/重跑后回到 1× |
 | `src/lib/host-guards.ts:1`（新增 39 行） | `contextmenu` 一律 `preventDefault`（桌面右键 / 移动端长按都不弹 WebView 自己的菜单）；WeakSet 保证 dev 热更新重跑不叠加监听 |
 | `src/lib/host-guards.test.ts:1`（新增 40 行） | 守 3 条：装上就拦、卸掉不拦、重复安装只挂一个监听 |
-| `src/main.tsx:6` | 应用外壳上安装右键守卫（一次） |
+| `src/main.tsx:10` | 应用外壳上安装右键守卫（一次） |
+| `src/components/Stage.test.tsx:66`（+8 行） | 接线断言：图片与框线外面必须包着可缩放层（`data-testid=zoom` 包住 `stage-image` 与 `box-region`） |
+| `src/main.test.tsx:1`（新增 24 行） | 入口接线断言：`main.tsx` 挂载后右键事件被取消——删掉 `src/main.tsx:10` 这一行它就红（App 与 Chrome 69 微任务补丁都 mock 掉） |
 | `index.html:6` | viewport meta 换成用户 2026-12-13T21:1x 给的那一行：`width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no`（按 lead 转达「不自行增删参数」，原 `viewport-fit=cover` 被去掉；前端不读 `env(safe-area-inset-*)`，见 `src/lib/layout.ts:7`） |
 | `src-tauri/gen/android/**/MainActivity.kt` | **未改**：用户 21:1x 原话「撤回方案」，原生 WebSettings 那一档已撤（diff 为空，见下） |
 
@@ -190,6 +193,8 @@ $ git diff --stat HEAD~1 HEAD -- src-tauri/gen/android
 | `ImageZoom.test.tsx` 拖动后不触发点击 | 放大后拖动松手不会顺手勾选框线；原地点击仍然生效 | 变异：`onClickCapture` 去掉吞点击（`if (true) return;`）→ 红在「放大后拖动过的松手不再当作点击」（`1 failed \| 4 passed`） |
 | `host-guards.test.ts` 装上就拦 | 右键 `contextmenu` 被 `preventDefault` | 变异：守卫处理器改成不调 `preventDefault` → 红在「安装后 contextmenu 被拦掉」（`1 failed \| 2 passed`） |
 | `ImageZoom.test.tsx` 双指 / 滚轮 / 平移 / 夹回（其余 4 条） | 1×→2.5×（指距 40→100）、滚轮 1.43×/格并夹在 [1,4]、放大后单指拖动 x−20 y−10、取景区 100→700 后 x 夹到 −50 | 同上表四条纯函数变异会连带打红（组件只是把纯函数接上 DOM）；组件自身的接线变异见「拖动后不触发点击」 |
+| `Stage.test.tsx` 图片与框线外面必须包着可缩放层 | `ImageZoom` 真的接在取景区上（只测组件不够：删掉组件调用全绿等于没接） | 变异：把 `Stage` 里的 `<ImageZoom>` 换成普通 `Box` → 红「图片与框线外面必须包着可缩放层」（`1 failed \| 11 passed`） |
+| `main.test.tsx` 挂载时装上右键守卫 | 入口真的调用了 `installContextMenuGuard`（守卫函数本身另有 3 条单测） | 变异：删掉 `src/main.tsx:10` 的 `installContextMenuGuard(window);` → 红「挂载时装上右键守卫：右键事件被取消，浏览器菜单不会弹」（`1 failed`） |
 ### 2.3 门禁输出
 
 ```
@@ -197,18 +202,17 @@ $ npx tsc --noEmit
 tsc exit=0
 
 $ npm test
- Test Files  38 passed (38)
-      Tests  274 passed (274)
-   Duration  31.13s
+ Test Files  39 passed (39)
+      Tests  275 passed (275)
+   Duration  32.31s
 exit 0
 ```
 
-对照 overlay 门禁表第 1 行的期望值（`Test Files 35 passed (35)` / `Tests 257 passed (257)`）：本支新增 3 个测试文件、17 条用例（`zoom.test.ts` 8 + `host-guards.test.ts` 3 + `ImageZoom.test.tsx` 5 + `Stage.test.tsx` 新增 1），35+3=38、257+17=274，与期望值同源不冲突；overlay 那一行的期望值需要 lead 在合并后按新基线更新。
+对照 overlay 门禁表第 1 行的期望值（`Test Files 35 passed (35)` / `Tests 257 passed (257)`）：本支新增 4 个测试文件、18 条用例（`zoom.test.ts` 8 + `host-guards.test.ts` 3 + `ImageZoom.test.tsx` 5 + `Stage.test.tsx` 新增 1 + `main.test.tsx` 1），35+4=39、257+18=275，与期望值同源不冲突；overlay 那一行的期望值需要 lead 在合并后按新基线更新。
 
-只跑过的受影响集合（先跑的那一轮）：`src/components/Stage.test.tsx`、`src/integration/**`、`src/lib/style-guard.test.ts`、新增的三个测试文件。
+只跑过的受影响集合（先跑的那一轮）：`src/components/Stage.test.tsx`、`src/integration/**`、`src/lib/style-guard.test.ts`、新增的四个测试文件。
 
-净行（`git diff --numstat HEAD~1 HEAD` 逐文件相加）：新增 570 行、删除 20 行、净 +550；§1.3 申报的是「估计 ~520、越过 +150 预算」，实际略超估计，仍在同一量级。
-
+净行口径（更正，第一轮写错过）：`git diff --numstat $(git merge-base main HEAD) -- . ':!.docs'` 逐文件相加 = 新增 582 / 删除 3 / 净 **+579**，代码 11 个文件（`index.html`、`src/main.tsx`、`src/main.test.tsx`、`src/components/Stage.tsx`、`src/components/Stage.test.tsx`、`src/components/ImageZoom.tsx`、`src/components/ImageZoom.test.tsx`、`src/lib/zoom.ts`、`src/lib/zoom.test.ts`、`src/lib/host-guards.ts`、`src/lib/host-guards.test.ts`）。第一轮写的「`HEAD~1` 相加 570/20」是 `c1ae068` 单提交的数，不是本支相对主干的数。
 ### 2.4 设计一致性（有设计稿时）
 
 **不适用**：§1.1 声明「外观：无」——本次不新增控件、不改静止态布局与配色，缩放是运行期变换。没有设计件对照，也就不派看图助手。
@@ -223,8 +227,8 @@ exit 0
 
 > 级别：T2　跳过：无（I0、规划批准、外观批准都走过；C3–C6 由审核者做）。
 
-1. **变异**：五处改坏、全部红在预期的那条 —— ① `clampScale` 去下限 → 红「夹在 1× 与 4× 之间」；② `clampView` 去半幅夹紧 → 红 3 条平移边界；③ `zoomAround` 忽略锚点 → 红「双指中点下的那一点…」「缩回 1× 平移归零」；④ `ImageZoom` 不吞 click → 红「放大后拖动过的松手不再当作点击」；⑤ 右键守卫不 `preventDefault` → 红「安装后 contextmenu 被拦掉」。另有一处接线变异：把 `Stage` 里的 `ImageZoom` 换成普通 `Box` → 红「图片与框线外面必须包着可缩放层」。
-2. **接线**：`src/main.tsx:7` 的 `installContextMenuGuard(window)` 是右键的唯一接线，删掉它**不会红任何单测**（`main.tsx` 不在覆盖率范围里），只能靠设备侧证据钉住；`src/components/Stage.tsx:156` 的 `<ImageZoom>` 有单测钉住（上一条的接线变异）。
+1. **变异**：七处改坏、全部红在预期的那条 —— ① `clampScale` 去下限 → 红「夹在 1× 与 4× 之间」；② `clampView` 去半幅夹紧 → 红 3 条平移边界；③ `zoomAround` 忽略锚点 → 红「双指中点下的那一点…」「缩回 1× 平移归零」；④ `ImageZoom` 不吞 click → 红「放大后拖动过的松手不再当作点击」；⑤ 右键守卫不 `preventDefault` → 红「安装后 contextmenu 被拦掉」；⑥（接线）把 `Stage` 里的 `ImageZoom` 换成普通 `Box` → 红「图片与框线外面必须包着可缩放层」；⑦（接线）删掉 `src/main.tsx:10` 的 `installContextMenuGuard(window);` → 红「挂载时装上右键守卫」（第一轮这条不红，审核者 C3 打了 P1，已补）。
+2. **接线**：两处接线都有单测钉住 —— `src/main.tsx:10` 的 `installContextMenuGuard(window)`（`src/main.test.tsx`）与 `src/components/Stage.tsx:156` 的 `<ImageZoom>`（`src/components/Stage.test.tsx`）；删掉任一处，对应那条会红（上一条的 ⑥⑦）。
 3. **用例名 vs 断言**：逐条对过——「按指距比例放大，锚点取双指中点」= `scale 2.5` + `offset {-30,0}` 两条断言；「滚轮双向夹紧」= `>1`、`=4`、`=1` 三条；「拖动后不触发点击」= 计数 1→1；「取景区变小自动夹回」= `-135` 夹到 `-50`。没有名不副实的。
 4. **注释 vs 事实**：文件头与函数注释里的每个数都核过——「倍数 [1,4]」对 `src/lib/zoom.ts:26`；「拖 6px 不算点击」对 `src/components/ImageZoom.tsx:6`；「滚轮一格约 1.43×」实测 `1.4333294145603401`（§2.8 第 2 条）；「WeakSet 防热更新叠加」对 `src/lib/host-guards.ts:19`；「前端不读 `env()`」对 `src/lib/layout.ts:7`。
 5. **静默路径**：手势没有「失败」分支——支持就放大、不支持就没反应，不会报错也不会卡住。已知的两处静默：① 1× 时继续向下滚轮是空操作（无反馈，但不会坏事）；② 桌面没有触屏时双指路径根本触发不了（滚轮可用）。两者都不给提示，是有意的：这两条都不是错误路径。
@@ -238,6 +242,7 @@ exit 0
 - `viewport-fit=cover` 按用户原话的 meta 被去掉了。本应用不读 `env(safe-area-inset-*)`（`src/lib/layout.ts:7`），系统栏让位靠原生 `systemInsetsCss`，所以没影响；但若以后有人想用 `env()` 做刘海适配，得先把它加回 meta。
 - `emulator-5554` 是 Android 8 / WebView 69：整页捏合在那台机器上本来就无效（`setBuiltInZoomControls` 缺省关），所以它只能当「没把老机器弄坏」的回归机，验不了第 4 条。
 - 桌面开发时 `tauri dev` 会顺手改 `src-tauri/gen/android/gradlew` 的权限位（git 视为改动）。构建后要 `git checkout -- src-tauri/gen/android/gradlew` 才不会把它带进提交。
+- **Android 长按选中在 emulator-5554（WebView 69）上用注入触摸复现不出来**：同一手势在「守卫生效」与「document 捕获相位截住 contextmenu、守卫收不到」两种情况下都是零选区（`getSelection()` 为空、截图上没有选区手柄与工具栏），说明这不守卫造成的，是这台机器的注入路径不触发 WebView 的原生长按选区；真机/API 35 上是否可选中仍待验（§2.8 补充行）。
 
 ### 2.7 收尾证据
 
@@ -265,10 +270,16 @@ cmd       : pwsh.exe -NoLogo -NoProfile -NonInteractive -Command "[Console]::Out
 | 2 | 桌面上在取景区滚轮，图片被放大 | 桌面包（WebView2 159）+ CDP `Input.dispatchMouseEvent(mouseWheel, deltaY=-240)` ×2 → `data-zoom-scale` `1 → 2.0544`，`transform: translate(0px, 0px) scale(2.05443)`；截图 `evidence/desktop-zoomed.png` | 达成 |
 | 3 | 放大后框线与图片仍对齐（同一坐标系） | 桌面同一张图放大前后读 `box-line` 相对 `stage-image` 的矩形：`{x:24.6,y:36.93,w:134.68,h:36.93}` → `{x:50.55,y:75.86,w:276.69,h:75.86}`；比例 2.0549 / 2.0545 / 2.0542，缩放倍数 2.0544，误差 ≤0.01px | 达成 |
 | 4 | 页面本身不可缩放（手机双指不再放大整页；桌面 Ctrl+滚轮 / Ctrl+加号也不放大） | 已测的：① emulator-5554 舞台外双指张开 → `visualViewport.scale` `1 → 1`（该机改前也是 1，只算回归）；② 桌面 `Ctrl+=`×3 + `Ctrl+滚轮`×5 → `devicePixelRatio` `1.5 → 1.5`、`visualViewport.scale` `1 → 1`；③ 两端 meta 实测都是用户给的那一行（手机 `document.querySelector('meta[name=viewport]').content` 同值）。**未测的：API 35 那台（`emulator-5556`）的双指判定——设备还在 theme-contrast 手上，按 lead 指示等交接后复验** | 没法验 |
-| 5 | 右键不弹出浏览器菜单 | 桌面包干净重载后 CDP 右键一次 → `contextmenu` 计数器 `{fired:1, prevented:1}`（守卫把它取消了）；窗口截图 `evidence/desktop-rightclick-window.png` 里没有任何浏览器菜单；页面截图 `evidence/desktop-after-rightclick.png` | 达成 |
+| 5 | 右键不弹出浏览器菜单 | 桌面包（结果态）CDP 右键一次（press+release） → 冒泡相位计数器 `evidence/desktop-rightclick.json`：`{"fired":2,"prevented":2}`，即**每个 `contextmenu` 都被 `defaultPrevented`**；改前基线同一操作是 `fired 3 / prevented 0`。同一时刻的真窗口截图 `evidence/desktop-rightclick-window.png` 与页面截图 `evidence/desktop-after-rightclick.png` 都没有菜单 | 达成 |
 | 6 | 缩放不破坏既有交互：放大后单击框线仍勾选、竖屏抽屉仍能下拉收起、识别中/换图后回到 1× | 设备上 2× 时 `adb shell input tap` 命中一条行框 → `selectedBox {count:1, border:rgb(211,47,47), width:2px}`（该行转红），截图 `evidence/android-zoomed-clicked.png`；桌面同理截图 `evidence/desktop-zoomed-clicked.png`；抽屉拖动与勾选回归由 `npm test` 覆盖（`src/integration/drawer-drag.test.tsx` 等，38 文件 274 条全绿）；换图/重跑回 1× 由 `src/components/Stage.test.tsx` 的接线用例与设备上「重新识别后 zoom=1」共同钉住 | 达成 |
 
 第 4 条「没法验」缺的前提：一台 API 35 的模拟器（`emulator-5556`，theme-contrast 合完由 lead 交接）+ 本支 debug 包。交接后要跑的就是同一串命令：舞台内外各注入一次真实双指，读 `visualViewport.scale`，并截图。
+
+**补充（§1.1 第 6 条「长按选中 OCR 文本保持现状」，不属于 §1.7 六条指标但被审核者点名要证据）**：
+
+- 桌面（WebView2，守卫在位）：`Input.dispatchMouseEvent` 从行文本左端拖到右端 → `window.getSelection()` = 「第一章总则」，行文本 computed `user-select: text`；截图 `evidence/desktop-text-selection.png`。**选中可用，守卫没挡选区。**
+- Android（emulator-5554 / WebView 69）：用 `/dev/input/event1` 注入真实长按（down→1000ms→up），`touchstart`/`touchend` 间隔 1117ms 证明手势到达页面，`contextmenu` 触发 1 次，但 `getSelection()` 为空、截图上没有选区手柄与工具栏（`evidence/android-longpress-text.png`）。**对照实验**：在 `document` 捕获相位 `stopPropagation()` 截住 `contextmenu`（等价于「没装守卫」，守卫在 window 冒泡相位收不到），同一手势结果完全相同——`getSelection()` 仍为空、同样无选区 UI（`evidence/android-longpress-bypass.png`）。
+- 结论：**这台机器上用注入触摸复现不出 WebView 的原生长按选区，且与本支的守卫无关**；真机/API 35 上长按选中是否仍可用，需与第 4 条一起在交接后复验（同一台设备、同一次会话）。这是本支唯一「没法验」的现状行为，已报 lead。
 
 结果只许四种：**达成 / 未达成 / 没法验 / 不适用**。
 没法验写清缺什么前提（网络、端口、设备、系统时间）；不适用写清哪条需求被用户撤了。
@@ -276,28 +287,69 @@ cmd       : pwsh.exe -NoLogo -NoProfile -NonInteractive -Command "[Console]::Out
 
 ---
 
-## §3 审查意见
+## §3 审查意见（审核者 `lead/reviewer-zoom@2026-12-13T22:05+08:00`）
 
 <!-- owner 写标题：`## §3 审查意见（审核者 <标识>）`（T1 写 `## 审查（审核者 <标识>）`）——
      合并提交的 `Review:` 从这里抄，是审核者的会话 id，不是审核提交号。
      审核者写下面各轮，逐条编号，四要素：位置 / repro / 期望 / 实际（+影响）。 -->
 
-### 3.1 第 1 轮
+### 3.1 第 1 轮（审核者 `lead/reviewer-zoom`，2026-12-13T22:05，基线 `0347284`）
 
 ```
-F1(P0) <file:line> | repro: <命令/测试> | 期望: <…> | 实际: <…> | 影响: <用户会怎样>
+判定：需修
+P0：0   P1：4   P2：2   P3：1（不打回）
+
+已测：
+  C1 验收对账    不过：§1.7 六条都有拍板，但第 4 条没有任何测试/截图钉住（F1）
+  C2 变异抽查    3 条都红在预期用例（zoom.ts:33 / ImageZoom.tsx:142 / host-guards.ts:22）
+  C3 接线        不红：删掉 main.tsx:10 后全量 38 文件 / 274 条仍全绿（F2）
+  C4 静默路径    1× 时滚轮/拖动是无反馈空操作，无报错分支；可接受
+  C5 话术核对    右键证据 4/2 ≠ §2.8 的 1/1、净行命令不可复现、文件数 8 ≠ 10（F3/F5）
+  C6 复跑门禁    npm test 38 passed / 274 passed，tsc --noEmit exit 0
+  C7 真机截图    有：Android 1×/2×/点中一行、桌面 1×/2×/点中一行、桌面右键窗口；缺「长按选中仍可」（F4）与第 4 条手机侧（F1）
+  D1 设计一致    N/A —— §1.1 写「外观：无」，本次无静止态布局/配色变化，也无设计件可对
+  C8 模块边界    0 违规：Stage props 未变、无 reach-in、无多余导出
+
+最重的一条：第 4 条验收（手机页面不可缩放）仍是「没法验」，而用户正是在 API 35 上拍到的这个问题。
+修完回看：emulator-5556 交接后补第 4 条的数字与截图；右键接线补一条会红的断言。
 ```
 
-没有 finding 就写「无」。判定：<可合并 / 需修>（不要预填一个结论；预填的 finding 和结论会被当成真的读）
+F1(P1) `.docs/tasks/zoom-input.md` §2.8 第 4 行 / `index.html:6` | repro: emulator-5556（API 35）装本支 debug 包，`/dev/input/event1` 注入真实双指张开后读 `visualViewport.scale` 并截图 | 期望: 恒为 `1` 的数字 + 截图；meta 不生效则按 §1.2 停下报 lead | 实际: §2.8 自述「没法验」，设备在 theme-contrast 手上；桌面半边我复测过（`Ctrl+=`×3 + `Ctrl+滚轮`×5 → `devicePixelRatio 1.5→1.5`、`visualViewport.scale 1→1`） | 影响: 用户第 5 条问题在手机上是否消失没有证据，完成判据不成立。
+
+F2(P1) `src/main.tsx:10` | repro: 删掉 `installContextMenuGuard(window);` 后跑 `npm test` | 期望: 至少一条测试红 | 实际: `Test Files 38 passed (38) / Tests 274 passed (274)` 全绿 | 影响: 以后任何一次 `main.tsx` 重构删掉这行，右键菜单静默回来，门禁不变红。§2.5 第 2 条已自述，按 C3 仍须补。
+
+F3(P1) §2.8 第 5 行 / `.dsh-tmp/zoom-input/evidence/desktop-evidence.json` | repro: 读该 JSON 的 `contextmenu` 字段与 §2.8 对照 | 期望: 归档证据就是 §2.8 引用的那一次，且窗口截图与右键同一状态 | 实际: JSON 是 `{"fired":4,"prevented":2}`，§2.8 写 `{fired:1, prevented:1}`；`desktop-rightclick-window.png` 是空态（picker）画面，而右键是在结果态做的。我在当前 HEAD 上复测（CDP 右键 ×3 + 真窗口截图）：每次 1 个 `contextmenu`、冒泡相位 `defaultPrevented=true`、画面无菜单 —— 功能没问题，是留档证据撑不起声明 | 影响: 按 JSON 读会得出「两次右键没被拦」的相反结论。
+
+F4(P1) `.docs/tasks/zoom-input.md` §1.1 第 6 条 / `src/lib/host-guards.ts:22` | repro: emulator-5554（本支设备）结果态行视图长按一段正文 | 期望: 一张长按选中/复制的截图，或 §2.8 写「未验收 + 原因」 | 实际: 两者都没有；`src/integration/results.test.tsx:112` 只断 `user-select` 样式，jsdom 也不跑 `main.tsx` 的守卫 | 影响: 全局 `contextmenu.preventDefault()` 正压在 Android 长按链路上，用户可能丢掉「长按选中复制」，而这是 §1.1 写着的需求（C7）。
+
+F5(P2) §1.3 越界申报 / §2.1 改动清单 / §2.3 净行 | repro: `git diff --numstat f7ab7b3..HEAD`、`git diff --numstat HEAD~1 HEAD`、`git show --numstat c1ae068` | 期望: 文件数与净行按实际写，清单列全 | 实际: 实际改了 10 个代码文件（`index.html`、`src/main.tsx`、`Stage.tsx`、`Stage.test.tsx`、`ImageZoom.tsx`、`ImageZoom.test.tsx`、`src/lib/zoom.ts`、`zoom.test.ts`、`host-guards.ts`、`host-guards.test.ts`），申报写「文件数 8，未越过 8 文件阈值」；`Stage.test.tsx`（+8）不在 §2.1 清单里；§2.3 写「`git diff --numstat HEAD~1 HEAD` 逐文件相加：新增 570 / 删除 20 / 净 +550」，同一命令实测 84 / 29（570 / 21 是 `git show --numstat c1ae068` 的数） | 影响: 越界申报不实，lead 无法据此裁定。
+
+F6(P2) `src/lib/zoom.test.ts:9-10` | repro: 把 `ZOOM_MAX` 改成 5，只有这两行红 | 期望: 断言行为（上限行为已由 `clampScale(9)===4` 覆盖），删掉这两行 | 实际: `expect(ZOOM_MIN).toBe(1)` / `expect(ZOOM_MAX).toBe(4)` 在断言常量字面量 | 影响: 无用户影响，属 C1「测常量」。
+
+F7(P3) `src/components/ImageZoom.tsx:1` | repro: 桌面上用鼠标按住取景区拖 | 期望: 放大后能用鼠标平移 | 实际: 只挂了 touch 拖动，桌面只能滚轮缩放（锚点跟着指针，仍能看框线） | 影响: 2× 时想看的另一角要先缩小再重新放大；不在 §1.7 验收范围内，供用户裁定。
+
+输入完整性：只收到 SKILL.md 路径 + 任务文档 + diff，没有实现说明之类的引导材料；scoped 到 `f7ab7b3..HEAD` 全量看过。
 
 ---
 
 ## §4 修复记录
 
-<!-- owner 写。对每条 finding 的回应。 -->
+### 4.1 第 1 轮（回应 §3.1）
 
 | F | 改了什么 | 钉住它的测试 | 变异证据 |
 |---|---|---|---|
+| F1(P1) 第 4 条验收没法验 | 未改判定方式（§1.7 第 4 条不在 owner 权限内改动）。桌面半边证据补齐（`Ctrl+=`×3 + `Ctrl+滚轮`×5 → `dpr 1.5→1.5`、`vv 1→1`，与审核者复测一致）；手机半边仍缺 API 35 设备。已报 lead 请求 `emulator-5556` 交接，交接后同一串命令补数字与截图。**这属于设备阻塞，不是实现缺口**，按用户 21:1x「如果不行再说」的原话，meta 是否在 API 35 生效也必须在那台机器上判定 | 交接后现场跑 | — |
+| F2(P1) 右键接线无测试 | 新增 `src/main.test.tsx`：mock 掉 `App` 与 `lib/compat`，`await import("./main")` 后派发 `contextmenu`，断言 `defaultPrevented === true` | `src/main.test.tsx`（1 条） | 删掉 `src/main.tsx:10` 的 `installContextMenuGuard(window);` → 红「挂载时装上右键守卫：右键事件被取消，浏览器菜单不会弹」（`1 failed`） |
+| F3(P1) 右键证据自相矛盾 | 在结果态重跑一次干净留档：`evidence/desktop-rightclick.json`（`{fired:2, prevented:2}`，每个事件都被取消）、`evidence/desktop-rightclick-window.png`（与右键同一时刻的真窗口截图，画面是识别结果、无菜单）、`evidence/desktop-after-rightclick.png`。§2.8 第 5 行改成引用这三份。第一轮 `fired:4/prevented:2` 是两条历史计数器叠在一起（旧脚本在捕获相位也装了一个），已作废 | — | — |
+| F4(P1) 长按选中无证据 | 补了三条实测（§2.8 补充块）：桌面拖动选中成立（`getSelection()` = 「第一章总则」，截图 `desktop-text-selection.png`）；Android 注入长按不产生选区（`getSelection()` 空、无选区 UI）；**对照实验**把 `contextmenu` 在捕获相位截住（守卫收不到）后同一手势结果完全相同 → 与本支守卫无关。已在 §2.6 记为「本机注入路径不触发原生长按选区，真机待验」 | — | — |
+| F5(P2) 越界申报不实 | §1.3 改为「文件数 11、净行 +579（新增 582 / 删除 3）」并写明用的命令；§2.1 补上 `Stage.test.tsx`（+8）与 `main.test.tsx`（新增 24）；§2.3 净行口径改成 `git diff --numstat $(git merge-base main HEAD) -- . ':!.docs'`，并注明第一轮那个 570/20 是 `c1ae068` 单提交的数 | — | — |
+| F6(P2) 断言常量 | `src/lib/zoom.test.ts` 删掉 `expect(ZOOM_MIN).toBe(1)` 与 `expect(ZOOM_MAX).toBe(4)` 两行；常量只作为参数出现在行为断言里。顺手把「越过上限时按 4× 算」的 `expect(view.scale).toBe(ZOOM_MAX)` 也改成字面量 `toBe(4)`——用常量当断言右值等于自己证自己（改常量时那条不会红），清理后同步删掉 `ZOOM_MAX` / `ZOOM_MIN` 两个导入 | `src/lib/zoom.test.ts`（8 条仍在） | 改 `ZOOM_MAX = 5`：红「夹在 1× 与 4× 之间」（`clampScale(9)` 得到 5）与「越过上限时按 4× 算」（`scale` 得到 5）两条行为断言 |
+| F7(P3) 桌面无鼠标拖动平移 | 不做，理由：滚轮缩放以指针为锚点，已经能把想看的位置移到视野内；「鼠标拖动平移」不在 §1.7 任何一条指标里，按「验收指标之外的功能先报后做」的规矩，已记入 §1.9 备选，等用户裁定 | — | — |
+
+复跑（修完）：`npx tsc --noEmit` exit 0；`npm test` → `Test Files 39 passed (39)` / `Tests 275 passed (275)`。
+
+闸门：`check-alignment.ps1 .docs/tasks/zoom-input.md` → exit 0（✓ 引用完整：7 条要求全部可追溯）。带 `--verify-refs` 时 exit 3，四处命中**全部在 §3.1 审核者的现场记录里**（`zoom.ts:33` / `ImageZoom.tsx:142` / `host-guards.ts:22` / `main.tsx:10` 是简写，不带目录）；那一段是审核者写的、owner 不改别人的段落，已在第 2 轮复审请求里请它把四处简写补成全路径。owner 自己的引用都是全路径，去掉 §3 简写后该检查通过。
+
 
 ---
 
