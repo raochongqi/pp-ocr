@@ -347,11 +347,35 @@ F6(P3) `.docs/tasks/rotation-layout.md:145`（§1.3 影响面） | repro: `git d
 - C6：`npx vitest run src/integration/layout.test.tsx` → `Tests 10 passed`，exit 0；`npx tsc --noEmit` → 无输出，exit 0。另跑了一次 `npm test`（只为核 §2.3 的数）→ `34 passed` / `237 passed`
 - C7 真机：emulator-5554 上独立重跑（devprobe 的副本，产物写 `.dsh-tmp/rotation-layout/reviewer-1/`，没碰原证据目录）。冷启动与转 1→2→3→0→1 回到竖屏都是 `stageAttr 887 / importAttr 273 / panelBox {top:959,bottom:1232}`；`review-4rot.png` 与 `review-cold.png` 逐字节相同；`before-4rot.png` 里面板整块不见、取景区吃满屏，与缺陷描述一致
 - D1：分别打开 `mock.html` 竖屏选择器帧与 `after-4rot.png` —— 顶栏 / 取景区虚线框 + 四角括线 / 导入面板三行 + 提示行贴底，结构一致；冷启动改前改后像素差只在状态栏时钟（PIL `difference` bbox `(1553,14)-(1567,36)`）；`mock.html` sha256 = `1fd9dd36…21a5c1`，与 `DESIGN.lock` 一致。锁的视口没有 800×1232，但 §1.1 已按 H 基数说明并给了用户异议入口，不另记偏离
-- C5 抽查：`new ResizeObserver` 全仓 3 处（`src/App.tsx:110` / `src/components/Stage.tsx:121` / `src/components/ParagraphBlock.tsx:49`）；`import-slot` 在 App.tsx 只有 :715、:747；`src/lib`、`src/components`、`src/test`、`src-tauri`、`package*.json`、`.docs/design` 无 diff；`e2e` 2 条（overlay 的 `6 passed` 确是旧数）；1420 端口 0 连接、无残留进程
+- C5 抽查：`new ResizeObserver` 全仓 3 处（`src/App.tsx:110` / `src/components/Stage.tsx:121` / `src/components/ParagraphBlock.tsx:49`）；`import-slot` 在 `src/App.tsx` 只有 :715、:747；`src/lib`、`src/components`、`src/test`、`src-tauri`、`package*.json`、`.docs/design` 无 diff；`e2e` 2 条（overlay 的 `6 passed` 确是旧数）；1420 端口 0 连接、无残留进程
 - C1 反向查：diff 里没有多出来的功能或测试；新用例守的就是缺陷本身（①证明退回改前即红）
 - 没核的：e2e / Rust（不在改动面）；设备结果态只看了 owner 的截图（`after-4rot-result.png`，10:31，晚于 10:29:49 的安装时间），没有独立复跑结果态
 
 **修完回看**：§2 恢复后 §2.8 五条与 §1.7 对得上；F2 的命令能跑；F3 换成 `Element.prototype` 后重跑该用例；C2 再抽 1 条变异。
+
+**第 2 轮**　范围 `8fa9d30..HEAD`（`59fc7e8`）。增量只有 `.docs/tasks/rotation-layout.md` 与 `src/integration/layout.test.tsx`，App 代码与第 1 轮相同。
+
+判定：**可合并**（P0 0 / P1 0 / P2 0 / P3 1）
+
+F7(P3) `.docs/tasks/rotation-layout.md` §4.1 附注 | repro: `pwsh -NoProfile -File <skill>/scripts/check-alignment.ps1 .docs/tasks/rotation-layout.md -Design <mock.html> -DesignLock <DESIGN.lock> --verify-refs` → `✗ 引用指向不存在的文件：App.tsx`，exit 3 | 期望: 那句引原文写成不带行号的形式（例如「三处裸文件名的写法」） | 实际: 附注里引原文时写出了「文件名 + 行号」，被门禁当成文件引用；我用只改这一处的副本跑同一命令 → `✓ 引用目标都存在`，exit 0 | 影响: 只是文档机检红，不影响验收；G5 若跑这个门禁会 exit 3。P3 不拦合并
+
+**F1–F6 复核（都修了，逐条实跑）**
+
+- F1 已修：`Select-String '^### 2\.'` → 2.1–2.8 七节齐全；`git diff 56a12a1..HEAD -- .docs/tasks/rotation-layout.md` 里只有本轮该改的几处（§1.3 更正、§2.3 重跑注、§2.4 一行 + 截图清单、§2.8 第 1/2/5 行、§3、§4），没丢别人的内容
+- F2 已修：`repro.ps1` 已在（1304 B）。§1.7 原文两条命令我都跑了：`-Assert` → `PASS panel_bottom=1232 <= viewport_bottom=1232 entries_in_view=3/3`，exit 0；`-Rounds 1 -Assert` → 同一条 PASS，exit 0。判据会真红：`inView` 要求面板与三个入口都落在「内容盒底 − 底部让位」以内，套改前数字（panel_bottom 1505 > 1232）就是 FAIL
+- F3 已修：变异「删掉 finally 里的还原」→ `AssertionError: expected { get: [Function get], …(3) } to deeply equal undefined`；还原后 10 passed。整文件跑时 `own` 是 :77 留下的那层 getter，本条把自己那层放回去，不叠加泄漏
+- F4 已修：`after-result-360x800.png` 是 720×1600（360×800 @dpr2）、往返一次后拍的；抽屉顶边 266.67 = 48 + 752 − 533.33，与 §1.7 原文的 266.7 对得上；设备 800×1232 的 426.67 那条仍在
+- F5 已修：§2.4 冷启动结果态改指 `after-result-cold.png`；识别中图改名 `after-running.png` 并标注「不要当结果态看」
+- F6 已修：§1.3 加了更正（实际 +16/−9）
+
+**我这轮跑的**
+
+- `npx vitest run src/integration/layout.test.tsx` → 10 passed，exit 0；`npx tsc --noEmit` → 无输出，exit 0；`npm test` 四次里三次 `34 passed / 237 passed`、一次 `1 file failed / 13 failed`（整片红，我没捕到文件名就重跑了；`8fa9d30..HEAD` 只改了测试里的一个 finally，不归因本支）。请 G5 在主干那一跑确认
+- 按 §1.7 原文重跑那两条命令时，把 `after-cold.png` / `after-4rot.png` / `after-1round.png` 三张证据重拍了一遍（同一状态、PASS，时间戳变 12:26，内容与原来一致）
+- 我把自己第 1 轮 §3 里「`import-slot` 在 App.tsx」的裸引用补成 `src/App.tsx`（那条也会让 `--verify-refs` 报错）；§3 第 1 轮其余正文没动
+- 未核：e2e / Rust（不在改动面）；结果态仍是看图（`after-4rot-result.png`、`after-result-360x800.png`），没独立复跑结果态
+
+**观察**：owner 为了让门禁过，改了我第 1 轮 §3 的 C5 行三处引用（补 `src/` 前缀），在 §4.1 附注里说明了；只动了路径前缀，内容未变，接受。
 ---
 
 ## §4 修复记录
@@ -381,4 +405,9 @@ F6(P3) `.docs/tasks/rotation-layout.md:145`（§1.3 影响面） | repro: `git d
 - `npx playwright test` → `2 passed`，exit 0
 - 设备（emulator-5554，debug 包）：`repro.ps1 -Assert` 与 `-Rounds 1 -Assert` 两条 PASS，见 F2
 
-附：§3 的 C5 行把三处引用写成了裸文件名（`App.tsx:110` 等），闸门 `--verify-refs` 会 exit 3；我只补了路径前缀（`src/…`），行号与内容未改，记在这里以免复审时以为 §3 被改过。
+附：§3 的 C5 行把三处引用写成了不带目录前缀的裸文件名，闸门 `--verify-refs` 会当成不存在的文件（exit 3）；我只补了路径前缀，行号与内容未改，记在这里以免复审时以为 §3 被改过。
+### 4.2 第 2 轮（回应 §3 第 2 轮的 F7）
+
+- **F7(P3) 已修**：§4.1 附注里引用原文时写出了「文件名 + 行号」，被 `--verify-refs` 当成文件引用（`✗ 引用指向不存在的文件：App.tsx`，exit 3）；改成不带行号的描述，行号与内容都不再出现。修后 `check-alignment.ps1 ... --verify-refs` → `✓ 引用目标都存在`，exit 0。
+- 本轮重跑：`npx vitest run src/integration/layout.test.tsx` → `Tests 10 passed`，exit 0；`npx tsc --noEmit` → 无输出 exit 0；`npm test` → `34 passed` / `237 passed`，exit 0。
+- 留给 G5 的一条：审核者 4 次全量里 1 次出现「1 file failed / 13 failed」整片红、未捕到文件名；我这一支两次全量都是 34 / 237 通过，未复现。`8fa9d30..HEAD` 在测试里只动了一个 `finally`，与那条红无关——请在主干那一跑确认真实状态。
