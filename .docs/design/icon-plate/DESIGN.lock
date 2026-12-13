@@ -1,5 +1,5 @@
 design: .docs/design/icon-plate/mock.svg
-sha256: 8f09a599a42e9fbf81ab4938be8e16e947c122778b70526df4e0d189a50dbebf
+sha256: 6d302fac21eb3904ae6a49109244779f2f4763faeed1466ff91a454290c7ba4b
 viewport: 1024x1024
 dpr: 1
 theme: both

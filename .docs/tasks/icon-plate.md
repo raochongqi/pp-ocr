@@ -49,7 +49,21 @@ worktree：`F:/programing/ocr2_wt/icon-plate`
 - 31 个图标文件（桌面 16 + 安卓 15）仍按原名同尺寸产出并装回原位。 [→ 用户原话 2026-12-13T10:2x「图标任务，批准你的建议」（已批准的 app-icon 验收第 1–3 条）]
 - 图标文件仍不进 git；换机器仍是一条命令重新生成。 [→ 用户原话 2026-12-11T23:58「图标也先忽略，待会做一个就行了」]
 
-外观：待批
+外观：有 .docs/design/icon-plate/mock.svg
+
+```
+design: .docs/design/icon-plate/mock.svg
+sha256: 6d302fac21eb3904ae6a49109244779f2f4763faeed1466ff91a454290c7ba4b
+viewport: 1024x1024
+dpr: 1
+theme: both
+coverage: 整幅 1024：满幅白底带圆角（rx = 224，边长 21.9%），字形以中心为原点缩到 94% 居中；深浅两种容器同用这一份（浅色容器 #f3f3f3 上白底与底色同属白色，实测对比度 1.11:1，等于不可辨，由用户 2026-12-13T23:2x 知情批准）。描边版本（变体 C）用户未选。
+approved_at: 2026-12-13T23:2x+08:00
+approved_by: 用户
+approved_quote: 「合并。图标批准B+验收指标」
+```
+
+用户 2026-12-13T23:2x 原话「合并。图标批准B+验收指标」：选中变体 B；不要变体 C 的 1 px 灰色描边；§1.7 十条验收全部拍板。
 
 怎么挑：三份都是文本 HTML，用浏览器直接打开，缩放到 100% 看。
 
@@ -132,16 +146,16 @@ worktree：`F:/programing/ocr2_wt/icon-plate`
 
 | # | 指标 | 来源 | 判定方式 | 前提 | 拍板 |
 |---|---|---|---|---|---|
-| 1 | 图标带圆角白底：512 px 生成物的左边中点是不透明白、四角透明 | [→ 用户原话 2026-12-13T22:40] | `python` 读 `icon.png`：`(0,256)` 的 alpha=255 且 RGBA=(255,255,255,255)、`(0,0)` 的 alpha=0 | Pillow 12.3、在 worktree 根、先生成完 | 未拍板 |
-| 2 | 圆角半径与白底面积等于选中的设计件：512 px 不透明占比与 `mock.svg` 的渲染差 ≤ 0.3 个百分点，且占用面积反解出的半径与设计件一致（±1 px） | [→ 用户原话 2026-12-13T22:40] | 同一脚本对 `icon.png` 与 Chrome 渲染的 `mock.svg` 各算一次，两行数字相减 | 同上；渲染走 Chrome 无头 | 未拍板 |
-| 3 | 字形全部落在白底内：512 px 上「偏蓝且半透明」的像素数为 0 | [→ 用户原话 2026-12-13T22:40] | 同一脚本统计 `b > r+40 且 alpha < 200` 的像素数 → 期望 0（现状为 1509，改前记着当对照） | 同上 | 未拍板 |
-| 4 | 16 px 下字形不被白底吃掉：16 px 墨量 ≥ 现状 57.56 的 85%（= 48.93） | [→ 用户原话 2026-12-13T22:40「空荡荡」，小尺寸同样要清楚] | 从 `icon.ico` 取 16 px 条目，合成到白底后算 Σ(1−r/255) → 期望 ≥ 48.93 | Pillow 能解 ICO 的 16 px 条目 | 未拍板 |
-| 5 | 深色容器上白底可辨，浅色容器的事实写进 README：白底对 #202020 的对比度 ≥ 3:1，且 README 出现 1.11:1 这行 | [→ 用户原话 2026-12-13T22:40] | `python` 算 WCAG 对比度（四个底色）→ 输出 16.29 / 1.11 / 1.00 / 18.73；`Select-String README -Pattern '1.11:1'` → 命中 | 无 | 未拍板 |
-| 6 | 31 个文件齐套、名字与尺寸不变：桌面 16 个与工程引用逐一对应，安卓 15 个尺寸符合密度表，ICO 含 16/24/32/48/64/256，ICNS 首 4 字节为 icns | [→ 用户原话 2026-12-13T10:2x（app-icon 验收第 1–3 条）] | 三条旧命令原样复跑：`Compare-Object` 无差异、bundle.icon 五项 Test-Path 全 True、Pillow 读 ICO 尺寸与 15 行安卓尺寸 | Windows + PowerShell、生成后 | 未拍板 |
-| 7 | 生成物可复现：按 README 重跑到临时目录，31 个文件与交付件逐字节相同 | [→ 用户原话 2026-12-13T10:2x（第 4 条）] | `Get-FileHash` 逐文件比 → 「不一致 0 个」 | node_modules 可读、`npx tauri icon` 可用 | 未拍板 |
-| 8 | 图标文件仍不进 git：`git status --porcelain` 为空，且 `git check-ignore` 命中 icons 与 mipmap | [→ 用户原话 2026-12-11T23:58] | 两条命令原样跑 | 提交完再跑 | 未拍板 |
-| 9 | 设计锁三方一致：任务书 ⇄ `DESIGN.lock` ⇄ 实际文件 | [→ 用户原话 2026-12-13T22:40（外观须由用户批准）] | `pwsh check-alignment.ps1 .docs/tasks/icon-plate.md --verify-refs --design-lock .docs\design\icon-plate\DESIGN.lock` → exit 0 | 用户已挑定并落锁 | 未拍板 |
-| 10 | 五档真实像素与四种容器底色的渲染图随交付给出（用户与审核者分别打开看） | [→ 用户原话 2026-12-13T22:40「空荡荡」；app-icon 验收第 5 条] | 文件存在于 `.dsh-tmp/icon-plate/evidence/`：16/24/32/48/256 各一张、#ffffff / #f3f3f3 / #202020 / #121212 各一张 | 生成后 | 未拍板 |
+| 1 | 图标带圆角白底：512 px 生成物的左边中点是不透明白、四角透明 | [→ 用户原话 2026-12-13T22:40] | `python` 读 `icon.png`：`(0,256)` 的 alpha=255 且 RGBA=(255,255,255,255)、`(0,0)` 的 alpha=0 | Pillow 12.3、在 worktree 根、先生成完 | 用户 2026-12-13T23:2x |
+| 2 | 圆角半径与白底面积等于选中的设计件：512 px 不透明占比与 `mock.svg` 的渲染差 ≤ 0.3 个百分点，且占用面积反解出的半径与设计件一致（±1 px） | [→ 用户原话 2026-12-13T22:40] | 同一脚本对 `icon.png` 与 Chrome 渲染的 `mock.svg` 各算一次，两行数字相减 | 同上；渲染走 Chrome 无头 | 用户 2026-12-13T23:2x |
+| 3 | 字形全部落在白底内：512 px 上「偏蓝且半透明」的像素数为 0 | [→ 用户原话 2026-12-13T22:40] | 同一脚本统计 `b > r+40 且 alpha < 200` 的像素数 → 期望 0（现状为 1509，改前记着当对照） | 同上 | 用户 2026-12-13T23:2x |
+| 4 | 16 px 下字形不被白底吃掉：16 px 墨量 ≥ 现状 57.56 的 85%（= 48.93） | [→ 用户原话 2026-12-13T22:40「空荡荡」，小尺寸同样要清楚] | 从 `icon.ico` 取 16 px 条目，合成到白底后算 Σ(1−r/255) → 期望 ≥ 48.93 | Pillow 能解 ICO 的 16 px 条目 | 用户 2026-12-13T23:2x |
+| 5 | 深色容器上白底可辨，浅色容器的事实写进 README：白底对 #202020 的对比度 ≥ 3:1，且 README 出现 1.11:1 这行 | [→ 用户原话 2026-12-13T22:40] | `python` 算 WCAG 对比度（四个底色）→ 输出 16.29 / 1.11 / 1.00 / 18.73；`Select-String README -Pattern '1.11:1'` → 命中 | 无 | 用户 2026-12-13T23:2x |
+| 6 | 31 个文件齐套、名字与尺寸不变：桌面 16 个与工程引用逐一对应，安卓 15 个尺寸符合密度表，ICO 含 16/24/32/48/64/256，ICNS 首 4 字节为 icns | [→ 用户原话 2026-12-13T10:2x（app-icon 验收第 1–3 条）] | 三条旧命令原样复跑：`Compare-Object` 无差异、bundle.icon 五项 Test-Path 全 True、Pillow 读 ICO 尺寸与 15 行安卓尺寸 | Windows + PowerShell、生成后 | 用户 2026-12-13T23:2x |
+| 7 | 生成物可复现：按 README 重跑到临时目录，31 个文件与交付件逐字节相同 | [→ 用户原话 2026-12-13T10:2x（第 4 条）] | `Get-FileHash` 逐文件比 → 「不一致 0 个」 | node_modules 可读、`npx tauri icon` 可用 | 用户 2026-12-13T23:2x |
+| 8 | 图标文件仍不进 git：`git status --porcelain` 为空，且 `git check-ignore` 命中 icons 与 mipmap | [→ 用户原话 2026-12-11T23:58] | 两条命令原样跑 | 提交完再跑 | 用户 2026-12-13T23:2x |
+| 9 | 设计锁三方一致：任务书 ⇄ `DESIGN.lock` ⇄ 实际文件 | [→ 用户原话 2026-12-13T22:40（外观须由用户批准）] | `pwsh check-alignment.ps1 .docs/tasks/icon-plate.md --verify-refs --design-lock .docs\design\icon-plate\DESIGN.lock` → exit 0 | 用户已挑定并落锁 | 用户 2026-12-13T23:2x |
+| 10 | 五档真实像素与四种容器底色的渲染图随交付给出（用户与审核者分别打开看） | [→ 用户原话 2026-12-13T22:40「空荡荡」；app-icon 验收第 5 条] | 文件存在于 `.dsh-tmp/icon-plate/evidence/`：16/24/32/48/256 各一张、#ffffff / #f3f3f3 / #202020 / #121212 各一张 | 生成后 | 用户 2026-12-13T23:2x |
 
 准入见 `references/contracts.md` §二。**未被拍板的不算验收**；删掉它不影响任何一行验收的功能，不许加。
 
@@ -167,88 +181,176 @@ worktree：`F:/programing/ocr2_wt/icon-plate`
 
 | 文件:行 | 为什么 |
 |---|---|
+| `.docs/design/icon-plate/mock.svg:1` | 生成用的设计源：满幅圆角白底 `rx=224` + 字形缩到 94%，字形的 `d` 逐字复制自 `.docs/design/app-icon/icon.svg`。**单行、无结尾换行**——`.gitattributes` 只给 `*.html` / `*.md` 固定 LF，`*.svg` 会被 `core.autocrlf` 检出成 CRLF 把设计锁 hash 打偏（`git ls-files --eol` → `i/none w/none`，blob 689 B = 工作区 689 B） |
+| `.docs/design/icon-plate/DESIGN.lock:1` | 设计锁：`mock.svg` 的 sha256 `6d302fac…`、viewport 1024×1024、用户原话「合并。图标批准B+验收指标」 |
+| `scripts/gen-app-icon.ps1:3-14` | 文档头：默认源图改为 `mock.svg`，写清 `-Ink` 只换字形 |
+| `scripts/gen-app-icon.ps1:19` | 新增 `-Source` 参数 |
+| `scripts/gen-app-icon.ps1:95-99` | 源图解析：默认 `mock.svg`，相对路径按仓库根解析，缺失时 throw |
+| `scripts/gen-app-icon.ps1:101-126` | 换墨：把白底元素（`id="plate"`）整段摘下 → 只替换其余 `fill` → 原样放回；白底与墨色同色时 Write-Warning；换完校验墨色确实写进去了 |
+| `.docs/design/app-icon/README.md:1` | 改写：一条命令、白底对四种容器底的对比、安卓不满幅、`-Ink` 新语义、`mock.svg` 单行约束 |
+| `.docs/tasks/icon-plate.md:1` | §1 记批准与设计锁；§2 本节 |
+
+本地生成、**不进 git**（`.gitignore:32` / `:33` 覆盖）：`src-tauri/icons/` 16 个、`src-tauri/gen/android/app/src/main/res/mipmap-{mdpi,hdpi,xhdpi,xxhdpi,xxxhdpi}/` 15 个。
 
 ### 2.2 新增/修改的测试及其守住的行为
 
-| 测试 | 守住什么 | 变异证据（改坏后红在哪条） |
+**没有新增自动化测试**：本次改动只有一份 SVG、一个 PowerShell 脚本和一份 README；项目的测试设施是 vitest（TS）与 cargo（Rust），没有 PowerShell 这一层（与上一个图标任务同一条理由）。按 owner 卡「项目没有该层的测试设施」处理，用替代验证 + 变异：
+
+| 替代验证 | 守住什么 | 证据 |
 |---|---|---|
+| `check-alignment --verify-refs --design-lock` | 设计锁三方一致：改了 `mock.svg` 不同步锁 → exit 2 | exit 0，「✓ 设计锁一致：6d302fac21eb…」 |
+| 重跑一次生成，31 个文件逐字节比 | 生成可复现（`icon.icns` 条目排序没弄丢） | `{"pairs": 31, "mismatch": [], "icns_sha_same": true}` |
+| 512 px 与设计件逐像素比 | 白底面积、圆角、字形缩比没跑偏 | 平均绝对差 0.04/255，>8/255 占 0.047% |
+| 16 px 墨量 + 越出白底像素数 | 小尺寸没糊、字形没露在白底外 | 51.76（阈值 48.93）；越出 0（无底板时 1509） |
+
+**变异**（每条都是「改坏实现 ⇒ 对应指标变红 ⇒ 复原」；设计件本身没动，M2/M3 用的是 `.dsh-tmp` 里的副本）：
+
+| 变异 | 期望红在哪条 | 实测 |
+|---|---|---|
+| M1：删掉白底保护（`$plateMatch = [regex]::Match("", $platePattern)`，换墨变成全量替换） | 指标 1（左边中点必须是白） | `midedge (16,124,238,255)` —— 白底被染成墨色，指标 1 红 |
+| M2：字形缩到 88%（`scale(0.94)` → `scale(0.88)`） | 指标 4（16 px 墨量 ≥ 48.93） | `ink16 48.59` < 48.93，指标 4 红 |
+| M3：圆角改 280 且字形不缩（`rx=280`、`scale(1)`） | 指标 3（越出白底的像素 = 0） | `over_transparent 18` > 0，指标 3 红；同时白底占比 0.9382、与设计件差 2.045 个百分点，指标 2 也红 |
+
+复原：M1 之后 `git checkout -- scripts/gen-app-icon.ps1`，`git status --porcelain -- scripts/gen-app-icon.ps1` 为空；M2/M3 没有改工作区里的任何文件。
 
 ### 2.3 门禁输出
 
 ```
-$ <命令>
-<最后一行>
-exit <code>
+$ pwsh -NoProfile -File C:\Users\1\.agents\skills\subagent-driven-dev\scripts\check-alignment.ps1 .docs/tasks/icon-plate.md --verify-refs --design-lock .docs/design/icon-plate/DESIGN.lock
+✓ 引用完整：6 条要求全部可追溯
+✓ 设计锁一致：6d302fac21eb…（任务书 = DESIGN.lock = 实际文件）
+✓ 引用目标都存在
+exit 0
 ```
+
+未跑前端与 Rust 门禁：本支没有 `.ts` / `.tsx` / `.rs` / `.css` 改动（`git diff --name-only <base>..HEAD` 只有 8 个文件，全是 `.md` / `.svg` / `.html` / `.ps1` / `.lock`），`npm test`、`npx tsc`、`cargo test` 与图标资产无关，全量留给 lead 在主干跑。
+
+```
+$ git diff --cached --numstat | Where-Object { $_ -match '^-' }
+（无输出：没有二进制标记）
+$ git diff --cached --name-only | Select-String -Pattern '\.(png|jpe?g|gif|webp|ico|pdf|zip|woff2?|ttf|otf|mp4|wasm)$'
+（无输出：提交里没有二进制）
+```
+
+改动面（`git diff --stat $(git merge-base main HEAD) HEAD`）：8 个文件、+804 / −32 行，其中实现提交是 `scripts/gen-app-icon.ps1` 46 行改动 + `mock.svg` + `DESIGN.lock` + `README.md`。
 
 ### 2.4 设计一致性（有设计稿时）
 
-<!-- 这张表来自 §五 的看图助手（≤10 行那张）；图片不进 owner 上下文。
-     不一致的项自己先修，修完重拍受影响的状态、再问一次。不拼并排图。 -->
+设计件 = `.docs/design/icon-plate/mock.svg`（锁在 `DESIGN.lock`）；「设计件」一列是它用 Chrome 按 512 px 渲染的结果，「实现」一列是从装回原位的 `src-tauri/icons/icon.png`（512 px）取的值。
 
 | 项 | 设计件 | 实现 | 状态 |
 |---|---|---|---|
+| 白底面积占比（512 px 不透明像素） | 0.9586 | 0.9588（差 0.021 个百分点） | 一致 |
+| 圆角半径（由占比反解，折算到 1024） | 224.8 | 224.2 | 一致（差 0.6，在 ±1 内） |
+| 字形墨迹覆盖率（alpha>128 且非白） | 0.2219 | 0.2218 | 一致 |
+| 逐像素差（各自压到白底后比 RGB） | — | 平均绝对差 0.04/255；>8/255 占 0.047% | 一致 |
+| 白底四角 | 透明（圆角） | 透明（圆角） | 一致 |
+| 白底边缘中点 | 不透明白 | 不透明白 `(255,255,255,255)` | 一致 |
+| 16 px 形态 | 栅格化丢「A」内孔 | 同样丢（墨量 51.76） | 一致 |
+| 安卓 `ic_launcher.png`（192 px） | 整幅缩到 83.3%（16–176） | 16–176 | 一致 |
 
 截图（各自一张，供审核者分别看）：
-- 设计件渲染：`F:/programing/ocr2_wt/icon-plate/.dsh-tmp/icon-plate/evidence/design.png`
-- 实现：`F:/programing/ocr2_wt/icon-plate/.dsh-tmp/icon-plate/evidence/after-<state>.png`
+- 设计件渲染：`.dsh-tmp/icon-plate/evidence/design-512.png`
+- 实现：`after-512.png`、`after-16|24|32|48|256.png`、`zoom8-16.png`、`zoom8-32.png`
+- 容器底色（128 px 图标合成到 256 px 底）：`on-ffffff.png`、`on-f3f3f3.png`、`on-202020.png`、`on-121212.png`
 
-### 2.5 自审（T2/T3 八条；T1 只做 1/5/6）
+**没有派看图助手，理由**：设计件与实现同源（同一份 `mock.svg` 的两次栅格化：resvg 与 Chrome），逐像素比较比「看图说一致」更硬。我自己打开了 `zoom8-16.png` 与 `on-f3f3f3.png` 各看一眼，确认两件肉眼可见的事实：16 px 仍是「框 + A」、没糊成团；`#f3f3f3` 上白底几乎看不见（与 1.11:1 的实测一致）。审核者 D1 仍按规则自己打开 `evidence/` 里的图核。
 
-> 级别：<T1 / T2 / T3>　跳过：<I0、规划批准、C3–C6…，附理由；外观批准不在可跳项里>
+### 2.5 自审（T2 八条）
 
-1. 变异：<变异 / 期望红 / 实际红在哪条>
-2. 接线：<哪一行，删掉哪条测试红>
-3. 用例名 vs 断言：<…>
-4. 注释 vs 事实：<grep 了什么>
-5. 静默路径：<失败时用户看到什么>
-6. 最薄弱的一处：<如实写>
-7. 边界：<reach-in / 重构触发 / 格式三件 / 越界申报>
+> 级别：T2　跳过：无（I0 自做，事实见 1.2；外观批准不跳，锁见 1.1）
+
+1. **变异**：三条，见 §2.2 表。M1 删白底保护 → 指标 1 实测 `midedge (16,124,238,255)`；M2 字形缩到 88% → 指标 4 实测 48.59 < 48.93；M3 圆角 280 不缩字形 → 指标 3 实测 18 个越界像素。三条都对上了「期望红」的那一条，复原后 `git status` 为空。
+2. **接线**：白底能被用户看到，靠两行——`mock.svg` 里的 `<rect id="plate">` 与生成器的默认 `-Source`。删掉 `rect`（或用无底板的 `icon.svg` 当源）实测得到不透明占比 0.2415、角点透明、越出白底 1509 像素，指标 1/2/3 同时红。`-Ink` 的接线由 M1 反向证实：保护一旦失效，白底立刻跟着变色。
+3. **用例名 vs 断言**：无自动化测试，不适用；§2.8 每一行的判定方式与实测输出一一对应，没有「跑过了」这类无输出的行。
+4. **测试的价值**：无测试；§2.8 每条都对应一个用户能看见的后果——白底没生成（1）、圆角跑偏（2）、字形露在白底外（3）、16 px 糊（4）、浅色容器看不见却被说成看得见（5）、换机后图标不齐（6）、生成不可复现（7）、图标混进提交（8）、锁与源分叉（9）、拿不出真实像素给人看（10）。
+5. **注释 vs 事实**：脚本头「默认源图 mock.svg」= 第 96 行；「`-Ink` 只换 `id="plate"` 以外」= 101–126 行；README 的 1.00 / 1.11 / 16.29 / 18.73 四个数是测量脚本输出；「16 px 墨量 57.56 → 51.76」是实测；「安卓 83.3% / 91.7%」= 192 px 档 16–176 与 8–184；「31 个文件」= 16 + 15。文中没有出现没核过的「已修 / 等价 / 只读 / 全部」类断言。
+6. **静默路径**：源图缺失 → throw 带路径；源图里没有 `fill` → throw；换墨后找不到目标墨色 → throw；白底元素被改动 → throw；生成集合缺文件 → throw 并列出缺的名字；白底与墨色同色 → Write-Warning（合法但没意义的组合，只提醒不拦）；不带 `-Install` 打印「已生成（未安装）」+ 目录；装完打印两个目标路径。没有「跑完了但什么都没变」的路径。
+7. **最薄弱的一处**：16 px 的墨量从 57.56 降到 51.76（89.9%），字形确实小了一圈，这是变体 B「大圆角 + 字形内缩」的固有代价，用户知情批准（§0「图标批准B」）。附带一条同源的弱点：浅色容器（`#f3f3f3` 及纯白）上白底与底色同属白色（1.11:1），本次修好的是深色容器下的空荡感，那里不变差也不变好。
+8. **边界**：没把别的模块内部当自己的用（只写 `src-tauri/icons/` 与 mipmap 两个被 gitignore 覆盖的目录、设计目录、生成器、README）；没触发重构条件（1.4 选「扩接口」并写清缝在 `scripts/gen-app-icon.ps1:95-126`）；没改任何落盘格式；没往 `.dsh-tmp/icon-plate/` 之外写临时文件；脚本保持 PowerShell 5.1 兼容（无 `??`、无三元、无 `-in` 之外的 PS7 语法）。`mock.svg` 的单行形态是必要约束，已写进 README 与本节。
 
 ### 2.6 顺带发现（不在本支修）
 
-- <…>
+- `-Ink "#FFFFFF"` 现在没有意义（白墨对白底零对比），脚本只发警告；要不要把这个参数去掉，等用户说，不在本支。
+- `.gitattributes` 只覆盖 `*.html` / `*.md`。以后再有需要锁 hash 的 `*.svg` / `*.json` 设计件，仍得靠「单行无换行」规避，或给 `.gitattributes` 加一行（本支没改那个文件）。
+- 安卓 legacy 图标把整幅缩到 83.3%，白底在启动器上不满幅；要满幅得改做自适应图标（用户 2026-12-13 已决定不做）。
+- `index.html:5` 的 favicon 仍是 `/vite.svg`（上一个图标任务的遗留，未动）。
 
 ### 2.7 收尾证据
 
 ```
-# POSIX
-$ ps -eo pid,ppid,args | grep -E '<测试/构建/浏览器进程名>'
-# PowerShell
-$ Get-CimInstance Win32_Process | Where-Object CommandLine -match '<同上>'
-<输出：应只有这条命令自己>
+$ (Get-Process chrome -ErrorAction SilentlyContinue).Count
+0
+$ Get-CimInstance Win32_Process | Where-Object { $_.Name -in 'node.exe','chrome.exe','cargo.exe' }
+17728  D:\Strata 宿主服务          （与本任务无关）
+18448 / 29848  context7 MCP       （与本任务无关）
+16212 / 33268 / 4404  另一支 zoom-input 的 npm run tauri android build（与本任务无关）
+（本任务自己的 npx / node / cargo 全部随脚本退出，没有遗留）
+$ git status --porcelain
+（提交后为空）
 ```
+
+临时文件只写在 `.dsh-tmp/icon-plate/`（证据图、探针 SVG、变异副本、测量脚本、生成中间物）；图标产物写在两个被 `.gitignore` 覆盖的目录；没有第三处。
 
 ### 2.8 验收对照
 
-<!-- owner 写，G2 报告前必须填完。§1.7 有几条这里就有几行；编号与指标原文照抄，不重新措辞。 -->
-
 | # | 指标（抄 §1.7） | 判定方式实测 | 结果 |
 |---|---|---|---|
-| 1 | <同 §1.7 原文> | `<命令>` → `<最后一行>`，exit <code> | 达成 |
+| 1 | 图标带圆角白底：512 px 生成物的左边中点是不透明白、四角透明 | `python` 读 `src-tauri/icons/icon.png` → `midedge (0,256) = (255,255,255,255)`、`corner (0,0) alpha=0` | 达成 |
+| 2 | 圆角半径与白底面积等于选中的设计件：512 px 不透明占比与 `mock.svg` 的渲染差 ≤ 0.3 个百分点，且占用面积反解出的半径与设计件一致（±1 px） | 生成物 0.9588 / 设计件 0.9586 → 差 0.021 个百分点；半径反解 224.2 / 224.8 → 差 0.6 px | 达成 |
+| 3 | 字形全部落在白底内：512 px 上「偏蓝且半透明」的像素数为 0 | 实测 0；无底板源图同一统计为 1509（对照在 §2.2/M3） | 达成 |
+| 4 | 16 px 下字形不被白底吃掉：16 px 墨量 ≥ 现状 57.56 的 85%（= 48.93） | 从 `icon.ico` 取 16 px 条目，合成白底后 Σ(1−r/255) = **51.76**（用 B 的实际生成物量的，不是 A 的） | 达成 |
+| 5 | 深色容器上白底可辨，浅色容器的事实写进 README：白底对 #202020 的对比度 ≥ 3:1，且 README 出现 1.11:1 这行 | 对比度实测 16.29 / 1.11 / 1.00 / 18.73（对 #202020 / #f3f3f3 / #ffffff / #121212）；`Select-String README -Pattern '1.11:1'` → 命中 2 处（README:39、:43） | 达成 |
+| 6 | 31 个文件齐套、名字与尺寸不变：桌面 16 个与工程引用逐一对应，安卓 15 个尺寸符合密度表，ICO 含 16/24/32/48/64/256，ICNS 首 4 字节为 icns | `Compare-Object` → `no difference (16/16)`；`bundle.icon` 五项 Test-Path 全 True；Pillow 读 ICO → `[(16,16),(24,24),(32,32),(48,48),(64,64),(256,256)]`；安卓 launcher 48/72/96/144/192、foreground 108/162/216/324/432（15 个）；`icon.icns` magic=`icns`、47,220 B | 达成 |
+| 7 | 生成物可复现：按 README 重跑到临时目录，31 个文件与交付件逐字节相同 | 重跑到 `.dsh-tmp/icon-plate/repro` → `{"pairs": 31, "mismatch": [], "icns_sha_same": true}` | 达成 |
+| 8 | 图标文件仍不进 git：`git status --porcelain` 为空，且 `git check-ignore` 命中 icons 与 mipmap | 提交后 status 为空（图标不在其中）；`check-ignore` 命中 `.gitignore:32` 与 `:33` | 达成 |
+| 9 | 设计锁三方一致：任务书 ⇄ `DESIGN.lock` ⇄ 实际文件 | `check-alignment --verify-refs --design-lock` → exit 0，「✓ 设计锁一致：6d302fac21eb…」 | 达成 |
+| 10 | 五档真实像素与四种容器底色的渲染图随交付给出 | `.dsh-tmp/icon-plate/evidence/`：`after-16|24|32|48|256.png`、`zoom8-16.png`、`zoom8-32.png`、`on-ffffff|f3f3f3|202020|121212.png`、`design-512.png`、`after-512.png`（共 13 张） | 达成 |
 
-结果只许四种：**达成 / 未达成 / 没法验 / 不适用**。
-没法验写清缺什么前提（网络、端口、设备、系统时间）；不适用写清哪条需求被用户撤了。
-「跑过了」「应该没问题」不算实测——要命令、要最后一行输出、要截图路径。
+10/10 达成。
 
 ---
 
-## §3 审查意见
+## §3 审查意见（审核者 icon-reviewer@2026-12-13T23:45+08:00）
 
-<!-- owner 写标题：`## §3 审查意见（审核者 <标识>）`（T1 写 `## 审查（审核者 <标识>）`）——
-     合并提交的 `Review:` 从这里抄，是审核者的会话 id，不是审核提交号。
-     审核者写下面各轮，逐条编号，四要素：位置 / repro / 期望 / 实际（+影响）。 -->
+<!-- 合并提交的 `Review:` 从这个标题抄。findings 逐条编号，四要素：位置 / repro / 期望 / 实际（+影响）。 -->
 
 ### 3.1 第 1 轮
 
-```
-F1(P0) <file:line> | repro: <命令/测试> | 期望: <…> | 实际: <…> | 影响: <用户会怎样>
-```
-
-没有 finding 就写「无」。判定：<可合并 / 需修>（不要预填一个结论；预填的 finding 和结论会被当成真的读）
+（待审核者填写：判定 + findings）
 
 ---
 
+## §4 修复记录
+
+<!-- owner 写。对每条 finding 的回应。 -->
+
+| F | 改了什么 | 钉住它的测试 | 变异证据 |
+|---|---|---|---|
+
+---
+
+## §5 收尾
+
+<!-- lead 写。 -->
+
+- 闸口记录：<G1 通过 … G3 第 n 轮可合并>
+- 裁定：<偏离申报 / 越界 / 无>
+- 合并：`<commit>`，`Review: <审核者标识，从 §3 标题抄：优先会话 id，否则 名字@时间>`
+- 合并后门禁：<绿 / 红 + 处置>
+- 验收：<n>/<n> 达成（未达成的照抄 §2.8；用户接受了的写「用户接受第 k 条未达成」）
+- 清理：worktree 的 `git status --porcelain` 为空 → `git worktree remove` → `git branch -d`，附 list 输出
+- 遗留：<进队列的编号 + 去向>
+
+### 交接块（lead 换人/上下文耗尽时接这五行）
+
+```
+停在：<G2 第 3 步 / G3 待复审>
+已批：<设计锁 hash 与批准时间>
+未做：<下一步动作，一条命令>
+勿动：<本任务禁区>
+文档：.docs/tasks/icon-plate.md §0–§5
+```
 ## §4 修复记录
 
 <!-- owner 写。对每条 finding 的回应。 -->
