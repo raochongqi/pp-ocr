@@ -172,7 +172,7 @@ lead 的提议（**未经用户逐条批准，需走 §1.7 拍板**）：
   - `src-tauri/Cargo.toml` —— 去掉 `zstd`（构建期与运行期都不再需要）
 - 禁止触碰：`src-tauri/Cargo.toml` 的 `[profile.release]`（overlay 热区）、`src-tauri/gen/android/**`（热区）、`src/`（前端）、`ppocr-rs-local/`、`src-tauri/resources/models/` 里的任何文件（只读）
 - 预计时长：4 小时
-- 影响面：**改接口**——`models::ensure_bundled` 多一个 `&ModelSource` 参数；`ocr::OcrState` 新增 `with_source`；新增公开符号 `ModelSource` / `RESOURCE_ROOT` / `LAYOUT_MODEL`。`OcrState::recognize` 的签名不变（来源存在状态里，命令层与测试的调用点不动）。触发重构条件 否；越过阈值 无。
+- 影响面：**改接口**——`models::ensure_bundled` 多一个 `&ModelSource` 参数；`ocr::OcrState` 新增 `with_source` 与 `has_source`；`lib.rs` 新增 `pub fn setup<R: Runtime>`；新增公开符号 `ModelSource`（`Dir` / `Reader`，配 `from_app`）/ `RESOURCE_ROOT` / `LAYOUT_MODEL`。`OcrState::recognize` 的签名不变（来源存在状态里，命令层与测试的调用点不动）。触发重构条件 否；越过阈值 无。
 
 ### 1.4 结构动作（宏观）
 
@@ -185,7 +185,7 @@ lead 的提议（**未经用户逐条批准，需走 §1.7 拍板**）：
 **三件必答**：
 
 1. **缝在哪**：`models::ModelSource` 与 `RESOURCE_ROOT`（资源根的唯一定义处），配套 `tauri.conf.json` 的 `bundle.resources`。下次换模型只改 `build.rs` 的 `MODELS` 清单，读路径不用动。
-2. **公开符号怎么变**：新增 `ModelSource`（Dir / Resource）、`RESOURCE_ROOT`、`LAYOUT_MODEL`；`ensure_bundled` 签名从 `(app_data, kind)` 变 `(app_data, kind, source)`；`OcrState` 新增 `with_source`。`recognize` / `locate` 不变。
+2. **公开符号怎么变**：新增 `ModelSource`（`Dir(PathBuf)` / `Reader(Arc<dyn Fn>)`，后者由 `ModelSource::from_app` 构造，运行期无关因而可用 mock 运行时测）、`RESOURCE_ROOT`、`LAYOUT_MODEL`；`ensure_bundled` 签名从 `(app_data, kind)` 变 `(app_data, kind, source)`；`OcrState` 新增 `with_source` / `has_source`；`lib.rs` 新增 `setup`。`recognize` / `locate` 不变。
 3. **选「不建」的**：不适用。
 
 ### 1.5 实现步骤（微观）
@@ -193,7 +193,7 @@ lead 的提议（**未经用户逐条批准，需走 §1.7 拍板**）：
 | # | 做什么（单元） | 动哪里 | 状态 |
 |---|---|---|---|
 | 1 | `build.rs` 只写大小清单（`fs::metadata`），删掉 zstd 压缩 | `src-tauri/build.rs` | 完成 |
-| 2 | 新增 `ModelSource`（Dir / Resource）+ `RESOURCE_ROOT` / `LAYOUT_MODEL` | `src-tauri/src/models.rs` | 完成 |
+| 2 | 新增 `ModelSource`（`Dir` / `Reader`，配 `from_app`）+ `RESOURCE_ROOT` / `LAYOUT_MODEL` | `src-tauri/src/models.rs` | 完成 |
 | 3 | `ensure_bundled` 改成从来源读，落盘与跳过逻辑保留 | `src-tauri/src/models.rs` | 完成 |
 | 4 | `OcrState` 持有来源，`load_engine` 透传 | `src-tauri/src/ocr.rs` | 完成 |
 | 5 | 版面模型改从资源读；启动时注入来源 | `src-tauri/src/lib.rs` | 完成 |
@@ -203,7 +203,7 @@ lead 的提议（**未经用户逐条批准，需走 §1.7 拍板**）：
 
 ### 1.6 容易错忘漏的地方
 
-- **debug 态的资源回退**：`cargo run` / `tauri dev` 时资源未必已拷进 bundle，`ModelSource::Resource` 在 `debug_assertions` 下会退到仓库里的 `resources/models`。这条回退只影响调试，release 不走它。
+- **debug 态的资源回退**：`cargo run` / `tauri dev` 时资源未必已拷进 bundle，`ModelSource::from_app` 的读取闭包在 `debug_assertions` 下会退到仓库里的 `resources/models`。这条回退只影响调试，release 不走它。
 - **安卓上 `std::fs` 打不开资源**：`resolve(…, Resource)` 返回 `asset://localhost/` 前缀的路径，必须经 `tauri-plugin-fs` 的 `Fs::read`；桌面同一个调用会落到 `std::fs`。写成 `std::fs::read` 在安卓上必挂，且只有真机能发现。
 - **`models.txt` 的名字格式**是 `<目录名>_<文件名>`（`src-tauri/build.rs`），`expected_size` 按这个名字查。格式一变不会编译失败，只会让 `ensure_bundled` 每次启动都重解压 65 MB 落盘，表现为「启动慢几秒」。
 - **`dict.bin` 不在 `models.txt` 里**，走的是「存在即跳过」；换字典而大小不变时不会重写，这是现状行为，本轮不动它。
@@ -274,7 +274,7 @@ A 基线（改动前）         WALL 1355 s   ocr-tauri 单元 859.5 s   依赖 
 B 改动后 · debug=1       WALL 1087 s   ocr-tauri 单元 378.8 s   依赖 ~705 s
 B 改动后 · debug=1 复测  WALL 1089 s   （同上，重复性确认）
 C 改动后 · debug=0 · -j1  WALL  747 s   ocr-tauri 单元 117.4 s   依赖 ~625 s
-D 改动后 · debug=0 · -j4  WALL  293 s   （本次；lead 同一配置单次 333.3 s）  target 3.4 GB
+D 改动后 · debug=0 · -j4  WALL  321 s   （最终代码，与 §2.8 同一组数；lead 同配置单次 333.3 s）  target 3.4 GB
 ```
 
 - **sccache 一律绕开**：基线那轮统计是 887 次 Rust miss / 7 次 hit，等于没缓存；不绕开会拿热缓存比冷基线，我第一次跑出的 685 s 就是这个假象，已作废。
@@ -299,7 +299,7 @@ exit 0
 2. **接线**：接上模型来源的是 `src-tauri/src/lib.rs` 的 `pub fn setup<R: Runtime>` 里的 `app.manage(OcrState::with_source(…))`。现在有 `tests/wiring.rs` 盯着：删掉那一行，该测试红（exit 101）；还原后 1 passed。
 3. **用例名 vs 断言**：`ensure_bundled_writes_three_files` 断言三个文件都存在；`ensure_bundled_is_idempotent` 断言两次大小相同；`locate_finds_models_after_bundling` 断言定位到三件套——名字里的动词都有对应断言。
 4. **测试的价值**：这批测试守「模型从资源被正确落盘」。坏了用户看到的是启动即报「读模型 …失败」或识别全乱。
-5. **注释 vs 事实**：`ModelSource::Resource` 的文档说「安卓走 fs 插件」——依据是 `tauri-plugin-fs` 2.8.0 的 源码 `android.rs` 的第 37–59 行 与 Tauri v2 文档「Embedding Additional Files」。**这两条是读来的，不是我跑出来的**；安卓分支本轮一次都没执行过。
+5. **注释 vs 事实**：`ModelSource::from_app` 的文档说「安卓走 fs 插件」——依据是 `tauri-plugin-fs` 2.8.0 源码 `android.rs` 的第 37–59 行与 Tauri v2 文档「Embedding Additional Files」。安卓那条分支**已在 Android 15 模拟器上真跑过**：`pm clear` 后冷启动，logcat 出现 `[模型] 轻量 落盘：det.onnx 1.7MB / rec.onnx 4.3MB / dict.bin 0.0MB，用时 213ms` 与 `[版面] 就绪 用时 1.8s`，随后识别出两行文字（见 §2.8 第 5 条）。
 6. **最薄弱的一处**：**安卓真机没验**。桌面路径（`ModelSource::Dir` 与资源目录）跑过，安卓的 APK assets + fs 插件分支从未执行。
 7. **边界**：没有把别的模块的内部当自己的用；没有触发重构条件；没有改落盘格式（`models.txt` 的名字格式与查法原样保留）；没有越过 `[profile.release]` 与 `gen/android/**` 这些热区。
 8. **顺带发现**：`src-tauri/Cargo.lock` 因去掉 `zstd` 而变动。
@@ -308,7 +308,7 @@ exit 0
 
 - **安卓已验（Android 15 模拟器 emulator-5556）**，证据见 §2.8 第 5 条与 §2.4 的截图路径。要点：`pm clear` 之后冷启动，logcat 出现 `[模型] 轻量 落盘：det.onnx 1.7MB / rec.onnx 4.3MB / dict.bin 0.0MB，用时 213ms`（说明 det/rec/dict 是从 APK assets 读出来再落盘的），`[版面] 就绪 用时 1.8s`（37 MB 版面模型同样来自 assets），随后识别成功。
 - **打包日志里有 Kotlin 增量缓存告警**：首次 `tauri android build` 报 `Could not close incremental caches ...`（Gradle 的 Kotlin daemon 缓存抖动），同一条命令重跑即成功（exit 0）。不是本改动引入的，但会误导人。
-- **debug=0 的对照数字**已拿到（§2.3 的 C 行），**没有落地**——按用户要求「先只测不改」。落地代价：调试时看不到变量值。
+- **debug=0 已落地**（`src-tauri/Cargo.toml` 的 `[profile.dev]`，用户 2026-12-13T14:5x 拍板）。对照数字见 §2.3 的 C/D 行。代价：调试时看不到变量值。
 - **依赖耗时两次都比基线高 40% 以上**，逐 crate 波动 0.29–3.42 倍。这台机器的吞吐不稳定，以后任何计时结论都建议取两次以上的中位数。
 - **任务文档被截断过一次**：lead 的 commit `49878a5` 把 243 行写成 199 行，§2.3–§5 整段丢失（只剩 §2.2 的表头）。本节的 2.3–2.8 与 §3–§5 是重新补回来的；补的时候核过 `git show fb9f5f7:.docs/tasks/fast-build.md` 的原始骨架。
 
@@ -383,6 +383,42 @@ F7(P3) src-tauri/tauri.conf.json:29 | repro: dev 侧 `target/debug/resources/mod
 
 F8(P3) .docs/tasks/fast-build.md:292 | repro: `.dsh-tmp/fast-build/evidence/` 只有 4 张 png 与 android-build.log，没有 logcat 文件 | 期望: 声明里引用的 logcat 行能追到留档 | 实际: 「[模型] 轻量 落盘：… 用时 213ms」只有文字 | 影响: 不影响验收（截图已证明冷启动识别），但这条证据不可复核
 
+### 3.2 第 2 轮（审核者 build-owner/reviewer-1，2026-12-13）
+
+```
+判定：需修（代码侧已无 P0/P1，只剩 3 处文档行）
+P0：0   P1：0   P2：3   P3：2（不打回）
+
+上轮 findings 核对：
+  F1(P0)  闭合 —— §0 新增用户原话「批准那两条」（2026-12-13T16:2x），§1.7 第 4、5 条来源/拍板已改、§2.8 记达成；原话可在 §0 逐字核到
+  F2(P1)  闭合 —— 新增 tests/wiring.rs；我重跑变异：删掉 setup() 里的 app.manage(…) ⇒ setup_installs_model_source 红，exit 101
+          （panicked: "state() called before manage() for ocr_tauri_lib::ocr::OcrState"）；还原 ⇒ 1 passed / exit 0
+  F4(P2)  闭合 —— §1.8 已列方案 B 实际文件，并写明 prepack-models.mjs 与 .gitignore 未发生
+  F5(P2)  闭合 —— 我重跑变异：build.rs 清单名 _ → - ⇒ second_bundling_does_not_rewrite 红
+          （"第二次落盘又写了一遍 rec.onnx：清单里的名字和 expected_size 对不上"），8 passed / 1 failed / exit 101；还原 ⇒ 9 passed
+  F6(P2)  闭合 —— scratch(name) 每测试独立目录；我重跑变异：落盘循环改成 ["det.onnx"]，连续两次开跑都不清目录 ⇒ 两次都红（各 5 failed / exit 101）
+
+本轮实测：
+  C6 复跑门禁  cargo test --test ocr_models --test wiring --test merge -j 4 → 9 passed(1 ignored) / 1 passed / 2 passed，exit 0
+  C2 变异      3 条（删接线、清单名 _→-、落盘循环掉 rec），全部按预期红；还原后 git status --porcelain 为空
+  C1 验收对账  §2.8 第 1 条 321 s ↔ evidence/final-j4-debug0.log 的 "Finished … in 5m 20s"（320 s）一致；第 3 条 51,378,688 B
+              ↔ target/debug/ocr-tauri.exe 实测一致；5 条验收全部有拍板（F1 已闭合）
+  C8 边界      §1.4 的公开符号表与实际代码对不上（见 F9）——代码本身没越界，对账依据过期
+
+最重的一条：代码与测试都已站得住，剩下的是任务文档里 3 行与最终实现相反的记录。
+修完回看：F9 / F10 / F3-残留（只核这 3 处文字，不用重跑全量）。
+```
+
+F9(P2) .docs/tasks/fast-build.md:169、182、190、206 | repro: `Select-String -Path .docs/tasks/fast-build.md -Pattern 'ModelSource::Resource'` 命中 206/302 行；`Select-String src-tauri/src/models.rs -Pattern 'enum ModelSource|Reader|from_app'` 显示实际是 `Dir` / `Reader(Arc<dyn Fn>)` + `from_app`；§1.4:182 的公开符号表仍只写 `ModelSource（Dir / Resource）` / `with_source`，缺 `setup` / `has_source` / `from_app` | 期望: §1.3 影响面、§1.4 公开符号、§1.5 步骤表、§1.6 回退说明与最终代码一致 | 实际: 四处仍按第一轮的 `Resource(AppHandle)` 写法，公开符号表少三个 | 影响: 合并时按 §1.4 做 C8 对账会判成「声明与实现不一致」，后续换模型的人会照着不存在的 `Resource` 变体找入口
+
+F10(P2) .docs/tasks/fast-build.md:302、311 | repro: §2.5 第 5 条仍写「安卓分支本轮一次都没执行过」，而 §2.6 第 1 条与 §2.8 第 5 条记的是 Android 15 模拟器冷启动识别成功（截图 1080×2400）；§2.6 又写「debug=0 … **没有落地**——按用户要求先只测不改」，而 `src-tauri/Cargo.toml` 的 `[profile.dev]` 已写 `debug = 0`，§2.3 的 C/D 两行也按已落地说 | 期望: §2 的自审与顺带发现与最终状态一致 | 实际: 两行停留在 14:5x 裁定之前的状态 | 影响: lead 在 G5 核 §2.5 会怀疑安卓到底验没验、debug=0 到底落没落，验收记录自相矛盾
+
+F3-残留(P2) .docs/tasks/fast-build.md:277 | repro: §2.3 门禁输出表行 D 仍写 `WALL 293 s（本次；lead 同一配置单次 333.3 s）`，而 §2.8 第 1 条已改成 321 s、§4.1 自己也写「先前那次 293 s … 作废」 | 期望: 同一份文档里对同一次测量只有一个数 | 实际: 表格留着已作废的 293 s，正文说它作废 | 影响: 只看 §2.3 的人会引用一个没有留档、且与留档（330/331 s）矛盾的数
+
+F7(P3) 仍未做（不打回，合并后由 lead 补）：桌面 release/bundle 没有实跑；dev 侧 `target/debug/resources/models/**` 结构与 `RESOURCE_ROOT` 一致，安卓侧已真机验。
+
+F8(P3) 仍未做（不打回）：§2.6 引用的 logcat 行没有留档文件，截图可代。
+
 ## §4 修复记录
 
 ### 4.1 第 1 轮
@@ -401,6 +437,18 @@ F8(P3) .docs/tasks/fast-build.md:292 | repro: `.dsh-tmp/fast-build/evidence/` �
 **F1 已闭合**：用户 2026-12-13T16:2x「批准那两条」（原话见 §0），§1.7 第 4、5 条已改成用户拍板、§2.8 已记达成。
 
 （对 §3.1 的改动只有路径补全：审核者用简写引用了三处文件行号，我把它们补成可从仓库根解析的全路径，只为让 `check-alignment --verify-refs` 不误报；判定、行号与论证一字未改。）
+
+### 4.2 第 2 轮
+
+这一轮审核者判定「需修」，但代码侧已无 P0/P1，只剩三处文字与实现不一致。
+
+| F | 改了什么 | 钉住它的测试 | 变异证据 |
+|---|---|---|---|
+| **F9(P2)** | §1.3 影响面、§1.4「公开符号怎么变」、§1.5 步骤 2、§1.6「debug 态的资源回退」全部改成实现里的写法：`ModelSource` 是 `Dir` / `Reader` 两种，`Reader` 由 `from_app` 构造；公开符号补上 `OcrState::has_source` 与 `lib.rs` 的 `setup`。 | — | — |
+| **F10(P2)** | §2.5 第 5 条从「安卓分支本轮一次都没执行过」改成「已在 Android 15 模拟器真跑过」，并贴上 logcat 的两行证据；§2.6 从「debug=0 没有落地」改成「已落地」，并注明代价。 | — | — |
+| **F3-残留(P2)** | §2.3 门禁表的行 D 从 `WALL 293 s` 改成 `321 s`，与 §2.8 第 1 条、§4.1 的「293 作废」对齐——同一份文档里同一个测量只留一个数。 | — | — |
+
+改完自查：`Select-String -Pattern '293|一次都没执行过|没有落地'` 在本轮新增/修改的 §1、§2 文本里已无命中（命中只剩 §3 审核者原文引用与 §4 的历史记录，那是留档需要的）。
 
 ## §5 收尾
 
