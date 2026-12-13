@@ -81,7 +81,13 @@ export default function App() {
 
   /** 导入面板实测高（内容撑开，量多少算多少） */
   const [importPanelH, setImportPanelH] = useState(0);
-  const importRef = useRef<HTMLDivElement | null>(null);
+  /**
+   * 当前挂载的导入面板盒子。
+   *
+   * 竖屏与分栏是两处 JSX，换形态时这个盒子会被整个换掉；测量要落在「现在挂在页面上」
+   * 的那个元素上，拿它当 effect 的输入，节点一换就会重新接一次。
+   */
+  const [importEl, setImportEl] = useState<HTMLDivElement | null>(null);
 
   const themeMode = resolveThemeMode(storedMode, mqSupported, systemDark);
   const theme = useMemo(() => createAppTheme(themeMode), [themeMode]);
@@ -94,16 +100,17 @@ export default function App() {
     [viewport, importPanelH, insets],
   );
 
-  // 量导入面板：面板是内容撑开的，布局拿它的实测高算取景区与底层垫高
+  // 量导入面板：面板是内容撑开的，布局拿它的实测高算取景区与底层垫高。
+  // 跟着盒子走而不是只在挂载时抓一次引用：形态切换会把盒子换成另一个节点，
+  // 旧节点卸载后 observer 只能量到 0，取景区便不再给导入面板让位（面板被顶出屏幕）。
   useEffect(() => {
-    const el = importRef.current;
-    if (!el) return;
-    const measure = () => setImportPanelH(el.clientHeight);
+    if (!importEl) return;
+    const measure = () => setImportPanelH(importEl.clientHeight);
     measure();
     const ro = new ResizeObserver(measure);
-    ro.observe(el);
+    ro.observe(importEl);
     return () => ro.disconnect();
-  }, [screen]);
+  }, [importEl]);
 
   // 视口变化：旋转 / 窗口缩放只换骨架，不丢状态（设计稿 §1.4）
   // 视口与系统栏：mount 与 resize 各读一次；浏览器里没有 Tauri，保持 0/0
@@ -705,7 +712,7 @@ export default function App() {
                 width={layout.sideW}
                 tab={tab}
                 onTab={setTab}
-                importContent={<Box ref={importRef} data-testid="import-slot">{importPanel}</Box>}
+                importContent={<Box ref={setImportEl} data-testid="import-slot">{importPanel}</Box>}
                 resultContent={sideResult}
               />
             </>
@@ -736,7 +743,7 @@ export default function App() {
                     />
                   </Box>
                   <Box
-                    ref={importRef}
+                    ref={setImportEl}
                     data-testid="import-slot"
                     data-import-h={importPanelH}
                     sx={{
