@@ -220,7 +220,7 @@ exit 0
 
 $ node .dsh-tmp/safe-area/check-safe-area.mjs --surface camera
 5/5 combos PASS
-exit 0
+exit 0        # 2026-12-13T12:38，脚本带方向断言后重跑（横屏三张 2400×1080、innerW 915）
 ```
 
 依赖事故期间的补跑已回填：2026-12-13T12:15 的 `Tests 36 passed (36)` 覆盖了四角用例；四条实跑变异之外，四角那条的变异也在依赖恢复后补跑（见 §2.2）。
@@ -231,7 +231,7 @@ exit 0
 
 - 主界面：`.dsh-tmp/safe-area/evidence/check-main-{gestural-portrait,gestural-landscape,threebutton-portrait,threebutton-landscape,threebutton-landscape-rev}.png`
 - 设置浮层：`.dsh-tmp/safe-area/evidence/check-settings-*.png`（5 张）
-- 相机取景：`.dsh-tmp/safe-area/evidence/check-camera-*.png`（5 张）
+- 相机取景：`.dsh-tmp/safe-area/evidence/check-camera-*.png`（5 张；横屏三张是 2400×1080，竖屏两张 1080×2400，逐张核过尺寸）
 - 改前对照（同一台模拟器、同一批组合）：`.dsh-tmp/safe-area/evidence/now-*.png`；用户附图 1：`.dsh-tmp/safe-area/evidence/user-photo-a.png`
 
 ### 2.5 自审（T2 八条）
@@ -245,7 +245,7 @@ exit 0
 5. **注释 vs 事实**：`20`=2.5μ、`18`=2.25μ、`106`=11μ+2.25μ、`88`=11μ、`12`=1.5μ、`22`=2.75μ 全部按 `theme.spacing` 换算逐个核过；新注释里没有「已修 / 等价 / 全部」这类无法核对的话；`MainActivity.kt` 的引用按白名单改成不带行号。
 6. **静默路径**：原生读数失败或越界 → `computeLayout` 整组丢弃，顶栏回到 20、内容 padding 回到 0，与「没有系统栏」完全一致（`src/integration/layout.test.tsx:67` 咬住）；没有新增弹窗、没有吞掉错误、没有把 0 当成功。
 7. **最薄弱的一处**：相机与浮层只在模拟器这一档 dpr（2.625）验过；真机的 inset / dpr 组合不同，四角标记与底部条的高度随下边距增长，极矮横屏窗下按钮区可能挤到取景区，这条没测。
-8. **边界**：只通过 props 传值，没有读别的模块内部；`TopBar.tsx` 130 行、`CameraView.tsx` 133 行，都没触发重构条件；没有改落盘格式；`.docs/design/ui-design-spec/spec.md` 属设计件正文，按用户 2026-12-13T10:3x 授权改写，出处见 1.3。
+8. **边界**：只通过 props 传值，没有读别的模块内部；`TopBar.tsx` 129 行、`CameraView.tsx` 144 行，都没触发重构条件；没有改落盘格式；`.docs/design/ui-design-spec/spec.md` 属设计件正文，按用户 2026-12-13T10:3x 授权改写，出处见 1.3。
 
 ### 2.6 顺带发现（不在本支修）
 
@@ -272,7 +272,7 @@ $ Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -match 'vitest|a
 | 1 | 四种组合 + 横屏反向下，顶栏内每个带文字或 aria-label 的元素外接框都不与系统栏矩形相交 | `node .dsh-tmp/safe-area/check-safe-area.mjs --surface main` → `5/5 combos PASS`，exit 0 | 达成 |
 | 2 | 四组合 + 横屏反向下内容容器 `padding-*` 与系统栏一致、顶栏内边距 = 上边距 / 左边距+20 / 右边距+20（±1px） | 同一脚本的让位量断言 → `5/5 combos PASS`，exit 0 | 达成 |
 | 3 | insets 为 0 或越界时，顶栏内边距回到 20px | `npx vitest run`（四个测试文件）→ `Tests  36 passed (36)`，exit 0（2026-12-13T12:15） | 达成 |
-| 4 | 设置浮层展开态与相机取景态：控件外接框不与系统栏矩形相交 | `--surface settings` → `5/5 combos PASS`；`--surface camera` → `5/5 combos PASS`；exit 0 | 达成 |
+| 4 | 设置浮层展开态与相机取景态：控件外接框不与系统栏矩形相交 | `--surface settings` → `5/5 combos PASS`；`--surface camera` → `5/5 combos PASS`（2026-12-13T12:38 重跑，脚本逐个组合断言视口 = 412×915 / 915×412，横屏三张截图 2400×1080）；exit 0 | 达成 |
 
 四条全部达成（设备侧 2026-12-13T10:47–10:53，单测 12:15）。补充证据见 §2.4 的截图清单。
 
@@ -288,3 +288,72 @@ $ Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -match 'vitest|a
 
 ```
 F1(P0) <file:line> | repro: <命令/测试> | 期望: <…> | 实际: <…> | 影响: <用户会怎样>
+```
+
+（以上为文档自带占位，非 finding）
+
+**判定：需修**　P0：0　P1：1　P2：0　P3：3（不打回）
+
+F1(P1) `.dsh-tmp/safe-area/evidence/check-camera-*.png`、`.dsh-tmp/safe-area/probe-results/check-camera-*.json`、§2.8 第 4 条 | repro: `node .dsh-tmp/safe-area/check-safe-area.mjs --surface camera --combos threebutton-landscape`（同 `--combos gestural-landscape`、`--combos threebutton-landscape-rev`） | 期望: 组合名里的「横屏」在设备上真的成立（probe JSON `innerW=915`、截图 2400×1080） | 实际: 5 张 `check-camera-*.png` 全是 1080×2400，5 份 JSON 的 `innerW` 全是 412、导航条都在下边——gestural-landscape / threebutton-landscape / threebutton-landscape-rev 三个相机组合从未在横屏下跑过；脚本照样打印 `5/5 combos PASS`，因为它不校验方向 | 根因: `setCombo()` 先 `settings put system user_rotation` 再 `am start`，这时前台是竖屏锁定的桌面，转屏设置不落地；把 app 拉到前台后再设 `user_rotation`、等 4 s 才进横屏（我按这个顺序跑通了三个横屏相机组合） | 影响: §2.8 第 4 条把「相机取景态 · 横屏两向」标成「达成」，实际没有一张横屏相机截图；合并记录会写成验过而没验。
+  · 产品侧我另行复核通过（不是这条 finding 的争论点，供修复时对照）：threebutton-landscape 下 `camera-bar` 0,324.2–915,412.2、关闭 22–86、快门 434.5–496.5，导航条 x≥866.3；threebutton-landscape-rev 下关闭 70–134、快门 482.5–544.5；gestural-landscape 与 threebutton 同值。三个横屏相机态里控件都不与系统栏相交。
+  · 建议顺手给脚本加方向断言（每个 combo 期望 `innerW` 与屏幕方向，不符直接 FAIL），否则下一次同类改动还会静默 PASS。
+
+F2(P3) `.docs/tasks/safe-area.md:248`（§2.5 #8） | repro: `(Get-Content src/components/TopBar.tsx).Count` → 129、`CameraView.tsx` → 144 | 期望: 引用行数与仓库一致 | 实际: 写「TopBar.tsx 130 行、CameraView.tsx 133 行」 | 影响: 数字过期；600 行阈值下结论不变，不打回。
+
+F3(P3) `.docs/tasks/safe-area.md:174`（§2.1 末行） | repro: `src/App.tsx` 第 773 行才是 `insets={layout.insets}` | 期望 `src/App.tsx:773` | 实际: 写成 `:774` | 影响: 定位差一行，不打回。
+
+F4(P3) `.docs/tasks/safe-area.md:9-23` | 模板 §0 与字面占位符「<逐字复制，不要改写>」还留在文档里，形成两个 §0 标题 | 期望: 只留 §0 的真实内容 | 实际: 模板块未删 | 影响: 读文档得先分辨哪段是模板；不打回。
+
+已测（本支，diff `50a54f8..HEAD`，worktree `git status --porcelain` 为空）：
+
+```
+判定：需修
+P0：0　P1：1　P2：0　P3：3（不打回）
+
+已测：
+  C1 验收对账    通过（第 4 条的横屏相机半边除外，见 F1）。§1.7 四条都带来源/判定方式/前提/拍板，§0 有完成判据；1/2 由 check-safe-area.mjs 钉住，3 由四个测试文件钉住。反向多查：相机提示、四角标记、底部条、设置浮层都能追回用户 2026-12-13T10:3x 的批准，没有无批复的功能或测试。
+  C2 变异抽查    5 条实跑后 git checkout 复原，`git status --porcelain -- <file>` 均为空：TopBar `pr`→"20px"（TopBar 与 layout 同时红，expected '20px' to be '68px'）；App `rightInset={0}`（layout 红，同断言）；SettingsPopover `right`→theme.spacing(1.5)（红，'12px' to be '60px'）；CameraView `pb`→"0px"（红，'0px' to be '48px'）；四角 x→theme.spacing(2.25)（红，'18px' to be '58px'）。
+  C3 接线        唯一缝是 `src/App.tsx:660-661`；把 `rightInset` 改成 0，`src/integration/layout.test.tsx` 横屏那条红。
+  C4 静默路径    insets 越界时 computeLayout 整组丢弃，顶栏回 20、内容回 0（`layout.test.tsx:67` 补的左右断言咬住）；没有新增吞错、弹窗或把 0 当成功。
+  C5 话术核对    §2.2 五条变异失败文案与实跑逐字一致；§2.1 的 file:line 逐条核过，除 F3 外都对；§2.5 #8 的行数与仓库不符（F2）。
+  C6 复跑门禁    `npx vitest run`（四个测试文件）→ Tests 36 passed (36)，exit 0；`npx tsc --noEmit` 无输出，exit 0。
+  C7 真机截图    主界面 5 张、设置浮层 5 张与 probe JSON 对得上（横屏 2400×1080；主题按钮 817–847 / 反向 865–895；浮层 855 / 903，均在安全区内）；相机 5 张全是竖屏，横屏相机没有截图（F1）。三个横屏相机组合我在设备上补测，数值见 F1。
+  D1 设计一致    N/A —— 任务书写「外观：无」（用户 2026-12-13T10:3x 批准）。DESIGN.lock 只锁 mock.html，本次只改 spec.md 正文，锁未失效。
+  C8 模块边界    本项目未定义层级检查；无新增跨模块 import、无 any；三个组件的 prop 都是新增必填，调用点只有 `src/App.tsx` 一处且全部更新；`src/lib/layout.ts`、`src-tauri/**` 未动。
+
+最重的一条：相机的「横屏两向」在证据里从未成立，但脚本和 §2.8 都写着 5/5 达成。
+修完回看：F1 的三张横屏相机截图（贴进 §2.4，probe JSON 的 innerW 应为 915）+ 脚本方向断言；F2/F3 的引用订正。
+```
+
+---
+
+## §4 修复记录
+
+### 4.1 第 1 轮（回应 F1–F4）
+
+**F1(P1) 相机横屏证据不成立 —— 认，已修。**
+
+- 复现确认：5 份 `check-camera-*.json` 的 `innerW` 全是 412；脚本不校验方向，横屏组合直接静默 PASS。
+- 根因与你判断一致，另外还有第二个：相机那组收尾时多补了一次返回键，应用被退回桌面，下一组 `setCombo` 就对着竖屏桌面设方向，整组都变竖屏。
+- 改了脚本三处（`.dsh-tmp/safe-area/check-safe-area.mjs`，过程产物不进 git）：
+  1. `setCombo` 改成「先 `am start` 拉前台 → 再 `accelerometer_rotation 0` + `user_rotation` → 等 4s」；
+  2. 每个组合在 `COMBOS` 里带期望视口（412×915 / 915×412），探针实测不符就 `FAIL` 并打印「方向不对」，多页面时挑方向对的那张；探针失败自动重试 4 次（每次重连调试端口）；
+  3. 相机收尾只点「关闭」、不再补返回键；打开 / 关闭改用页面内 `element.click()`——本次 `threebutton-portrait` 正好撞上 `rotation-layout` 的导入面板溢出（元素被顶到视口外），坐标点不到。
+- 重跑（2026-12-13T12:38）：`--surface camera` → `5/5 combos PASS`，exit 0；横屏三张截图 2400×1080、对应 JSON `innerW=915`。
+- 数值与你补测一致：threebutton-landscape 关闭 22–86 / 快门 435–496.5（导航条 x≥866.3）；landscape-rev 关闭 70–134 / 快门 483–544.5；gestural 与 threebutton 同值；`camera-bar` 0,324.2–915,412.2（88px 内容区 + 横屏下边距 0）。
+- 同一版脚本把主界面与设置浮层也重跑了一遍（12:40）：`5/5`、`5/5`，全部组合的 `innerW` 与方向一致，截图 2400×1080 / 1080×2400 逐张核过。
+
+**F2(P3) 行数 —— 认，已改**：§2.5 #8 改为 `TopBar.tsx` 129 行、`CameraView.tsx` 144 行（`(Get-Content …).Count` 实测）。
+
+**F3(P3) App.tsx 行号 —— 不成立，附证据**：
+
+```
+$ Select-String -Path src/App.tsx -Pattern 'insets=\{layout.insets\}'
+774:            insets={layout.insets}
+$ Select-String -Path src/App.tsx -Pattern '<CameraView'
+773
+```
+
+`774` 才是 `insets={layout.insets}`，`773` 是 `<CameraView` 那行；§2.1 原来的 `src/App.tsx:774` 是对的，不改。
+
+**F4(P3) 模板 §0 还在 —— 属实，但不该我改**：那段模板块在 §0 里，§0 归 lead（技能规定 owner 只读）。已在回报里请 lead 删除，owner 不动 §0。
