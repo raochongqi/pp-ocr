@@ -1,0 +1,9 @@
+design: .docs/design/app-icon/icon.svg
+sha256: 6237966d68af7acbdaf33b98033e1b7e60c18cef47ab25d3f46c007c381649ec
+viewport: 1024x1024
+dpr: 1
+theme: both
+coverage: 源图整幅（viewBox 1024：取景框四角 + 「A」，单色 #107CEE）；锁的是几何与源色。深色容器的 #FFFFFF 白墨版由 scripts/gen-app-icon.ps1 -Ink 从同一份源图换 fill 生成，不改几何，不在本锁内单独批准。图标无屏幕视口，viewport 指 viewBox 尺寸。
+approved_at: 2026-12-13T10:2x+08:00
+approved_by: 用户
+approved_quote: 「这设计得太丑了...用这个C:\Users\1\Downloads\ocr.svg」「图标任务，批准你的建议」
