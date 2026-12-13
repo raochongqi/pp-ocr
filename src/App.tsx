@@ -657,6 +657,8 @@ export default function App() {
           dark={themeMode === "dark"}
           contentH={layout.topBarContentH}
           topInset={layout.insets.top}
+          leftInset={layout.insets.left}
+          rightInset={layout.insets.right}
           onToggleTheme={toggleTheme}
           onOpenSettings={() => {
             setCameraOpen(false);
@@ -760,6 +762,7 @@ export default function App() {
         </Box>
         <SettingsPopover
           open={settingsOpen}
+          rightInset={layout.insets.right}
           model={model}
           layoutOn={layoutOn}
           onModel={changeModel}
@@ -768,6 +771,7 @@ export default function App() {
         />
         {cameraOpen && (
           <CameraView
+            insets={layout.insets}
             onCapture={(dataUrl) => {
               setCameraOpen(false);
               void processDataUrl(dataUrl);

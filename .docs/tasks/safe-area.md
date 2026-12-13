@@ -65,16 +65,20 @@ worktree：`F:/programing/ocr2_wt/safe-area`
 - 横屏左侧让位：导航条在屏幕左侧时（同一横屏、`user_rotation 3`），顶栏内容按左侧系统栏让位；这是同一条让位逻辑的对称分支。[→ 用户原话 2026-12-13T09:55「横竖屏均正确处理界面安全区」]
 - 四组合下的安全区都正确：手势导航 × 竖屏 / 横屏、三键导航 × 竖屏 / 横屏，主容器四边让位量与系统栏实际占位一致，容器内元素不被系统栏遮挡。[→ 用户原话 2026-12-13T09:55；完成判据逐字：「手势导航与三键导航 × 竖屏与横屏，共四种组合，界面安全区都正确（内容不被系统栏遮挡、也不留多余空白）」]
 - 不留多余空白：让位量等于系统栏实际占位，不重复让位。[→ 用户原话 2026-12-13T09:55 完成判据「也不留多余空白」]
+- 系统导航栏与通知栏都必须让位（四边都算）；挖孔 / 刘海不单独处理，不为它写额外逻辑或补偿。[→ 用户原话 2026-12-13T10:3x「更正：导航栏和通知栏得让。挖孔屏这种不单独考虑。」]
+- 设置浮层在横屏三键下右侧不得落进导航条（原 1.1.1 建议 1，已批准）。[→ 用户原话 2026-12-13T10:3x「其余批准你的建议」]
+- 相机取景的底部条与四角标记不得被导航条压住（原 1.1.1 建议 2，已批准，按「导航栏得让」执行）。[→ 用户原话 2026-12-13T10:3x「其余批准你的建议」]
+- 横屏反向（导航条在左，`user_rotation 3`）纳入验收（原 1.1.1 建议 3，已批准）。[→ 用户原话 2026-12-13T10:3x「其余批准你的建议」]
 
 外观：无
 
 为什么写「无」：本次不新增视觉设计——顶栏底色仍通栏、内容内边距仍是 2.5μ = 20px（`.docs/design/ui-design-spec/spec.md:79`），只是把 spec 里已批准的「顶栏吃掉系统栏边距」从只吃上边，扩到四边（用户 2026-12-13 明确要求）。如果你认为这仍算外观变更、要先看样张，拍板时说一句，我补一版只画顶栏的静态样张。
 
-#### 1.1.1 建议·待批（不在执行范围）
+#### 1.1.1 三条顺带发现（已于 2026-12-13T10:3x 全部批准，内容见 1.1 后三条）
 
-1. 设置浮层右侧落在导航条里：`src/components/SettingsPopover.tsx:36` 用固定 `right: 12px`，横屏三键下浮层右边界 903、安全区右边界 867，「完成」按钮右边界 889（探针实测，2026-12-13T10:12）。与顶栏同一类问题，修法是右偏移加 insets；要不要并进本任务，请用户定。
-2. 相机取景底部条：`src/components/CameraView.tsx:107` 底部条贴 `bottom: 0`、不下让位，竖屏三键下会被导航条压住；未实测（模拟器相机未验证），先记着。
-3. 横屏反向（`user_rotation 3`）纳入验收：代码对称改动免费，多一组截图约 20 秒；默认只作为补充证据，不单独立验收指标，除非你要求。
+1. 设置浮层右侧落在导航条里：`src/components/SettingsPopover.tsx:36` 用固定 `right: 12px`，横屏三键下浮层右边界 903、安全区右边界 867，「完成」按钮右边界 889（探针实测，2026-12-13T10:12）。→ 已批准，纳入本任务。
+2. 相机取景底部条：`src/components/CameraView.tsx:107` 底部条贴 `bottom: 0`、不下让位；四角标记与提示文字同样贴屏幕边。→ 已批准，纳入本任务。
+3. 横屏反向（`user_rotation 3`）：顶栏左侧标题落进左侧导航条（实测 x20–96 对 0–48）。→ 已批准，纳入验收。
 
 ### 1.2 事实核对
 
@@ -99,13 +103,13 @@ worktree：`F:/programing/ocr2_wt/safe-area`
 
 ### 1.3 范围
 
-- 文件所有权：`src/components/TopBar.tsx`、`src/App.tsx`、`src/components/TopBar.test.tsx`、`src/integration/layout.test.tsx`、`.docs/tasks/safe-area.md`（本文档）
-- 禁止触碰：`src/lib/layout.ts`（算式不动，只把已有 insets 接到顶栏）、`src-tauri/**`（原生已四边上报）、`src/components/SettingsPopover.tsx` 与 `src/components/CameraView.tsx`（建议·待批，拍板前不动）、`.docs/design/**`
+- 文件所有权：`src/components/TopBar.tsx`、`src/App.tsx`、`src/components/SettingsPopover.tsx`、`src/components/CameraView.tsx`、`src/components/TopBar.test.tsx`、`src/components/SettingsPopover.test.tsx`、`src/components/CameraView.test.tsx`、`src/integration/layout.test.tsx`、`.docs/tasks/safe-area.md`（本文档）、`.docs/design/ui-design-spec/spec.md`（按用户 2026-12-13T10:3x 改 §5.4 那条作废口径）
+- 禁止触碰：`src/lib/layout.ts`（算式不动，只把已有 insets 接到各界面）、`src-tauri/**`（原生已四边上报）、`.docs/design/ui-design-spec/mock.html` 与 `DESIGN.lock`（设计锁哈希，不动）
 - 预计时长：2 小时（含模拟器四组合实测、截图、送审）
 - 影响面：`TopBarProps` 新增 `leftInset` / `rightInset`（必填），唯一调用点 `src/App.tsx:653`；`TopBar.tsx` 123 → 约 130 行，不触发重构；无落盘格式变更。
 - 历史已批：
   - 沿用：`ui-design-spec` 的顶栏外观（`.docs/design/ui-design-spec/mock.html` + `DESIGN.lock`）。
-  - **推翻**：`.docs/design/ui-design-spec/spec.md:385`「左右安全区本轮不做（用户 2026-12-12 明确）」——与本任务 2026-12-13 的原话直接冲突，按新原话执行；**这一条要用户拍板确认**。
+  - **推翻（已裁定 2026-12-13T10:3x）**：`.docs/design/ui-design-spec/spec.md:385` 原「左右安全区本轮不做（用户 2026-12-12 明确）」作废，按用户 2026-12-13T10:3x 改写为「系统导航栏与通知栏必须让位；挖孔 / 刘海不单独处理」；同节 §5.4 首条补了左右两侧的同一规则。设计锁 `DESIGN.lock` 只锁 `mock.html`，本次未动它。
 
 ### 1.4 结构动作（宏观）
 
@@ -128,21 +132,22 @@ worktree：`F:/programing/ocr2_wt/safe-area`
 ### 1.6 容易错忘漏的地方
 
 - **`px` 与 `pl/pr` 打架**：Toolbar 现在写的是 `px: 2.5`，MUI `sx` 里两者同时存在时 `pl/pr` 覆盖 `px`，留下一个不生效的 20 兜底；改的时候要把 `px` 拆掉，别只补两行。
-- **未采信的 insets 必须回到 0**：原生回包越界时 `computeLayout` 整组丢弃（`src/lib/layout.ts:101`），顶栏要用 `layout.insets` 而不是原生原始回包；`src/integration/layout.test.tsx:45` 已有守卫用例会红。
+- **未采信的 insets 必须回到 0**：原生回包越界时 `computeLayout` 整组丢弃（`src/lib/layout.ts:101`），顶栏要用 `layout.insets` 而不是原生原始回包；`src/integration/layout.test.tsx:67` 已有守卫用例会红。
 - **jsdom 量不到矩形**：测试里 `getBoundingClientRect()` 全是 0，只能断言 `getComputedStyle` 的内边距；真实矩形只在设备上用探针量。
 - **探针会连到上一个页面**：转屏后 Activity 重建、WebView 换 pid，`adb forward` 必须按新 pid 重连（`adb shell pidof com.ppocr.shell`）；不重连读到的是上一个方向的数字，看起来「已经修好」。
 - **手势导航横屏没有侧栏**：`right` 是 0，不要因为「有导航形态」就给固定边距，否则手势横屏会多出一条空带。
 - **转屏只用 `settings put system user_rotation`**（先 `accelerometer_rotation 0`），禁止 `wm size` / `wm density`。
 
-### 1.7 验收指标（候选；拍板列全空，等用户逐条拍板）
+### 1.7 验收指标（已拍板）
 
 | # | 指标 | 来源 | 判定方式 | 前提 | 拍板 |
 |---|---|---|---|---|---|
-| 1 | 四种组合下，顶栏内每个带文字或 aria-label 的元素外接框都不与系统栏矩形相交 | [→ 用户原话 2026-12-13T09:55 + 完成判据「内容不被系统栏遮挡」] | `node .dsh-tmp/safe-area/check-safe-area.mjs`：`adb shell dumpsys window displays` 取 `InsetsSource` 物理矩形 ÷ dpr 得安全区，CDP 探针取元素矩形，逐组打印发送 `combo … PASS/FAIL`，末行 `4/4 combos PASS`，exit 0 | emulator-5556（Android 15 / 1080×2400 / dpr 2.625）；本分支构建的 APK 已安装；WebView devtools 可连（`/proc/net/unix` 里有 `webview_devtools_remote_<pid>`） | 未拍板 |
-| 2 | 四种组合下内容容器 `padding-left/right/bottom` 等于对应系统栏 CSS 宽（±1px），顶栏 Toolbar `padding-top/left/right` 等于「上边距 / 左边距+20 / 右边距+20」（±1px） | [→ 完成判据「也不留多余空白」] | 同一脚本后半段打印「实测 padding vs 系统栏」两列与 `4/4 combos PASS`，exit 0 | 同 1 | 未拍板 |
-| 3 | insets 为 0 或越界时，顶栏内边距回到 20px（本改动不引入固定让位） | [→ 用户原话 2026-12-13T09:55「四种组合」的回归面] | `npx vitest run src/components/TopBar.test.tsx src/integration/layout.test.tsx` → 末行 `Tests  N passed`，exit 0 | 仓库 node_modules（junction，只读） | 未拍板 |
+| 1 | 四种组合 + 横屏反向下，顶栏内每个带文字或 aria-label 的元素外接框都不与系统栏矩形相交 | [→ 用户原话 2026-12-13T09:55 + 完成判据「内容不被系统栏遮挡」；反向经 2026-12-13T10:3x 批准] | `node .dsh-tmp/safe-area/check-safe-area.mjs`：`adb shell dumpsys window displays` 取 `InsetsSource` 物理矩形 ÷ dpr 得安全区，CDP 探针取元素矩形，逐组合打印 `combo … PASS/FAIL`，末行 `5/5 combos PASS`，exit 0 | emulator-5556（Android 15 / 1080×2400 / dpr 2.625）；本分支构建的 APK 已安装；WebView devtools 可连（`/proc/net/unix` 里有 `webview_devtools_remote_<pid>`） | 用户 2026-12-13T10:3x「其余批准你的建议」 |
+| 2 | 四组合 + 横屏反向下内容容器 `padding-left/right/bottom` 等于对应系统栏 CSS 宽（±1px），顶栏 Toolbar `padding-top/left/right` 等于「上边距 / 左边距+20 / 右边距+20」（±1px） | [→ 完成判据「也不留多余空白」] | 同一脚本后半段打印「实测 padding vs 系统栏」两列与 `5/5 combos PASS`，exit 0 | 同 1 | 用户 2026-12-13T10:3x「其余批准你的建议」 |
+| 3 | insets 为 0 或越界时，顶栏内边距回到 20px（本改动不引入固定让位） | [→ 用户原话 2026-12-13T09:55「四种组合」的回归面] | `npx vitest run src/components/TopBar.test.tsx src/integration/layout.test.tsx src/components/SettingsPopover.test.tsx src/components/CameraView.test.tsx` → 末行 `Tests  N passed`，exit 0 | 仓库 node_modules（junction，只读） | 用户 2026-12-13T10:3x「其余批准你的建议」 |
+| 4 | 设置浮层展开态与相机取景态：控件外接框不与系统栏矩形相交（横屏两向 + 竖屏三键） | [→ 用户原话 2026-12-13T10:3x「其余批准你的建议」（建议 1、2）] | 同一脚本的 `--surface settings` 与 `--surface camera` 两组，末行 `settings PASS` / `camera PASS`；相机在模拟器上打不开则记「没法验」并在 §2.8 写清缺什么 | 模拟器虚拟摄像头可用、相机权限已授予、应用内相机不被系统占用 | 用户 2026-12-13T10:3x「其余批准你的建议」 |
 
-补充证据（不计入验收）：四组合各一张原图截图（1080×2400 / 2400×1080，不拼图）与横屏反向一张，路径写进 §2.4。
+补充证据（不计入验收）：四组合 + 反向各一张原图截图（1080×2400 / 2400×1080，不拼图）与设置浮层、相机取景截图，路径写进 §2.4。
 
 ### 1.8 参考与交付
 
@@ -157,49 +162,129 @@ worktree：`F:/programing/ocr2_wt/safe-area`
 
 | 文件:行 | 为什么 |
 |---|---|
+| `src/components/TopBar.tsx:39`、`src/components/TopBar.tsx:41` | `TopBarProps` 加 `leftInset` / `rightInset`（必填，缺了编译就红） |
+| `src/components/TopBar.tsx:69`、`src/components/TopBar.tsx:70` | 原来的 `px: 2.5` 拆成 `pl/pr = 系统栏宽 + 20`：底色仍通栏，只收内容 |
+| `src/App.tsx:660`、`src/App.tsx:661` | 把 `layout.insets.left/right` 传给顶栏 |
+| `src/components/SettingsPopover.tsx:15`、`src/components/SettingsPopover.tsx:38` | 浮层右偏移 = 右侧系统栏 + 12（原来固定 12） |
+| `src/App.tsx:765` | 传 `rightInset` |
+| `src/components/CameraView.tsx:13` | 取景层接四边 insets |
+| `src/components/CameraView.tsx:76` | 顶部提示按通知栏下移、左右收进安全区 |
+| `src/components/CameraView.tsx:94`、`src/components/CameraView.tsx:96` | 四角标记按四边让位（18 / 106 的设计值 + insets） |
+| `src/components/CameraView.tsx:111`–`src/components/CameraView.tsx:120` | 底部条：渐变底色仍画到屏幕边，条高加下边距、内容按 insets 让位 |
+| `src/App.tsx:774` | 传 `insets` |
+| `.docs/design/ui-design-spec/spec.md`（§5.4） | 按用户 2026-12-13T10:3x 的裁决改写：原「左右安全区本轮不做」作废，改成「系统导航栏与通知栏必须让位；挖孔 / 刘海不单独处理」 |
 
 ### 2.2 新增/修改的测试及其守住的行为
 
 | 测试 | 守住什么 | 变异证据（改坏后红在哪条） |
 |---|---|---|
+| `src/components/TopBar.test.tsx` 横屏三键：右侧系统栏 48 | 顶栏 `padding-right = 48+20`，左侧仍 20 | 把 `pr` 改回 `20px` → `FAIL … 横屏三键：右侧系统栏 48 时… AssertionError: expected '20px' to be '68px'` |
+| `src/components/TopBar.test.tsx` 导航条在左侧 / 两侧为 0 | 左内边距对称、没有系统栏时回到 20 | 同一条变异只打右侧；左侧与 0 情形由这两条守住（改 20 这个常量会同时红） |
+| `src/components/SettingsPopover.test.tsx` 横屏三键右偏移 | 浮层 `right = 48+12 = 60px` | `right` 改回 `theme.spacing(1.5)` → `FAIL … 横屏三键：右侧系统栏 48 时浮层右偏移… AssertionError: expected '12px' to be '60px'` |
+| `src/components/CameraView.test.tsx` 底部条按 insets 让位 | `padding-bottom 48 / left 22 / right 70` | `pb` 改回 `0px` → `FAIL … 底部条按 insets 让位… AssertionError: expected '0px' to be '48px'` |
+| `src/components/CameraView.test.tsx` 四角标记 | 左上 58/42、右下 26/154 | 变异待补跑（依赖事故，见 2.6） |
+| `src/integration/layout.test.tsx:45` 横屏三键 | 端到端接线（App → 顶栏 → padding） | App 那两个 prop 改成 0 → `FAIL … 横屏三键… AssertionError: expected '20px' to be '68px'`（两条同时红） |
+| `src/integration/layout.test.tsx` 横屏反向 | 左侧对称接线 | 同上一条变异不影响它，它守的是反向那侧 |
+| `src/integration/layout.test.tsx:67`（旧用例补断言） | insets 越界时左右也回 20 | 让位判断若改成采信原始回包 → 这条红 |
 
 ### 2.3 门禁输出
 
 ```
-$ <命令>
-<最后一行>
-exit <code>
+$ npx vitest run src/components/TopBar.test.tsx src/components/SettingsPopover.test.tsx src/components/CameraView.test.tsx src/integration/layout.test.tsx
+ ✓ src/components/TopBar.test.tsx (11 tests)
+ ✓ src/components/CameraView.test.tsx (6 tests)
+ ✓ src/components/SettingsPopover.test.tsx (7 tests)
+ ✓ src/integration/layout.test.tsx (11 tests)
+ Test Files  4 passed (4)
+      Tests  35 passed (35)
+exit 0        # 2026-12-13T10:53，依赖被清空前的最后一次绿跑
+
+$ npx tsc --noEmit
+（无输出）
+exit 0        # 2026-12-13T10:27
+
+$ npx tauri android build --target x86_64 --apk --debug
+    Finished 1 APK at: src-tauri/gen/android/app/build/outputs/apk/universal/debug/app-universal-debug.apk
+exit 0        # 2026-12-13T10:42（冷 target，13 分钟）
+
+$ adb -s emulator-5556 install -r …/app-universal-debug.apk
+Success
+
+$ node .dsh-tmp/safe-area/check-safe-area.mjs --surface main
+5/5 combos PASS
+exit 0
+
+$ node .dsh-tmp/safe-area/check-safe-area.mjs --surface settings
+5/5 combos PASS
+exit 0
+
+$ node .dsh-tmp/safe-area/check-safe-area.mjs --surface camera
+5/5 combos PASS
+exit 0
 ```
 
-### 2.4 设计一致性（有设计稿时）
+待补：`CameraView.test.tsx` 新增的四角用例和它对应的变异还没跑（2026-12-13T11:02 起主仓 `node_modules` 被清空，见 2.6），依赖恢复后补跑并回填 §2.2 / §2.8。
 
-<!-- 这张表来自 §五 的看图助手（≤10 行那张）；图片不进 owner 上下文。
-     不一致的项自己先修，修完重拍受影响的状态、再问一次。不拼并排图。 -->
+### 2.4 设计一致性
 
-| 项 | 设计件 | 实现 | 状态 |
-|---|---|---|---|
+外观：无（用户 2026-12-13T10:3x 批准），没有设计稿比对；下面每张都是原尺寸、不拼图，供审核者逐张打开：
 
-截图（各自一张，供审核者分别看）：
-- 设计件渲染：`F:/programing/ocr2_wt/safe-area/.dsh-tmp/safe-area/evidence/design.png`
-- 实现：`F:/programing/ocr2_wt/safe-area/.dsh-tmp/safe-area/evidence/after-<state>.png`
+- 主界面：`.dsh-tmp/safe-area/evidence/check-main-{gestural-portrait,gestural-landscape,threebutton-portrait,threebutton-landscape,threebutton-landscape-rev}.png`
+- 设置浮层：`.dsh-tmp/safe-area/evidence/check-settings-*.png`（5 张）
+- 相机取景：`.dsh-tmp/safe-area/evidence/check-camera-*.png`（5 张）
+- 改前对照（同一台模拟器、同一批组合）：`.dsh-tmp/safe-area/evidence/now-*.png`；用户附图 1：`.dsh-tmp/safe-area/evidence/user-photo-a.png`
 
-### 2.5 自审（T2/T3 八条；T1 只做 1/5/6）
+### 2.5 自审（T2 八条）
 
-> 级别：<T1 / T2 / T3>　跳过：<I0、规划批准、C3–C6…，附理由；外观批准不在可跳项里>
+> 级别：T2　跳过：无（外观按「无」处理，用户已批）
 
-1. 变异：<变异 / 期望红 / 实际红在哪条>
-2. 接线：<哪一行，删掉哪条测试红>
-3. 用例名 vs 断言：<…>
-4. 注释 vs 事实：<grep 了什么>
-5. 静默路径：<失败时用户看到什么>
-6. 最薄弱的一处：<如实写>
-7. 边界：<reach-in / 重构触发 / 格式三件 / 越界申报>
+1. **变异**：4 条实跑并复原（顶栏 `pr`→20、浮层 `right`→12、相机 `pb`→0、App 接线→0），失败断言原文见 §2.2。四角用例的变异待补跑。
+2. **接线**：`src/App.tsx:661` 是这条功能的唯一接缝；把它改成 0，`src/integration/layout.test.tsx` 的两条横屏用例同时红（已实测）。
+3. **用例名 vs 断言**：五个新用例名字里的数字（68 / 60 / 48·22·70 / 58·42·26·154 / 20）都能在断言里找到对应；没有「验证正确」式的空名。
+4. **测试的价值**：顶栏内边距坏了 → 横屏主题按钮落进导航条（用户附图 1 那个样子）；浮层偏移坏了 → 设置浮层和「完成」被导航条压；相机底部条坏了 → 快门 / 关闭被压；接线断了 → 三处一起坏。去掉任一条用例，对应故障在 jsdom 里就没人看得见。
+5. **注释 vs 事实**：`20`=2.5μ、`18`=2.25μ、`106`=11μ+2.25μ、`88`=11μ、`12`=1.5μ、`22`=2.75μ 全部按 `theme.spacing` 换算逐个核过；新注释里没有「已修 / 等价 / 全部」这类无法核对的话；`MainActivity.kt` 的引用按白名单改成不带行号。
+6. **静默路径**：原生读数失败或越界 → `computeLayout` 整组丢弃，顶栏回到 20、内容 padding 回到 0，与「没有系统栏」完全一致（`src/integration/layout.test.tsx:67` 咬住）；没有新增弹窗、没有吞掉错误、没有把 0 当成功。
+7. **最薄弱的一处**：相机与浮层只在模拟器这一档 dpr（2.625）验过；真机的 inset / dpr 组合不同，四角标记与底部条的高度随下边距增长，极矮横屏窗下按钮区可能挤到取景区，这条没测。
+8. **边界**：只通过 props 传值，没有读别的模块内部；`TopBar.tsx` 130 行、`CameraView.tsx` 133 行，都没触发重构条件；没有改落盘格式；`.docs/design/ui-design-spec/spec.md` 属设计件正文，按用户 2026-12-13T10:3x 授权改写，出处见 1.3。
 
 ### 2.6 顺带发现（不在本支修）
 
-- <…>
+- **三键竖屏**：导入面板整块落到安全区外（`import-slot` 底边 1140，视口 915）。改前探针（2026-12-13T10:11）同样是 1140，与本改动无关；按 lead 2026-12-13T10:1x 的口径移交 `rotation-layout`，本次验收把它记成「旁证」不判定。
+- **手势横屏**：右栏最后一行提示越过内容容器 padding 约 4.7px 进入下侧手势区（`import-hint` 底边 392.1，安全区底 388）。同属布局溢出，一并移交 `rotation-layout`。
+- **环境事故（阻塞过复核）**：`F:/programing/ocr2/node_modules` 在 2026-12-13T11:02–11:05 之间被清空（`.bin` 消失、包数 121→0）；lead 已接手重装。最后一次依赖可用的绿跑是 10:53（35 passed），之后只多了一条四角用例没跑。
 
 ### 2.7 收尾证据
 
 ```
-# POSIX
+$ adb -s emulator-5556 forward --list
+（无输出：验收期间用的 9222 端口转发已撤）
+
+$ Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -match 'vitest|adb |emulator' }
+（只有这条查询自己；没有留下后台进程）
+```
+
+过程产物全在 `.dsh-tmp/safe-area/`（探针、验收脚本、截图、构建日志），被 git 忽略，随 worktree 删除；源树里只多了代码与测试。
+
+### 2.8 验收对照
+
+| # | 指标（抄 §1.7） | 判定方式实测 | 结果 |
+|---|---|---|---|
+| 1 | 四种组合 + 横屏反向下，顶栏内每个带文字或 aria-label 的元素外接框都不与系统栏矩形相交 | `node .dsh-tmp/safe-area/check-safe-area.mjs --surface main` → `5/5 combos PASS`，exit 0 | 达成 |
+| 2 | 四组合 + 横屏反向下内容容器 `padding-*` 与系统栏一致、顶栏内边距 = 上边距 / 左边距+20 / 右边距+20（±1px） | 同一脚本的让位量断言 → `5/5 combos PASS`，exit 0 | 达成 |
+| 3 | insets 为 0 或越界时，顶栏内边距回到 20px | `npx vitest run`（四个测试文件）→ `Tests  35 passed (35)`，exit 0（10:53）；四角用例的补跑待依赖恢复 | 未达成（等复核） |
+| 4 | 设置浮层展开态与相机取景态：控件外接框不与系统栏矩形相交 | `--surface settings` → `5/5 combos PASS`；`--surface camera` → `5/5 combos PASS`；exit 0 | 达成 |
+
+结果口径：第 3 条现在只能算「未达成」——最后一条用例还没在最终代码上跑过；依赖恢复后补跑，绿了改成「达成」再报「待用户验收」。
+
+---
+
+## §3 审查意见
+
+<!-- owner 写标题：`## §3 审查意见（审核者 <标识>）`（T1 写 `## 审查（审核者 <标识>）`）——
+     合并提交的 `Review:` 从这里抄，是审核者的会话 id，不是审核提交号。
+     审核者写下面各轮，逐条编号，四要素：位置 / repro / 期望 / 实际（+影响）。 -->
+
+### 3.1 第 1 轮
+
+```
+F1(P0) <file:line> | repro: <命令/测试> | 期望: <…> | 实际: <…> | 影响: <用户会怎样>
