@@ -162,7 +162,7 @@ Copy-Item "$src\x86_64\libonnxruntime.so" "$dst\x86_64\" -Force
 2026-12-13 事故：主仓 `node_modules` 变成空目录（0 条目），根因是某个 worktree 的 `node_modules` 是 junction 指向主仓，而它跑了 `npm ci`——npm 会先清空 `node_modules` 再装，通过 junction 等于把主仓那份清掉了。
 
 规矩：
-- 用 junction 共享 `node_modules` 的 worktree，**只许读、只许跑 `npm test` 之类**；要装依赖必须先断链（`cmd /c rmdir "$wt\node_modules"`）再在 worktree 里 `npm ci`。
+- **不要用 junction（`mklink /J`），用目录符号链接（`mklink /D`）**：junction 会被递归删除穿透（`Remove-Item -Recurse` / `fs.rmSync(recursive)` 会删进主仓），符号链接只删链接本身（2026-12-13 实测：删链接后目标里的文件仍在）。技能 `references/roles/lead.md:137`、`phases.md:146`、`contracts.md:283`、`failure-modes.md:184` 都明确写了这个坑。
 - 主仓 `node_modules` 是空目录时，症状是 `'vitest' is not recognized` 或 `Cannot find module '@mui/material'`；修复就是主仓重跑一次 `npm ci`（约 8 分钟）。
 - 判断是否被误清：`(Get-ChildItem node_modules -Force).Count` 为 0 即命中。
 
@@ -173,3 +173,15 @@ Copy-Item "$src\x86_64\libonnxruntime.so" "$dst\x86_64\" -Force
 - **热态增量**（不动代码）`cargo test -j 1`：**2.1 s**。
 - 结论：sccache 省的是「新 worktree / 清 target 后重编」，对同一 target 的日常跑测没帮助；真正省时间的是别乱删 `target`。
 - 干净编译的下限由 `build.rs` 的模型 zstd 压缩 + Windows 链接组成，这两步不进 sccache，约 6–8 分钟省不掉。
+
+### 2026-12-13 事故复核：junction vs 符号链接
+
+- 用 `mklink /J` 把三个 worktree 的 `node_modules` 链到主仓，结果任何一次 `npm ci` 都会**穿透 junction 清空主仓那份**；当天坏了两次，其中一次是我自己为了「修复」而执行的 `Remove-Item + npm ci`，把部分损坏放大成 11 分钟全量重装。
+- 实测对比（同一台机器）：
+
+  | 操作 | `/J` junction | `/D` 符号链接 |
+  |---|---|---|
+  | `Remove-Item -Recurse <链接>` | 穿透，删到目标内容 | 只删链接，目标完好 |
+  | `node fs.rmSync(<链接>, {recursive:true})` | 穿透 | 只删链接，目标完好 |
+
+- **结论**：要共享依赖就用 `/D`；不要用 `/J`。技能里早就写了「`Remove-Item -Recurse` 会跟随 junction 删到主仓」，是执行时没照做，不是文档没写。
