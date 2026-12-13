@@ -165,3 +165,11 @@ Copy-Item "$src\x86_64\libonnxruntime.so" "$dst\x86_64\" -Force
 - 用 junction 共享 `node_modules` 的 worktree，**只许读、只许跑 `npm test` 之类**；要装依赖必须先断链（`cmd /c rmdir "$wt\node_modules"`）再在 worktree 里 `npm ci`。
 - 主仓 `node_modules` 是空目录时，症状是 `'vitest' is not recognized` 或 `Cannot find module '@mui/material'`；修复就是主仓重跑一次 `npm ci`（约 8 分钟）。
 - 判断是否被误清：`(Get-ChildItem node_modules -Force).Count` 为 0 即命中。
+
+### 编译加速现状（2026-12-13 实测）
+
+- **sccache 已装并设为用户级 `RUSTC_WRAPPER`**（`C:\Users\1\.cargo\bin\sccache.exe`）。代价：新开终端才生效。
+- 干净 target 的 `cargo test --no-run -j 1`：**首次 20.1 min（缓存空）→ 第二次 11 min（Rust 编译全部命中）**。命中率 50% 是累计值，第二次那轮实际是全命中。
+- **热态增量**（不动代码）`cargo test -j 1`：**2.1 s**。
+- 结论：sccache 省的是「新 worktree / 清 target 后重编」，对同一 target 的日常跑测没帮助；真正省时间的是别乱删 `target`。
+- 干净编译的下限由 `build.rs` 的模型 zstd 压缩 + Windows 链接组成，这两步不进 sccache，约 6–8 分钟省不掉。
