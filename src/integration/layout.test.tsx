@@ -120,6 +120,16 @@ describe("三种视口的布局算式（设计稿 §5.4 / §1.2）", () => {
     expect(screen.getByTestId("side-column")).toHaveAttribute("data-side-w", "320");
   });
 
+  it("800×360 横屏：右栏导入页签改成可滚动，不再把内容挤出屏幕", () => {
+    setEnv(800, 360, ANDROID_UA);
+    renderApp();
+    const slot = screen.getByTestId("import-slot");
+    // 分栏右栏没有抽屉兜底：面板比栏高时让它自己滚动（矮屏手机横屏的溢出修复）
+    expect(getComputedStyle(slot).overflowY).toBe("auto");
+    expect(getComputedStyle(slot).minHeight).toBe("0px");
+    expect(getComputedStyle(slot).flexGrow).toBe("1");
+  });
+
   it("1280×800 桌面：右栏取 40% = 512", () => {
     setEnv(1280, 800);
     renderApp();

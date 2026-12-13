@@ -566,7 +566,6 @@ export default function App() {
   const drawerH = layout.mode === "drawer" && screen === "result" ? layout.drawerH : 0;
   const stageH =
     layout.mode === "panes" ? layout.bodyH : screen === "result" ? layout.stageH : layout.pickerStageH;
-  const basePad = layout.mode === "drawer" && screen === "result" ? layout.basePad : 0;
   const showViews = layoutOn && regions.length > 0;
   const allSelected = lines.length > 0 && selected.size === lines.length;
   const importPanel = (
@@ -722,7 +721,12 @@ export default function App() {
                 width={layout.sideW}
                 tab={tab}
                 onTab={setTab}
-                importContent={<Box ref={setImportEl} data-testid="import-slot">{importPanel}</Box>}
+                importContent={
+                  // 分栏右栏没有抽屉兜底：矮屏（手机横屏）里让导入页签自己滚动，别把内容挤出屏幕
+                  <Box ref={setImportEl} data-testid="import-slot" sx={{ flex: "1 1 0", minHeight: 0, overflowY: "auto", overflowX: "hidden" }}>
+                    {importPanel}
+                  </Box>
+                }
                 resultContent={sideResult}
               />
             </>
@@ -731,7 +735,7 @@ export default function App() {
               <Box sx={{ position: "relative", flex: 1, minHeight: 0, display: "flex", flexDirection: "column" }}>
                 <Box
                   data-testid="base"
-                  sx={{ display: "flex", flexDirection: "column", minHeight: 0, flex: 1, position: "relative", pb: `${basePad}px`, transition: basePad > 0 ? "padding-bottom 220ms ease-out" : "none" }}
+                  sx={{ display: "flex", flexDirection: "column", minHeight: 0, flex: 1, position: "relative" }}
                 >
                   <Box
                     data-testid="stage-slot"
@@ -741,9 +745,6 @@ export default function App() {
                       flex: "0 0 auto",
                       minHeight: 0,
                       display: "flex",
-                      // 结果态里取景区会长到抽屉上沿，压在导入面板之上才算「被盖住」
-                      position: "relative",
-                      zIndex: 1,
                       transition: dragDrawerH == null ? "height 220ms ease-out" : "none",
                     }}
                   >
@@ -765,6 +766,10 @@ export default function App() {
                       onPickBox={toggle}
                     />
                   </Box>
+                  {/* 弹性垫层：图片区与选图区之间 0 高、会自己吃掉剩余高度的空块（用户 2026-12-13T20:58）。
+                      选图区因此贴在内容区底部，图片区变矮时垫层自动变高。拖动时图片区晚一帧，
+                      缝里也是垫层的页面底色，而不是选图区。 */}
+                  <Box data-testid="base-pad" sx={{ flex: 1, minHeight: 0 }} />
                   <Box
                     ref={setImportEl}
                     data-testid="import-slot"
@@ -776,10 +781,6 @@ export default function App() {
                       maxHeight: layout.importMaxH,
                       overflowY: "auto",
                       bgcolor: "background.paper",
-                      // 结果态（抽屉形态）：面板钉在静止态那条底边上，抽屉怎么拖它都不动
-                      ...(layout.mode === "drawer" && screen === "result"
-                        ? { position: "absolute", left: 0, right: 0, top: layout.stageRestH, zIndex: 0 }
-                        : {}),
                     }}
                   >
                     {running ? runningBlock : importPanel}
