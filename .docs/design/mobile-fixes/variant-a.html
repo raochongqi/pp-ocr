@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>A · 双线并列</title>
+<style>
+  /* 只画取景区与框线这一块；颜色/字号取 MUI 9.6 默认值（与 src/theme.ts 一致）。
+     视口按 Android 竖屏 360×800 下结果态取景区：宽 360、高 219。 */
+  :root {
+    --primary-light: #42a5f5;
+    --primary-main: #1976d2;
+    --error-main: #d32f2f;
+    --divider: rgba(0,0,0,0.12);
+    --sel: rgba(0,0,0,0.08);
+    --paper: #ffffff;
+    --bg: #fafafa;
+    --text: rgba(0,0,0,0.87);
+  }
+  body { margin:0; padding:16px; background:#eceff1; font-family: Roboto, "Noto Sans SC", sans-serif; color: var(--text); }
+  h1 { font-size: 15px; margin: 0 0 4px; }
+  .note { font-size: 12px; color: rgba(0,0,0,0.6); margin: 0 0 16px; }
+  .variants { display: flex; gap: 20px; flex-wrap: wrap; }
+  .state { }
+  .state > .cap { font-size: 11px; color: rgba(0,0,0,0.6); margin: 0 0 6px; }
+  .stage {
+    position: relative; width: 360px; height: 219px; background: var(--bg);
+    overflow: hidden;
+  }
+  .paper { position: absolute; left: 30px; top: 24px; width: 300px; height: 171px; background: var(--paper); box-shadow: 0 3px 5px rgba(0,0,0,0.2); }
+  .t { position: absolute; color: var(--text); font-size: 13px; }
+  .region { position:absolute; border:1.5px solid var(--primary-light); pointer-events:none; }
+  .line { position:absolute; border:1px solid var(--primary-light); }
+  .line.on { border:2px solid var(--error-main); background: var(--sel); }
+  .region.on { border-color: var(--error-main); }
+  .legend { font-size: 12px; line-height: 1.8; margin-top: 12px; }
+  .sw { display:inline-block; width: 22px; height: 0; vertical-align: middle; margin-right: 6px; }
+</style>
+</head>
+<body>
+<h1>A · 双线并列</h1>
+<p class="note">块框常显（1.5px 浅蓝，标结构），行框常显（1px 浅蓝，标可点）；选中某行时那一行变 2px 红框，块框不动。只画取景区与框线。</p>
+<div class="variants">
+  <div class="state">
+    <p class="cap">默认：块框 + 行框同时可见</p>
+    <div class="stage"><div class="paper">
+  <span class="t" style="left:24px; top:20px; font-size:15px; font-weight:600">识别测试通知</span>
+  <span class="t" style="left:24px; top:66px">编译加速验证成功</span>
+  <span class="t" style="left:24px; top:94px">第二行正文内容</span>
+  <span class="t" style="left:24px; top:122px">第三行正文内容</span>
+</div>
+      <div class="region" style="left:30px; top:24px; width:300px; height:29px"></div>
+      <div class="region" style="left:30px; top:64px; width:300px; height:100px"></div>
+      <div class="line" style="left:44px; top:80px; width:150px; height:22px"></div>
+      <div class="line" style="left:44px; top:108px; width:150px; height:22px"></div>
+      <div class="line" style="left:44px; top:136px; width:150px; height:22px"></div></div>
+  </div>
+  <div class="state">
+    <p class="cap">选中正文块的第 2 行 → 该行红框，块框保持浅蓝</p>
+    <div class="stage"><div class="paper">
+  <span class="t" style="left:24px; top:20px; font-size:15px; font-weight:600">识别测试通知</span>
+  <span class="t" style="left:24px; top:66px">编译加速验证成功</span>
+  <span class="t" style="left:24px; top:94px">第二行正文内容</span>
+  <span class="t" style="left:24px; top:122px">第三行正文内容</span>
+</div>
+      <div class="region" style="left:30px; top:24px; width:300px; height:29px"></div>
+      <div class="region" style="left:30px; top:64px; width:300px; height:100px"></div>
+      <div class="line" style="left:44px; top:80px; width:150px; height:22px"></div>
+      <div class="line on" style="left:44px; top:108px; width:150px; height:22px"></div>
+      <div class="line" style="left:44px; top:136px; width:150px; height:22px"></div></div>
+  </div>
+  <div class="state">
+    <p class="cap">整块全选 → 块框转红（现有语义保留）</p>
+    <div class="stage"><div class="paper">
+  <span class="t" style="left:24px; top:20px; font-size:15px; font-weight:600">识别测试通知</span>
+  <span class="t" style="left:24px; top:66px">编译加速验证成功</span>
+  <span class="t" style="left:24px; top:94px">第二行正文内容</span>
+  <span class="t" style="left:24px; top:122px">第三行正文内容</span>
+</div>
+      <div class="region" style="left:30px; top:24px; width:300px; height:29px"></div>
+      <div class="region on" style="left:30px; top:64px; width:300px; height:100px"></div>
+      <div class="line on" style="left:44px; top:80px; width:150px; height:22px"></div>
+      <div class="line on" style="left:44px; top:108px; width:150px; height:22px"></div>
+      <div class="line on" style="left:44px; top:136px; width:150px; height:22px"></div></div>
+  </div>
+</div>
+<div class="legend">
+  <div><span class="sw" style="border-top:2px solid var(--error-main)"></span>选中行（红）</div>
+  <div><span class="sw" style="border-top:1px solid var(--primary-light)"></span>可点但不选中</div>
+  <div>视口：360×800（Android 竖屏结果态取景区 360×219）；主题：MUI 浅色默认；数据：1 个小标题块 + 1 个 3 行正文块</div>
+</div>
+</body>
+</html>
