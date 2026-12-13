@@ -291,7 +291,9 @@ exit 0
 ```
 $ Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -match 'vite|playwright|chrome.exe.*--headless' -and $_.CommandLine -notmatch 'Get-CimInstance' }
 (无输出：dev server、playwright、headless chrome 全部已停；探针脚本与截图都在 .dsh-tmp/select-copy/ 里，随 worktree 消失)
-```### 2.8 验收对照
+```
+
+### 2.8 验收对照
 
 判定脚本：`node .dsh-tmp/select-copy/probe.mjs`（playwright + 系统 Chrome，视口 412x915、`devicePixelRatio` 2.625、demo 数据 2 段 14 行），原始输出存档 `.dsh-tmp/select-copy/evidence/probe.json`；截图在 `.dsh-tmp/select-copy/evidence/after-*.png`。
 
