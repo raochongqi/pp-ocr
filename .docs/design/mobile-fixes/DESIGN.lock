@@ -1,0 +1,10 @@
+design: .docs/design/mobile-fixes/mock.html
+sha256: b874affdc4040c62273544c9e89660f486901ec5af28f9c54d39414dce7c7bed
+approved_quote: 「第三张A」
+approved_at: 2026-12-13T17:2x+08:00
+approved_by: 用户
+viewport: 360x800
+dpr: 1
+theme: light
+fixture: 1 个小标题块 + 1 个 3 行正文块；三种状态（默认 / 选中正文块第 2 行 / 整块全选）
+coverage: 只覆盖「段内」模式的框线形态（块框 1.5px 浅蓝 + 行框 1px 浅蓝同时常显、选中行 2px 红框、块框不动）；抽屉拖拽（第 2 条）与空态文案（第 1 条）不在本样张内
