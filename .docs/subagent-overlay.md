@@ -149,6 +149,19 @@ Copy-Item "$src\x86_64\libonnxruntime.so" "$dst\x86_64\" -Force
 
 **设备协调**：只有两台 AVD。两个任务并行时，一台归一个任务（当前：崩溃任务用 `emulator-5554`，模型任务用 `emulator-5556`），否则日志里会出现「不是我点的」事件，证据作废。
 
+### 转屏前必须关自动旋转
+
+`settings put system user_rotation 1` 在 `accelerometer_rotation=1` 时**不生效**：`dumpsys window displays` 仍是 `ROTATION_0`，前台视口不变，而这不会报错。任何转屏脚本先做两步、收尾恢复：
+
+```powershell
+adb -s emulator-5556 shell settings put system accelerometer_rotation 0
+adb -s emulator-5556 shell settings put system user_rotation 1
+# 收尾
+adb -s emulator-5556 shell settings put system accelerometer_rotation 1
+```
+
+探针要按方向断言（竖 412×915 / 横 915×412 @dpr 2.625，视口差 2px 内），否则「方向没落地也打 PASS」——`safe-area` 第 1 轮审核就是这么查出五份「横屏」证据其实全是竖屏的。
+
 ### 模拟器会被会话重启清掉
 
 最近三次会话/进程重启里，`emulator-5554` 与 `emulator-5556` 都被清空过：`adb devices` 变空、已装的应用与推到 `/sdcard` 的样张一起消失，正在跑的探针会中途断掉。
