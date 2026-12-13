@@ -155,4 +155,21 @@ describe("桌面鼠标拖动平移", () => {
     fireEvent.click(content);
     expect(onClick).toHaveBeenCalledTimes(1);
   });
+
+  it("放大后拖动、再缩回 1× 后，第一次点框线仍然生效（拖动标记不许留到下一次）", async () => {
+    const onClick = vi.fn();
+    setup({ onClick });
+    const root = screen.getByTestId("zoom");
+    const content = screen.getByTestId("content");
+
+    // 放大到 4×，拖一次（松手落在取景区外），再滚回 1×
+    for (let i = 0; i < 20; i++) fireEvent.wheel(root, { deltaY: -200, clientX: 30, clientY: 40 });
+    expect(scaleOf(screen.getByTestId("zoom-inner"))).toBe(4);
+    drag(root, { x: 60, y: 50 }, { x: 20, y: 30 });
+    for (let i = 0; i < 40; i++) fireEvent.wheel(root, { deltaY: 200, clientX: 30, clientY: 40 });
+    expect(scaleOf(screen.getByTestId("zoom-inner"))).toBe(1);
+
+    await userEvent.click(content);
+    expect(onClick).toHaveBeenCalledTimes(1);
+  });
 });

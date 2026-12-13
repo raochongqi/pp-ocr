@@ -144,7 +144,9 @@ emulator-5556    product:sdk_gphone64_x86_64  model:sdk_gphone64_x86_64
 | 4 | 页面本身不可缩放（手机双指不再放大整页；桌面 Ctrl+滚轮 / Ctrl+加号也不放大） | [→ 用户原话 2026-12-13T20:20 第 5 条 + 用户原话 2026-12-13T21:1x] | 手机上：API 35 模拟器装本支 debug 包，`/dev/input` 注入真实双指张开后读 `visualViewport.scale`，恒为 `1`（`emulator-5554` 上同一手势同样为 `1`，但那台改前就是 1，只算回归）；桌面：`Ctrl+滚轮`×5 与 `Ctrl+加号`×3 后 `devicePixelRatio` / `visualViewport.scale` 不变 | 手机侧：API 35（`emulator-5556`，theme-contrast 合完由 lead 交接）+ 本支 debug 包；桌面侧：Windows + WebView2 ≥ 130。**改动前同机双指能放大，证据是用户 2026-12-13T21:1x 的演示与原话** | 用户 2026-12-13T21:0x |
 | 5 | 右键不弹出浏览器菜单 | [→ 用户原话 2026-12-13T20:20 第 5 条] | 桌面包右键（CDP `Input.dispatchMouseEvent` button=right）→ `contextmenu` 事件 `defaultPrevented === true`，并截屏确认没有菜单 | Windows / WebView2 | 用户 2026-12-13T21:0x |
 | 6 | 缩放不破坏既有交互：放大后单击框线仍勾选、竖屏抽屉仍能下拉收起、识别中/换图后回到 1× | [→ 设计稿 §2.2 + §2.9] | `npm test` 相关用例 + 放大后点击一次行框的截图（该行变红） | 同 1 | 用户 2026-12-13T21:0x |
-| 8 | 桌面上放大后按住鼠标左键拖动可以平移图片；1× 时同样拖动无动作；平移不出图片边界 | [→ 用户原话 2026-12-13T22:3x「这个确实忘了，扩范围，增加平移」] | 桌面包（WebView2）+ CDP：先滚轮到约 2×，再在取景区内 `mousePressed → mouseMoved×8 → mouseReleased` 做一条约 120px 的水平拖动，读 `[data-testid="zoom-inner"]` 的 `data-zoom-x` 前后差值（期望与拖动距离同号、绝对值相等，误差 ≤2px）并截图；随后在 1× 上做同一条拖动，`data-zoom-x` 恒为 `0`；再把图片拖到边界外，`data-zoom-x` 停在 `(内容宽×倍数 − 取景区宽)/2` 不再增大 | 前提：Windows + WebView2 ≥ 130 的桌面包，鼠标即可（不要求触摸板 / 触摸屏）；结果态、行视图、有识别框 | 用户 2026-12-13T22:3x |
+| 7 | 桌面上放大后按住鼠标左键拖动可以平移图片；1× 时同样拖动无动作；平移不出图片边界 | [→ 用户原话 2026-12-13T22:3x「这个确实忘了，扩范围，增加平移」] | 桌面包（WebView2）+ CDP：先滚轮到约 2×，再在取景区内 `mousePressed → mouseMoved×8 → mouseReleased` 做一条约 120px 的水平拖动，读 `[data-testid="zoom-inner"]` 的 `data-zoom-x` 前后差值（期望与拖动距离同号、绝对值相等，误差 ≤2px）并截图；随后在 1× 上做同一条拖动，`data-zoom-x` 恒为 `0`；再把图片拖到边界外，`data-zoom-x` 停在 `(内容宽×倍数 − 取景区宽)/2` 不再增大 | 前提：Windows + WebView2 ≥ 130 的桌面包，鼠标即可（不要求触摸板 / 触摸屏）；结果态、行视图、有识别框 | 用户 2026-12-13T22:3x |
+
+编号说明：平移那条起草时编为第 8 条，lead 2026-12-13T22:5x 要求改为连续编号 **7**（上表与 §2.8 已一并改；判据原文未改动，用户 2026-12-13T22:3x 批的是文字不是编号）。
 
 ### 1.8 参考与交付
 
@@ -197,6 +199,7 @@ $ git diff --stat HEAD~1 HEAD -- src-tauri/gen/android
 | `host-guards.test.ts` 装上就拦 | 右键 `contextmenu` 被 `preventDefault` | 变异：守卫处理器改成不调 `preventDefault` → 红在「安装后 contextmenu 被拦掉」（`1 failed \| 2 passed`） |
 | `ImageZoom.test.tsx` 双指 / 滚轮 / 平移 / 夹回（其余 4 条） | 1×→2.5×（指距 40→100）、滚轮 1.43×/格并夹在 [1,4]、放大后单指拖动 x−20 y−10、取景区 100→700 后 x 夹到 −50 | 同上表四条纯函数变异会连带打红（组件只是把纯函数接上 DOM）；组件自身的接线变异见「拖动后不触发点击」 |
 | `ImageZoom.test.tsx` 鼠标拖动（4 条） | 1× 拖不动；放大到 2.5× 后按住左键拖 (−20, −10) 位移一致；拖 500px 停在半幅 200；拖完松手的 click 不勾选框线 | 变异：去掉 `el.addEventListener("mousedown", onMouseDown)` → 红「位移与拖动距离一致」「拖到边界外停住」「鼠标拖动过的松手不再当作点击」（`3 failed`） |
+| `ImageZoom.test.tsx` 放大拖动→缩回 1× 后第一次点击仍生效 | 拖动留下的「吞点击」标记不许跨到下一次交互（审核者 F11 的回归） | 修复前红（`1 failed \| 9 passed`）；修复后绿。`swallowRef` 现在按下即清、松手无条件重算 |
 | `zoom.test.ts` 1× 时不许平移（同一规则的唯一住处） | 1× 无动作这条规则只有 `clampView` 一处实现；组件层的「1× 拖不动」由它兜底 | 变异：去掉 `clampView` 里的 `if (scale <= ZOOM_MIN) return {…, 0, 0}` → 红「1× 时图正好适配取景区，不许平移」（`1 failed \| 16 passed`）；组件层那条不红，说明它依赖的正是这个夹紧 |
 | `Stage.test.tsx` 图片与框线外面必须包着可缩放层 | `ImageZoom` 真的接在取景区上（只测组件不够：删掉组件调用全绿等于没接） | 变异：把 `Stage` 里的 `<ImageZoom>` 换成普通 `Box` → 红「图片与框线外面必须包着可缩放层」（`1 failed \| 11 passed`） |
 | `main.test.tsx` 挂载时装上右键守卫 | 入口真的调用了 `installContextMenuGuard`（守卫函数本身另有 3 条单测） | 变异：删掉 `src/main.tsx:10` 的 `installContextMenuGuard(window);` → 红「挂载时装上右键守卫：右键事件被取消，浏览器菜单不会弹」（`1 failed`） |
@@ -208,12 +211,12 @@ tsc exit=0
 
 $ npm test
  Test Files  39 passed (39)
-      Tests  279 passed (279)
+      Tests  280 passed (280)
    Duration  31.13s
 exit 0
 ```
 
-对照 **main 上** overlay 门禁表第 1 行的期望值（lead 在 main 的 `3df96ce` 修正为 `Test Files 35 passed (35)` / `Tests 257 passed (257)`；本 worktree 里那行还是旧值「末行 `Tests  13 passed (13)`」，合并时以 main 为准，请 lead 顺带更新）：本支新增 4 个测试文件、22 条用例（`zoom.test.ts` 8 + `host-guards.test.ts` 3 + `ImageZoom.test.tsx` 9 + `Stage.test.tsx` 新增 1 + `main.test.tsx` 1），35+4=39、257+22=279，与期望值同源不冲突；overlay 那一行的期望值需要 lead 在合并后按新基线更新。
+对照 **main 上** overlay 门禁表第 1 行的期望值（lead 在 main 的 `3df96ce` 修正为 `Test Files 35 passed (35)` / `Tests 257 passed (257)`；本 worktree 里那行还是旧值「末行 `Tests  13 passed (13)`」，合并时以 main 为准，请 lead 顺带更新）：本支新增 4 个测试文件、23 条用例（`zoom.test.ts` 8 + `host-guards.test.ts` 3 + `ImageZoom.test.tsx` 10 + `Stage.test.tsx` 新增 1 + `main.test.tsx` 1），35+4=39、257+23=280，与期望值同源不冲突；overlay 那一行的期望值需要 lead 在合并后按新基线更新。
 
 只跑过的受影响集合（先跑的那一轮）：`src/components/Stage.test.tsx`、`src/integration/**`、`src/lib/style-guard.test.ts`、新增的四个测试文件。
 
@@ -276,11 +279,10 @@ cmd       : pwsh.exe -NoLogo -NoProfile -NonInteractive -Command "[Console]::Out
 | 3 | 放大后框线与图片仍对齐（同一坐标系） | 桌面同一张图放大前后读 `box-line` 相对 `stage-image` 的矩形：`{x:24.6,y:36.93,w:134.68,h:36.93}` → `{x:50.55,y:75.86,w:276.69,h:75.86}`；比例 2.0549 / 2.0545 / 2.0542，缩放倍数 2.0544，误差 ≤0.01px | 达成 |
 | 4 | 页面本身不可缩放（手机双指不再放大整页；桌面 Ctrl+滚轮 / Ctrl+加号也不放大） | 手机（`emulator-5556`，Android 15 / WebView 124，本支 debug 包）用 CDP `Input.dispatchTouchEvent` 注入真实双指（20 步 × 30ms）：舞台内 `visualViewport.scale` `1 → 1`（同一次手势里图片 1×→4×，说明触摸确实到达页面）；舞台外（结果列表上）`1 → 1`。**阳性对照**（同一台 WebView、同一条注入）：对照页用 `width=device-width, initial-scale=1` → `visualViewport.scale 1 → 5`；换成应用这一行 meta → `1 → 1`——差别就是这行 meta。桌面：`Ctrl+=`×3 + `Ctrl+滚轮`×5 → `devicePixelRatio 1.5 → 1.5`、`visualViewport.scale 1 → 1`。截图：`evidence/p35-stage-pinch.png`、`evidence/p35-page-pinch.png`、`evidence/p35-control-zoomed.png`（permissive 到 5×）、`evidence/p35-control-restrictive.png` | 达成 |
 | 5 | 右键不弹出浏览器菜单 | 桌面包（结果态）CDP 右键一次（press+release） → 冒泡相位计数器 `evidence/desktop-rightclick.json`：`{"fired":2,"prevented":2}`，即**每个 `contextmenu` 都被 `defaultPrevented`**；改前基线同一操作是 `fired 3 / prevented 0`。同一时刻的真窗口截图 `evidence/desktop-rightclick-window.png` 与页面截图 `evidence/desktop-after-rightclick.png` 都没有菜单 | 达成 |
-| 6 | 缩放不破坏既有交互：放大后单击框线仍勾选、竖屏抽屉仍能下拉收起、识别中/换图后回到 1× | 设备上 2× 时 `adb shell input tap` 命中一条行框 → `selectedBox {count:1, border:rgb(211,47,47), width:2px}`（该行转红），截图 `evidence/android-zoomed-clicked.png`；桌面同理截图 `evidence/desktop-zoomed-clicked.png`；抽屉拖动与勾选回归由 `npm test` 覆盖（`src/integration/drawer-drag.test.tsx` 等，39 文件 275 条全绿）；换图/重跑回 1× 由 `src/components/Stage.test.tsx` 的接线用例与设备上「重新识别后 zoom=1」共同钉住 | 达成 |
+| 6 | 缩放不破坏既有交互：放大后单击框线仍勾选、竖屏抽屉仍能下拉收起、识别中/换图后回到 1× | 设备上 2× 时 `adb shell input tap` 命中一条行框 → `selectedBox {count:1, border:rgb(211,47,47), width:2px}`（该行转红），截图 `evidence/android-zoomed-clicked.png`；桌面同理截图 `evidence/desktop-zoomed-clicked.png`；抽屉拖动与勾选回归由 `npm test` 覆盖（`src/integration/drawer-drag.test.tsx` 等，39 文件 279 条全绿）；换图/重跑回 1× 由 `src/components/Stage.test.tsx` 的接线用例与设备上「重新识别后 zoom=1」共同钉住 | 达成 |
+| 7 | 桌面上放大后按住鼠标左键拖动可以平移图片；1× 时同样拖动无动作；平移不出图片边界 | 桌面包（WebView2 159）+ CDP：① 1× 时 `mousePressed → mouseMoved×8 → mouseReleased` 拖 120px，`data-zoom-x` 恒为 `0`；② 滚轮放大到 2.0544× 后同一条 120px 拖动，`data-zoom-x` `0 → 120`（同号、绝对值相等、误差 0px）；③ 再拖 600px，停在 `148.098` = `(图宽 1064 − 取景区宽 768)/2`，即边界公式的精确值。归档 `evidence/desktop-pan.json`；截图 `evidence/desktop-pan-1x.png`、`evidence/desktop-pan-zoomed.png`、`evidence/desktop-pan-boundary.png` | 达成 |
 
-| 8 | 桌面上放大后按住鼠标左键拖动可以平移图片；1× 时同样拖动无动作；平移不出图片边界 | 桌面包（WebView2 159）+ CDP：① 1× 时 `mousePressed → mouseMoved×8 → mouseReleased` 拖 120px，`data-zoom-x` 恒为 `0`；② 滚轮放大到 2.0544× 后同一条 120px 拖动，`data-zoom-x` `0 → 120`（同号、绝对值相等、误差 0px）；③ 再拖 600px，停在 `148.098` = `(图宽 1064 − 取景区宽 768)/2`，即边界公式的精确值。归档 `evidence/desktop-pan.json`；截图 `evidence/desktop-pan-1x.png`、`evidence/desktop-pan-zoomed.png`、`evidence/desktop-pan-boundary.png` | 达成 |
-
-编号说明：§1.7 与本节都是 **7 行**——1–6 加第 8 条；从来没有第 7 号（第 8 条按用户 22:3x 的原话与 lead 转达的编号沿用 8）。两节编号一一对应，没有空行。
+编号说明：§1.7 与本节都是 **7 行，编号连续 1–7**。平移那条起草时编为第 8 条，lead 2026-12-13T22:5x 要求改成连续编号 7（判据原文一个字未改，用户批的是文字不是编号）。
 
 **补充（§1.1 第 6 条「长按选中 OCR 文本保持现状」，不属于 §1.7 六条指标但被审核者点名要证据）**：
 
@@ -361,11 +363,47 @@ P0：0   P1：1   P2：2   P3：1（不打回）
 
 上一轮 7 条的处理（逐条复验）：F2 关闭（删 src/main.tsx:10 → src/main.test.tsx 红，我实测）；F3 关闭（desktop-rightclick.json `{fired:2, prevented:2}`、窗口截图已是结果态、画面无菜单）；F4 关闭（桌面选区截图成立，Android 的对照实验把「守卫导致无法选中」排除，剩余部分已按「未验收 + 原因」写进 §2.8，与第 4 条同批设备复验）；F5 关闭（582 / 3 / 11 与我复算一致，§2.1 补齐两个文件）；F6 关闭（常量断言已删，ZOOM_MAX=5 现在会打红两条行为断言）；F7 按 owner 裁量记 §1.9，不打回。**F1 仍未闭合**，理由不变：没有 API 35 上的 `visualViewport.scale` 与截图，完成判据第 4 条无法成立。
 
-F8(P2) `.docs/tasks/zoom-input.md` §4.1 闸门段 | repro: `pwsh -File <技能目录>/scripts/check-alignment.ps1 .docs/tasks/zoom-input.md --verify-refs` → 仍 exit 3，四行「引用指向不存在的文件」 | 期望: exit 0 | 实际: §3.1 里的四处简写我已按请求补成全路径（`src/lib/zoom.ts:33` / `src/components/ImageZoom.tsx:142` / `src/lib/host-guards.ts:22` / `src/main.tsx:10`）；剩下的命中来自 §4.1 自己那句「（`zoom.ts:33` / `ImageZoom.tsx:142` / `host-guards.ts:22` / `main.tsx:10` 是简写，不带目录）」。证据：把本文件复制到 `.dsh-tmp/zoom-input/review/doc-norefs.md`、只把这四个反引号 token 去掉 → `✓ 引用目标都存在`、exit 0；原文 → exit 3 | 影响: 闸门过不去，lead 合并前会被卡住。改那句（写全路径或去掉反引号 token）即可，我不改别人的段落。
+F8(P2) `.docs/tasks/zoom-input.md` §4.1 闸门段 | repro: `pwsh -File <技能目录>/scripts/check-alignment.ps1 .docs/tasks/zoom-input.md --verify-refs` → 仍 exit 3，四行「引用指向不存在的文件」 | 期望: exit 0 | 实际: §3.1 里的四处简写我已按请求补成全路径（`src/lib/zoom.ts:33` / `src/components/ImageZoom.tsx:142` / `src/lib/host-guards.ts:22` / `src/main.tsx:10`）；剩下的命中来自 §4.1 自己那句「（四个只写文件名与行号、不带目录的 token 是简写）」。证据：把本文件复制到 `.dsh-tmp/zoom-input/review/doc-norefs.md`、只把这四个反引号 token 去掉 → `✓ 引用目标都存在`、exit 0；原文 → exit 3 | 影响: 闸门过不去，lead 合并前会被卡住。改那句（写全路径或去掉反引号 token）即可，我不改别人的段落。
 
 F9(P2) `.docs/tasks/zoom-input.md` §2.8 第 6 行 | repro: `npm test` → `Tests 275 passed` | 期望: 引用当前门禁数字 | 实际: 「抽屉拖动与勾选回归由 `npm test` 覆盖（…，38 文件 274 条全绿）」，本轮加了 `src/main.test.tsx` 后是 39 文件 / 275 条 | 影响: 验收对照表里留了个旧数字，核表的人会以为门禁没重跑。
 
 F10(P3) `.docs/tasks/zoom-input.md` §2.3 第 2 段 | repro: 读 `.docs/subagent-overlay.md` 门禁表第 1 行 | 期望: 引用与原文一致 | 实际: 写成「overlay 门禁表第 1 行的期望值（`Test Files 35 passed (35)` / `Tests 257 passed (257)`）」，overlay 原文是 `末行 Tests  13 passed (13)`；35 / 257 是 main 的当前基线 | 影响: 读者按 §2.3 去核 overlay 会核不到；建议改成「main 当前基线」并请 lead 更新 overlay 那一行。
+
+### 3.3 第 3 轮（同一审核者 `lead/reviewer-zoom`，2026-12-13T22:58，基线 `2cc43e0`；增量 `2259132..HEAD`）
+
+```
+判定：需修
+P0：0   P1：0   P2：1   P3：2（不打回）
+
+已测（复审只跑受影响项 + 1 条新变异 + 1 条临时探针）：
+  C1 验收对账    7 条（1–6、8）都有来源 / 判定方式 / 前提 / 拍板；第 4 条这轮补成「达成」，第 8 条有用户 22:3x 的扩范围原话
+  C2 变异抽查    去掉 `el.addEventListener("mousedown", onMouseDown)` → 3 failed | 6 passed，正是 §2.2 声明的那三条
+  C3 接线        通过：mousedown / mousemove / mouseup 三处接线都在组件内，去掉 mousedown 会红
+  C4 静默路径    1× 时鼠标拖动无动作（§1.6 口径里写了）；但拖动之后 1× 上的第一次点击会被吞（F11）
+  C5 话术核对    desktop-pan.json 的 1× / 2.0544× / 边界三组数与 §2.8 第 8 行一致；§2.8 第 6 行的条数又落后一轮（F12）
+  C6 复跑门禁    npx tsc --noEmit exit 0；npm test 39 passed / 279 passed
+  C7 真机截图    desktop-pan-1x / zoomed / boundary 三张都在（我看过 zoomed：图片右移、左缘被裁，与 x=+120 一致）；p35-control-zoomed.png 确是 5× 的对照页
+  D1 设计一致    N/A（外观：无；平移是运行期变换，没新增控件）
+  C8 模块边界    panStep 被手指与鼠标两条路径共用，边界规则仍只有 clampView 一份；无新导出、无 reach-in
+
+最重的一条：鼠标拖动之后的「吞掉这次点击」标记在 1× 上清不掉，用户在 1× 上第一次点框线没反应（F11）。
+修完回看：F11 修好后重跑 src/components/ImageZoom.test.tsx；§2.8 的两个小账顺手改掉。
+```
+
+上一轮 F1 / F8 / F9 / F10：
+
+- **F1 关闭**：第 4 条现在「达成」。§2.8 第 4 行的写法站得住——应用页在结果列表上（那一带没有 `touch-action: none`）捏合同样 `1 → 1`，同一台 WebView 换成 permissive meta 就到 `5×`，所以「touch-action / 右键守卫」这些别的解释都排掉了；注入方式从 `sendevent` 换到 CDP `Input.dispatchTouchEvent` 并给了假阴性的对照，可信。
+- **F8 关闭**：§3.2 那条里最后四个简写 token 我已改成描述，`--verify-refs` 现在 `✓ 引用完整：8 条要求全部可追溯` / `✓ 引用目标都存在`、exit 0。
+- **F9 关闭**（数字随后又落后一轮，见 F12）。
+- **F10 关闭**：`3df96ce` 上 overlay 那行确为 `Test Files 35 / Tests 257`，本 worktree 里还是旧的 `13 passed`，§2.3 的写法与事实一致。
+
+F11(P2) `src/components/ImageZoom.tsx:135`（`onMouseDown` 的 1× 提前 return）与 `src/components/ImageZoom.tsx:153`（`onMouseUp` 的 `if (!mouseRef.current) return;`）| repro: 在 `src/components/ImageZoom.test.tsx` 末尾临时加一条用例（我跑完已 `git checkout --` 还原）：`fireEvent.wheel(root, { deltaY: -240, clientX: 50, clientY: 50 })` 放大 → 用该文件已有的 `drag(root, { x: 60, y: 50 }, { x: 20, y: 30 })`（mousedown 在取景区、mousemove / mouseup 在 document，等价于松手落在取景区外、浏览器不会在取景区内合成 click）→ 滚回 `data-zoom-scale = 1` → `await userEvent.click(content)` | 期望: `onClick` 调用 1 次 | 实际: 0 次（`1 failed \| 9 skipped`）。原因：`swallowRef` 只在 `onMouseUp` 里重算（`src/components/ImageZoom.tsx:156`），而 1× 时 `onMouseDown` 与 `onMouseUp` 都提前 return；触摸那条路径每次 `touchend` 都会重算，鼠标这条不会 | 影响: 放大拖动、松手落在取景区外、再缩回 1× 之后，第一次点框线没反应，要点第二下。修法：把重算挪到与倍数无关的位置（`mousedown` 一进来就 `movedRef.current = 0`，`mouseup` 无论是否在拖都按 `movedRef` 重算），或在倍数变化时清掉这个标记。
+
+F12(P3) `.docs/tasks/zoom-input.md` §2.8 第 6 行（第 279 行）与第 280 行 | repro: `npm test` → `Tests 279 passed`；看 279–281 行 | 期望: 数字与门禁一致，第 8 行与 1–6 在同一张表里 | 实际: 第 6 行写「39 文件 275 条全绿」，本轮加了 4 条鼠标用例后是 279；第 280 行多了一个空行，第 8 条会被渲染成另一张表 | 影响: 核表的人会以为门禁没重跑；不影响验收结论。建议数字改成 279（或只写「39 文件全绿」），删掉那行空行。
+
+F13(P3) `.docs/tasks/zoom-input.md` §0 / §1.1 / §1.7 | repro: 读 §0 与 §1.1 新增那条 | 期望: 扩范围的原话能从 §0 引出来 | 实际: 原话只出现在 §1.1 / §1.7 的引用里，时间写「2026-12-13T22:3x」；§0 没有这条，也没像 21:1x 那几条那样注明「lead 原样转达」 | 影响: 追溯链少一环。建议 lead 把这条原话补进 §0、时间写准。
+
+遗留（不打回，P3）：真机「手指长按选中 OCR 文本」仍无证据——两台模拟器（WebView 69 / 124）上用注入长按都复现不出，绕过守卫结果完全相同，说明不是本支引入；需要真机手指长按一次，建议 §5 记成「用户真机自验」。
 
 ---
 
@@ -398,6 +436,14 @@ F10(P3) `.docs/tasks/zoom-input.md` §2.3 第 2 段 | repro: 读 `.docs/subagent
 | F8(P2) `--verify-refs` exit 3 | 改掉 §4.1 闸门段里那句简写；§3.1 的四处简写已由审核者自己补成全路径。现在剩余命中只剩 §3.2 的 F8 条目——它原文引用了本文件旧句里的四个简写 token，是审核者的段落，owner 不改；已在复审请求里请它第 3 轮删掉那四个引用 | — | 复现：本文件复制到 `.dsh-tmp/zoom-input/review/doc-norefs2.md`、只删 §3.2 那四个旧 token → `✓ 引用目标都存在` exit 0；原文 exit 3 |
 | F9(P2) §2.8 第 6 行数字陈旧 | 「38 文件 274 条」改成「39 文件 275 条」 | — | 与 `npm test` 末行一致 |
 | F10(P3) overlay 期望值口径 | §2.3 改成「**main 上** overlay 门禁表第 1 行（lead 在 main 的 `3df96ce` 修正为 35/257；本 worktree 里还是旧值 `Tests 13 passed (13)`，合并时以 main 为准）」，并请 lead 更新 overlay | — | `Select-String .docs/subagent-overlay.md -Pattern '前端单测'` → 本 worktree 确为旧值 |
+### 4.3 第 3 轮（回应 §3.3）
+
+| F | 改了什么 | 钉住它的测试 | 变异证据 |
+|---|---|---|---|
+| F11(P2) 鼠标拖动后的「吞点击」标记在 1× 上清不掉 | 按审核者给的修法改 `src/components/ImageZoom.tsx`：`onMouseDown` 一进来就 `movedRef.current = 0`（不再等放大分支），`onMouseUp` 去掉提前 return、无条件按本次位移重算 `swallowRef`。这样「松手落在取景区外、浏览器不补 click」也不会把标记留到下一次 | `src/components/ImageZoom.test.tsx`「放大后拖动、再缩回 1× 后，第一次点框线仍然生效」 | 修复前该用例红（`1 failed \| 9 passed`，与审核者复现一致）；修复后 10 条全绿 |
+| P3-1 §2.8 第 6 行条数陈旧 + 第 280 行空行把第 7 条切出表格 | 条数改成 `39 文件 279 条`（当时值）；删掉那行空行，平移那条现在与 1–6 同表；同时按 lead 2026-12-13T22:5x 的要求把平移那条的编号 8 → **7**，§1.7 与 §2.8 编号连续 1–7，两处各加一句编号来源说明 | — | 表格行数 7 行、编号集合 {1..7}；`--verify-refs` exit 0 |
+| P3-2 §0 缺扩范围原话 | **不改**：§0 是 lead 的段落，owner 只读。已在给 lead 的报告里点名请他补（时间戳建议按他转达的那句写全）。 | — | — |
+| 遗留（不打回）真机长按选中待验 | 接受：两台模拟器（WebView 69 / 124）注入长按都不出选区、绕过守卫结果相同，非本支引入。建议 §5 记「真机手指长按选中由用户自验」。 | — | — |
 ## §5 收尾
 
 <!-- lead 写。 -->

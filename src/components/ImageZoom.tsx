@@ -133,6 +133,8 @@ export function ImageZoom(props: ImageZoomProps) {
 
     /** 鼠标按下：只有在放大态才开始拖，1× 时拖动无动作 */
     const onMouseDown = (event: MouseEvent) => {
+      // 每一次按下都重新计位移：上一次拖动的标记不许留到这一次点击上
+      movedRef.current = 0;
       if (event.button !== 0 || viewRef.current.scale <= ZOOM_MIN) return;
       // 不取消默认行为的话，拖图片会变成拖选页面文字
       if (event.cancelable) event.preventDefault();
@@ -149,9 +151,13 @@ export function ImageZoom(props: ImageZoomProps) {
       panStep(dx, dy);
     };
 
-    /** 松手（可能落在取景区外）就结束拖动；拖过阈值后吞掉随之而来的 click */
+    /**
+     * 松手（可能落在取景区外）结束拖动，并按下这次位移重算「算不算点击」。
+     *
+     * 无条件重算：如果只在「真的在拖」时才写，上一次拖动留下的标记会一直挂着——
+     * 松手落在取景区外时浏览器不会补一次 click，标记就没人清，缩回 1× 后第一次点框线会被吞掉。
+     */
     const onMouseUp = () => {
-      if (!mouseRef.current) return;
       mouseRef.current = null;
       swallowRef.current = movedRef.current > CLICK_SLOP;
     };
