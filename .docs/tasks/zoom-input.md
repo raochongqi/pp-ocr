@@ -208,7 +208,7 @@ $ npm test
 exit 0
 ```
 
-对照 overlay 门禁表第 1 行的期望值（`Test Files 35 passed (35)` / `Tests 257 passed (257)`）：本支新增 4 个测试文件、18 条用例（`zoom.test.ts` 8 + `host-guards.test.ts` 3 + `ImageZoom.test.tsx` 5 + `Stage.test.tsx` 新增 1 + `main.test.tsx` 1），35+4=39、257+18=275，与期望值同源不冲突；overlay 那一行的期望值需要 lead 在合并后按新基线更新。
+对照 **main 上** overlay 门禁表第 1 行的期望值（lead 在 main 的 `3df96ce` 修正为 `Test Files 35 passed (35)` / `Tests 257 passed (257)`；本 worktree 里那行还是旧值「末行 `Tests  13 passed (13)`」，合并时以 main 为准，请 lead 顺带更新）：本支新增 4 个测试文件、18 条用例（`zoom.test.ts` 8 + `host-guards.test.ts` 3 + `ImageZoom.test.tsx` 5 + `Stage.test.tsx` 新增 1 + `main.test.tsx` 1），35+4=39、257+18=275，与期望值同源不冲突；overlay 那一行的期望值需要 lead 在合并后按新基线更新。
 
 只跑过的受影响集合（先跑的那一轮）：`src/components/Stage.test.tsx`、`src/integration/**`、`src/lib/style-guard.test.ts`、新增的四个测试文件。
 
@@ -271,7 +271,7 @@ cmd       : pwsh.exe -NoLogo -NoProfile -NonInteractive -Command "[Console]::Out
 | 3 | 放大后框线与图片仍对齐（同一坐标系） | 桌面同一张图放大前后读 `box-line` 相对 `stage-image` 的矩形：`{x:24.6,y:36.93,w:134.68,h:36.93}` → `{x:50.55,y:75.86,w:276.69,h:75.86}`；比例 2.0549 / 2.0545 / 2.0542，缩放倍数 2.0544，误差 ≤0.01px | 达成 |
 | 4 | 页面本身不可缩放（手机双指不再放大整页；桌面 Ctrl+滚轮 / Ctrl+加号也不放大） | 已测的：① emulator-5554 舞台外双指张开 → `visualViewport.scale` `1 → 1`（该机改前也是 1，只算回归）；② 桌面 `Ctrl+=`×3 + `Ctrl+滚轮`×5 → `devicePixelRatio` `1.5 → 1.5`、`visualViewport.scale` `1 → 1`；③ 两端 meta 实测都是用户给的那一行（手机 `document.querySelector('meta[name=viewport]').content` 同值）。**未测的：API 35 那台（`emulator-5556`）的双指判定——设备还在 theme-contrast 手上，按 lead 指示等交接后复验** | 没法验 |
 | 5 | 右键不弹出浏览器菜单 | 桌面包（结果态）CDP 右键一次（press+release） → 冒泡相位计数器 `evidence/desktop-rightclick.json`：`{"fired":2,"prevented":2}`，即**每个 `contextmenu` 都被 `defaultPrevented`**；改前基线同一操作是 `fired 3 / prevented 0`。同一时刻的真窗口截图 `evidence/desktop-rightclick-window.png` 与页面截图 `evidence/desktop-after-rightclick.png` 都没有菜单 | 达成 |
-| 6 | 缩放不破坏既有交互：放大后单击框线仍勾选、竖屏抽屉仍能下拉收起、识别中/换图后回到 1× | 设备上 2× 时 `adb shell input tap` 命中一条行框 → `selectedBox {count:1, border:rgb(211,47,47), width:2px}`（该行转红），截图 `evidence/android-zoomed-clicked.png`；桌面同理截图 `evidence/desktop-zoomed-clicked.png`；抽屉拖动与勾选回归由 `npm test` 覆盖（`src/integration/drawer-drag.test.tsx` 等，38 文件 274 条全绿）；换图/重跑回 1× 由 `src/components/Stage.test.tsx` 的接线用例与设备上「重新识别后 zoom=1」共同钉住 | 达成 |
+| 6 | 缩放不破坏既有交互：放大后单击框线仍勾选、竖屏抽屉仍能下拉收起、识别中/换图后回到 1× | 设备上 2× 时 `adb shell input tap` 命中一条行框 → `selectedBox {count:1, border:rgb(211,47,47), width:2px}`（该行转红），截图 `evidence/android-zoomed-clicked.png`；桌面同理截图 `evidence/desktop-zoomed-clicked.png`；抽屉拖动与勾选回归由 `npm test` 覆盖（`src/integration/drawer-drag.test.tsx` 等，39 文件 275 条全绿）；换图/重跑回 1× 由 `src/components/Stage.test.tsx` 的接线用例与设备上「重新识别后 zoom=1」共同钉住 | 达成 |
 
 第 4 条「没法验」缺的前提：一台 API 35 的模拟器（`emulator-5556`，theme-contrast 合完由 lead 交接）+ 本支 debug 包。交接后要跑的就是同一串命令：舞台内外各注入一次真实双指，读 `visualViewport.scale`，并截图。
 
@@ -301,8 +301,8 @@ P0：0   P1：4   P2：2   P3：1（不打回）
 
 已测：
   C1 验收对账    不过：§1.7 六条都有拍板，但第 4 条没有任何测试/截图钉住（F1）
-  C2 变异抽查    3 条都红在预期用例（zoom.ts:33 / ImageZoom.tsx:142 / host-guards.ts:22）
-  C3 接线        不红：删掉 main.tsx:10 后全量 38 文件 / 274 条仍全绿（F2）
+  C2 变异抽查    3 条都红在预期用例（src/lib/zoom.ts:33 / src/components/ImageZoom.tsx:142 / src/lib/host-guards.ts:22）
+  C3 接线        不红：删掉 src/main.tsx:10 后全量 38 文件 / 274 条仍全绿（F2）
   C4 静默路径    1× 时滚轮/拖动是无反馈空操作，无报错分支；可接受
   C5 话术核对    右键证据 4/2 ≠ §2.8 的 1/1、净行命令不可复现、文件数 8 ≠ 10（F3/F5）
   C6 复跑门禁    npm test 38 passed / 274 passed，tsc --noEmit exit 0
@@ -330,6 +330,35 @@ F7(P3) `src/components/ImageZoom.tsx:1` | repro: 桌面上用鼠标按住取景�
 
 输入完整性：只收到 SKILL.md 路径 + 任务文档 + diff，没有实现说明之类的引导材料；scoped 到 `f7ab7b3..HEAD` 全量看过。
 
+### 3.2 第 2 轮（同一审核者 `lead/reviewer-zoom`，2026-12-13T22:22，基线 `2259132`；增量 `0347284..HEAD`）
+
+```
+判定：需修
+P0：0   P1：1   P2：2   P3：1（不打回）
+
+已测（复审只跑受影响项 + 2 条新变异）：
+  C1 验收对账    第 1–3、5、6 条仍成立；第 4 条仍「没法验」（F1 未闭合）
+  C2 变异抽查    src/main.tsx:10 删除 → src/main.test.tsx 红（1 failed）；ZOOM_MAX 改 5 → 两条行为断言红（2 failed | 6 passed）；两次都 checkout 还原、git status --porcelain 为空
+  C3 接线        通过：src/main.tsx:10 现由 src/main.test.tsx 钉住（上一轮 F2 关闭）
+  C4 静默路径    增量无新分支
+  C5 话术核对    §1.3 的 582 / 3 / 11 与 §2.3 口径我复算一致；§2.8 第 5 行的 {2,2} 与 desktop-rightclick.json 一致；§2.8 第 6 行与 §2.3 的 overlay 引用仍对不上（F9/F10）
+  C6 复跑门禁    npx tsc --noEmit exit 0；npm test 39 passed / 275 passed
+  C7 真机截图    desktop-rightclick-window.png 已是结果态且无菜单；desktop-text-selection.png 里行 01 确有选区；android-longpress-text.png 确无选区 UI（与对照实验一致）
+  D1 设计一致    N/A（外观：无）
+  C8 模块边界    增量无跨模块依赖；main.test.tsx 只 mock 入口的两个依赖，不 reach-in
+
+最重的一条：第 4 条仍是「没法验」——现在只剩它一条挡着合并。
+修完回看：交接后在同一台 API 35 上把第 4 条与长按选中一起判；§4.1 那句简写改成全路径后跑一次 --verify-refs。
+```
+
+上一轮 7 条的处理（逐条复验）：F2 关闭（删 src/main.tsx:10 → src/main.test.tsx 红，我实测）；F3 关闭（desktop-rightclick.json `{fired:2, prevented:2}`、窗口截图已是结果态、画面无菜单）；F4 关闭（桌面选区截图成立，Android 的对照实验把「守卫导致无法选中」排除，剩余部分已按「未验收 + 原因」写进 §2.8，与第 4 条同批设备复验）；F5 关闭（582 / 3 / 11 与我复算一致，§2.1 补齐两个文件）；F6 关闭（常量断言已删，ZOOM_MAX=5 现在会打红两条行为断言）；F7 按 owner 裁量记 §1.9，不打回。**F1 仍未闭合**，理由不变：没有 API 35 上的 `visualViewport.scale` 与截图，完成判据第 4 条无法成立。
+
+F8(P2) `.docs/tasks/zoom-input.md` §4.1 闸门段 | repro: `pwsh -File <技能目录>/scripts/check-alignment.ps1 .docs/tasks/zoom-input.md --verify-refs` → 仍 exit 3，四行「引用指向不存在的文件」 | 期望: exit 0 | 实际: §3.1 里的四处简写我已按请求补成全路径（`src/lib/zoom.ts:33` / `src/components/ImageZoom.tsx:142` / `src/lib/host-guards.ts:22` / `src/main.tsx:10`）；剩下的命中来自 §4.1 自己那句「（`zoom.ts:33` / `ImageZoom.tsx:142` / `host-guards.ts:22` / `main.tsx:10` 是简写，不带目录）」。证据：把本文件复制到 `.dsh-tmp/zoom-input/review/doc-norefs.md`、只把这四个反引号 token 去掉 → `✓ 引用目标都存在`、exit 0；原文 → exit 3 | 影响: 闸门过不去，lead 合并前会被卡住。改那句（写全路径或去掉反引号 token）即可，我不改别人的段落。
+
+F9(P2) `.docs/tasks/zoom-input.md` §2.8 第 6 行 | repro: `npm test` → `Tests 275 passed` | 期望: 引用当前门禁数字 | 实际: 「抽屉拖动与勾选回归由 `npm test` 覆盖（…，38 文件 274 条全绿）」，本轮加了 `src/main.test.tsx` 后是 39 文件 / 275 条 | 影响: 验收对照表里留了个旧数字，核表的人会以为门禁没重跑。
+
+F10(P3) `.docs/tasks/zoom-input.md` §2.3 第 2 段 | repro: 读 `.docs/subagent-overlay.md` 门禁表第 1 行 | 期望: 引用与原文一致 | 实际: 写成「overlay 门禁表第 1 行的期望值（`Test Files 35 passed (35)` / `Tests 257 passed (257)`）」，overlay 原文是 `末行 Tests  13 passed (13)`；35 / 257 是 main 的当前基线 | 影响: 读者按 §2.3 去核 overlay 会核不到；建议改成「main 当前基线」并请 lead 更新 overlay 那一行。
+
 ---
 
 ## §4 修复记录
@@ -348,11 +377,19 @@ F7(P3) `src/components/ImageZoom.tsx:1` | repro: 桌面上用鼠标按住取景�
 
 复跑（修完）：`npx tsc --noEmit` exit 0；`npm test` → `Test Files 39 passed (39)` / `Tests 275 passed (275)`。
 
-闸门：`check-alignment.ps1 .docs/tasks/zoom-input.md` → exit 0（✓ 引用完整：7 条要求全部可追溯）。带 `--verify-refs` 时 exit 3，四处命中**全部在 §3.1 审核者的现场记录里**（`zoom.ts:33` / `ImageZoom.tsx:142` / `host-guards.ts:22` / `main.tsx:10` 是简写，不带目录）；那一段是审核者写的、owner 不改别人的段落，已在第 2 轮复审请求里请它把四处简写补成全路径。owner 自己的引用都是全路径，去掉 §3 简写后该检查通过。
+闸门：`check-alignment.ps1 .docs/tasks/zoom-input.md` → exit 0（✓ 引用完整：7 条要求全部可追溯）。带 `--verify-refs` 时第一轮曾 exit 3：命中来自第 1 轮 §3.1 与本节早先那句话里的简写路径（只写文件名与行号、不带目录）。§3.1 已由审核者在第 2 轮补成全路径，本节这句也改掉了。重跑仍 exit 3，但命中已只剩 §3.2 的 F8 条目——它原文引用了本节旧句里的四个简写反引号 token（审核者的段落，owner 不改）。验证：把本文件复制到 `.dsh-tmp/zoom-input/review/doc-norefs2.md`、只删掉 §3.2 那四个旧 token → `✓ 引用目标都存在` exit 0；原文 → exit 3。已把「请在第 3 轮顺手删掉那四个引用」写进复审请求。
 
 
 ---
 
+### 4.2 第 2 轮（回应 §3.2）
+
+| F | 改了什么 | 钉住它的测试 | 变异证据 |
+|---|---|---|---|
+| F1(P1) 第 4 条验收未闭合 | **未改判定方式**（§1.7 第 4 条是用户拍板过的，owner 无权更动）。这是设备阻塞：`emulator-5556` 现在归 theme-contrast，我没抢。两条出路都已报 lead —— ① 交接后我跑同一串命令补 `visualViewport.scale` 与截图；② 由用户明确接受「第 4 条未达成」写进 §5。在拿到其中一条之前，这条保持「没法验」 | — | — |
+| F8(P2) `--verify-refs` exit 3 | 改掉 §4.1 闸门段里那句简写；§3.1 的四处简写已由审核者自己补成全路径。现在剩余命中只剩 §3.2 的 F8 条目——它原文引用了本文件旧句里的四个简写 token，是审核者的段落，owner 不改；已在复审请求里请它第 3 轮删掉那四个引用 | — | 复现：本文件复制到 `.dsh-tmp/zoom-input/review/doc-norefs2.md`、只删 §3.2 那四个旧 token → `✓ 引用目标都存在` exit 0；原文 exit 3 |
+| F9(P2) §2.8 第 6 行数字陈旧 | 「38 文件 274 条」改成「39 文件 275 条」 | — | 与 `npm test` 末行一致 |
+| F10(P3) overlay 期望值口径 | §2.3 改成「**main 上** overlay 门禁表第 1 行（lead 在 main 的 `3df96ce` 修正为 35/257；本 worktree 里还是旧值 `Tests 13 passed (13)`，合并时以 main 为准）」，并请 lead 更新 overlay | — | `Select-String .docs/subagent-overlay.md -Pattern '前端单测'` → 本 worktree 确为旧值 |
 ## §5 收尾
 
 <!-- lead 写。 -->
