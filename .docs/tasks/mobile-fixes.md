@@ -530,7 +530,7 @@ Row 111 的新措辞没有覆盖「已展开」这一档：代码里 `src/compon
 4. 松手回弹时抽屉与取景区走同一条 220ms 曲线，不再先缩一下。
 
 - 裁定记录：块框 1px（样张同步改、`DESIGN.lock` 重算为 `a23ebe26…`、守卫白名单不放宽）；`spec.md` 110/111/177 三行按实现改述；「已展开」档保留。
-- **过程事故**：`0effa38` 那笔提交把 `src/App.tsx` 的 6 行 F2 修复一起退了（owner `git add -A` 未察觉），回归用例 `drawer-drag.test.tsx:52` 由绿转红后被 owner 发现，`f43d3a9` 恢复。lead 核过 `git diff 3bfdb6b..HEAD -- src/` 为空，净影响为零。机制查清了：第 1 轮审核者做变异是**原地改**生产代码再用 `git checkout` 还原，变异还留在工作区时 owner 为提交 §0 用了 `git add -A`，把变异一并提交；第 2 轮审核者已改成「先备份到 `.dsh-tmp/reviewer-mobile/` 再还原」。lead 提议「审核者用独立副本」，用户 19:3x 裁定**不采纳**（第 3 项「不」），保持现状。
+- **过程事故**：`0effa38` 那笔提交把 `src/App.tsx` 的 6 行 F2 修复一起退了，回归用例 `drawer-drag.test.tsx:52` 由绿转红后被 owner 发现，`f43d3a9` 恢复；lead 核过 `git diff 3bfdb6b..HEAD -- src/` 为空，净影响为零。机制：审核者当时正在本 worktree 里**原地跑变异**（删那 6 行），owner 在它还原之前同时执行了提交（`git add -A`），把变异一并收进去。这违反项目规矩「禁止多个 agent 在同一支 worktree 或分支上**同时**工作」——违规点是**同时**；责任在 lead，派审核者时没有确保 owner 完全停手。
 - 遗留（不在本支修）：
   1. 拖动的每一帧都走一次 React 状态，整棵 App 重算布局并重渲染结果列表——演示 14 行没问题，真机几百行时可能掉帧（§2.5 第 6 条如实记录）。
   2. 写死 px 守卫的 `SIZE_PROPS` 不含 `border` / `borderWidth`，数字写法的边框宽度拦不住。
