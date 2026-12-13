@@ -317,9 +317,9 @@ $ git status --porcelain                                 # 提交后应为空
 | 3 | 图片渲染高 == 按 contain 适配「图片区高 − 32」的值（≤1px）；到封顶点后不再变大 | 6 次读数图片都是 **328×148**；样张图 3264×1472，`scale = min((360−32)/3264, (208−32)/1472, 1) = 0.1005` ⇒ 328×148 ✓；封顶后仍是 328×148（宽度先到上限，没有再放大） | 达成 |
 | 4 | 快速下拉且抽屉高 ≥ 导入面板高 + 1px 的采样点上，[图片区底边, 抽屉顶边] 区间内 `elementFromPoint` 命中元素不得是导入面板及其子元素；该子集 ≥ 12 次采样 | `fast`：12 次 `touchMove`（每次 10px），页内同帧采样得 24 个点，抽屉高 512→392 全程 ≥ 370，其中 12 个点有缝（10.00px）、12 个点无缝；**12 个有缝点命中全是 `base-pad < base < content < app`**，0 次命中 `import-*`；截图 `device-portrait-fastdrag.png` | 达成 |
 | 5 | 横屏 800×360：右栏底边 ≤ 视口高；导入页签内容超高时 `import-slot` 可滚动，滚到底后提示行底边 ≤ 视口高；横竖两个方向都 `documentElement.scrollWidth == innerWidth` | `landscape`：视口 800×360、`colBottom 360`（= 视口底）；`slotClientH 252 < slotScrollH 369`、`overflowY: auto`；提示行滚动前底边 475.83、`scrollTop = 117` 后 **358.83 ≤ 360**；`scrollW 800 == innerW 800`。竖屏：`innerWidth 360 == scrollWidth 360`（`probe` 的 viewport 读数）。截图 `device-landscape-import.png` | 达成 |
-| 6 | 已批样张不退化：竖屏选择器 / 竖屏结果 / 横屏结果三帧，实现截图与设计件渲染图逐帧对照无明显差异 | 看图助手表见 §2.4：第 2、3 组（结果帧）全部一致；第 1 组的三处差异都是「线框遗留（顶栏 53）」或「spec 明确不按样张（虚框 300×200）」或「文案折行导致面板高不同」，无本支引入的布局变化 |
+| 6 | 已批样张不退化：竖屏选择器 / 竖屏结果 / 横屏结果三帧，实现截图与设计件渲染图逐帧对照无明显差异 | 看图助手表见 §2.4：第 2、3 组（结果帧）全部一致；第 1 组的三处差异都是「线框遗留（顶栏 53）」或「spec 明确不按样张（虚框 300×200）」或「文案折行导致面板高不同」，无本支引入的布局变化 | 达成 |
 
-**更正（2026-12-13T22:0x，回应审核 F1）**：第 4 条当时报的是「12 次 × 10px」，比 §1.7 拍板的判定方式「8 次 × 30px」细一档；两种位移都实测过，结论一致，拍板口径的读数补在这里 —— 真机 8 次 `touchMove` × 30px：有效采样（实时抽屉高 ≥ 面板高 + 1px = 370）10 个（5 个位置 × 2 次采样），其中 4 个有缝 30.00px，`elementFromPoint` 4/4 命中 `base-pad < base < content < app`，**0 次命中 `import-*`**；抽屉高降到 362（< 369）之后才开始命中 `import-rerun` —— 这正是「抽屉高 < 选图区高 才露出来」的预期边界。两种位移的读数与截图都在 `.dsh-tmp/stage-geometry/evidence/`（`device-portrait-fastdrag.png` / `device-fast30.png`）。 达成 |
+**更正（2026-12-13T22:0x，回应审核 F1）**：第 4 条当时报的是「12 次 × 10px」，比 §1.7 拍板的判定方式「8 次 × 30px」细一档；两种位移都实测过，结论一致，拍板口径的读数补在这里 —— 真机 8 次 `touchMove` × 30px：有效采样（实时抽屉高 ≥ 面板高 + 1px = 370）10 个（5 个位置 × 2 次采样），其中 4 个有缝 30.00px，`elementFromPoint` 4/4 命中 `base-pad < base < content < app`，**0 次命中 `import-*`**；抽屉高降到 362（< 369）之后才开始命中 `import-rerun` —— 这正是「抽屉高 < 选图区高 才露出来」的预期边界。两种位移的读数与截图都在 `.dsh-tmp/stage-geometry/evidence/`（`device-portrait-fastdrag.png` / `device-fast30.png`）。
 
 ---
 
