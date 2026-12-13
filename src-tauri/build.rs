@@ -1,4 +1,8 @@
-//! 构建脚本：Tauri 代码生成 + 把模型压成 zstd 缩小二进制。
+//! 构建脚本：Tauri 代码生成 + 模型体积清单。
+//!
+//! 模型字节不再进二进制：它们作为应用资源随包分发（见 `tauri.conf.json` 的
+//! `bundle.resources`），这里只记下每个模型解压后应有的字节数，供运行期判断
+//! 盘上那份是否可用。
 
 use std::path::{Path, PathBuf};
 
@@ -11,21 +15,26 @@ const MODELS: [&str; 5] = [
     "resources/models/pp_ocrv6_tiny/rec.onnx",
 ];
 
-fn pack_models() {
+/// 写「文件名 字节数」清单，格式与 `models::expected_size` 的查法对应。
+fn write_manifest() {
     println!("cargo:rerun-if-changed=resources/models");
     let out = PathBuf::from(std::env::var("OUT_DIR").expect("OUT_DIR"));
     let mut manifest = String::new();
 
     for rel in MODELS {
         let src = Path::new(rel);
-        // 用「目录_文件名」区分两档模型
-        let dir_name = src.parent().and_then(|p| p.file_name()).expect("目录名").to_string_lossy().to_string();
+        // 用「目录_文件」区分两档模型
+        let dir_name = src
+            .parent()
+            .and_then(|p| p.file_name())
+            .expect("目录名")
+            .to_string_lossy()
+            .to_string();
         let name = format!("{dir_name}_{}", src.file_name().expect("文件名").to_string_lossy());
-        let data = std::fs::read(src).unwrap_or_else(|e| panic!("读模型 {rel} 失败：{e}"));
-        let packed =
-            zstd::encode_all(data.as_slice(), 19).unwrap_or_else(|e| panic!("压缩 {rel} 失败：{e}"));
-        std::fs::write(out.join(format!("{name}.zst")), packed).expect("写压缩模型");
-        manifest.push_str(&format!("{name} {}\n", data.len()));
+        let size = std::fs::metadata(src)
+            .unwrap_or_else(|e| panic!("读模型 {rel} 大小失败：{e}"))
+            .len();
+        manifest.push_str(&format!("{name} {size}\n"));
         println!("cargo:rerun-if-changed={rel}");
     }
 
@@ -33,6 +42,6 @@ fn pack_models() {
 }
 
 fn main() {
-    pack_models();
+    write_manifest();
     tauri_build::build();
 }

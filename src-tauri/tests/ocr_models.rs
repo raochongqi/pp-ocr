@@ -2,7 +2,12 @@
 
 use std::path::PathBuf;
 
-use ocr_tauri_lib::models::{ModelKind, ensure_bundled, locate};
+use ocr_tauri_lib::models::{ModelKind, ModelSource, ensure_bundled, locate};
+
+/// 模型字节的来源：仓库里那份随包分发的资源目录。
+fn source_dir() -> ModelSource {
+    ModelSource::Dir(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("resources/models"))
+}
 
 /// 测试用的模型落盘目录，放在构建目录里，不污染工作区。
 fn scratch() -> PathBuf {
@@ -14,7 +19,7 @@ fn scratch() -> PathBuf {
 #[test]
 fn ensure_bundled_writes_three_files() {
     let dir = scratch();
-    let files = ensure_bundled(&dir, ModelKind::Tiny).expect("落盘模型");
+    let files = ensure_bundled(&dir, ModelKind::Tiny, &source_dir()).expect("落盘模型");
     assert!(files.det.exists(), "缺 det.onnx");
     assert!(files.rec.exists(), "缺 rec.onnx");
     assert!(files.dict.exists(), "缺 dict.bin");
@@ -23,16 +28,16 @@ fn ensure_bundled_writes_three_files() {
 #[test]
 fn ensure_bundled_is_idempotent() {
     let dir = scratch();
-    let first = ensure_bundled(&dir, ModelKind::Tiny).expect("首次落盘");
+    let first = ensure_bundled(&dir, ModelKind::Tiny, &source_dir()).expect("首次落盘");
     let size = std::fs::metadata(&first.rec).expect("读大小").len();
-    let second = ensure_bundled(&dir, ModelKind::Tiny).expect("再次落盘");
+    let second = ensure_bundled(&dir, ModelKind::Tiny, &source_dir()).expect("再次落盘");
     assert_eq!(size, std::fs::metadata(&second.rec).expect("读大小").len());
 }
 
 #[test]
 fn locate_finds_models_after_bundling() {
     let dir = scratch();
-    ensure_bundled(&dir, ModelKind::Tiny).expect("落盘模型");
+    ensure_bundled(&dir, ModelKind::Tiny, &source_dir()).expect("落盘模型");
     let files = locate(ModelKind::Tiny, Some(&dir)).expect("定位模型");
     assert!(files.det.exists() && files.rec.exists() && files.dict.exists());
 }
@@ -41,7 +46,7 @@ fn locate_finds_models_after_bundling() {
 #[test]
 fn dict_has_no_leading_blank_line() {
     let dir = scratch();
-    let files = ensure_bundled(&dir, ModelKind::Tiny).expect("落盘模型");
+    let files = ensure_bundled(&dir, ModelKind::Tiny, &source_dir()).expect("落盘模型");
     let bytes = std::fs::read(&files.dict).expect("读字典");
     assert!(bytes.first() != Some(&b'\r') && bytes.first() != Some(&b'\n'), "字典行首多了空行");
 }
@@ -49,7 +54,7 @@ fn dict_has_no_leading_blank_line() {
 #[test]
 fn dict_has_enough_entries() {
     let dir = scratch();
-    let files = ensure_bundled(&dir, ModelKind::Tiny).expect("落盘模型");
+    let files = ensure_bundled(&dir, ModelKind::Tiny, &source_dir()).expect("落盘模型");
     let text = std::fs::read_to_string(&files.dict).expect("读字典");
     let count = text.lines().count();
     assert!(count > 6000, "字典条目过少：{count}");
@@ -59,7 +64,7 @@ fn dict_has_enough_entries() {
 #[test]
 fn small_model_bundles_too() {
     let dir = scratch();
-    let files = ensure_bundled(&dir, ModelKind::Small).expect("落盘标准档");
+    let files = ensure_bundled(&dir, ModelKind::Small, &source_dir()).expect("落盘标准档");
     assert!(files.det.exists() && files.rec.exists() && files.dict.exists());
     assert!(files.rec.to_string_lossy().contains("pp_ocrv6_small"));
 }
@@ -88,7 +93,7 @@ fn ocr_sample_contains_expected_text() {
     let expect = std::env::var("PPOCR_EXPECT").unwrap_or_else(|_| "通知".to_string());
     let dir = scratch();
     let rgb = image::open(&sample).expect("读图片").to_rgb8();
-    let state = ocr_tauri_lib::ocr::OcrState::default();
+    let state = ocr_tauri_lib::ocr::OcrState::with_source(source_dir());
     let out = state.recognize(ModelKind::Tiny, Some(&dir), &rgb).expect("识别");
     let text: String = out.lines.iter().map(|l| l.text.as_str()).collect();
     if std::env::var("PPOCR_DUMP").is_ok() {

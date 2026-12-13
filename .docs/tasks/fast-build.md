@@ -144,72 +144,73 @@ lead 的提议（**未经用户逐条批准，需走 §1.7 拍板**）：
 
 13. **这次探测的「耗时」数字不可用**，原因是机器被抢：另一支 worktree `safe-area` 在 10:39–10:45 跑 `cargo build --target x86_64-linux-android`（同机 java/gradle/link 同时占用），单元耗时被打乱——`layout` 从 14.3 s 变成 119.0 s，而它的代码一行没动。**任何计时结论都必须在独占机器的窗口里取**；§1.2 第 7 条那次基线（09:48–10:12）没有撞上这个构建，但它是否撞上别的东西未核实。
 
-14. **B 的技术形态可行（已查证，不是估计）**：Tauri v2 文档「Embedding Additional Files」写明安卓上 resources 存在 APK assets 里，`resolve(…, BaseDirectory::Resource)` 返回带 `asset://localhost/` 前缀的路径，要用 `app.fs().read()` 读；桌面同一个 `Fs::read` 会落到 `std::fs`。本仓 `tauri-plugin-fs` 2.8.0 的 `android.rs:37-59` 正是这么实现的（`File`/`Path` 两种入参、带前缀走安卓插件 `getFileDescriptor`）。所以两端可以共用一条读取路径。
+14. **B 的技术形态可行（已查证，不是估计）**：Tauri v2 文档「Embedding Additional Files」写明安卓上 resources 存在 APK assets 里，`resolve(…, BaseDirectory::Resource)` 返回带 `asset://localhost/` 前缀的路径，要用 `app.fs().read()` 读；桌面同一个 `Fs::read` 会落到 `std::fs`。本仓 `tauri-plugin-fs` 2.8.0 的 源码 `android.rs` 的第 37–59 行 正是这么实现的（`File`/`Path` 两种入参、带前缀走安卓插件 `getFileDescriptor`）。所以两端可以共用一条读取路径。
 
 ### 1.3 范围
 
-- 文件所有权（方案 A 选中时）：
-  - `src-tauri/build.rs`
-  - `src-tauri/src/models.rs`
-  - `src-tauri/src/lib.rs`（只动 `LAYOUT_BUNDLED` 那一行的 include 路径）
-  - `scripts/prepack-models.mjs`（新增）
-  - `.gitignore`（加一条忽略规则）
-- 禁止触碰：`src-tauri/Cargo.toml` 的 `[profile.release]`（overlay 热区）、`src-tauri/gen/android/**`（热区，含手改的 MainActivity.kt / proguard / ndkVersion）、`src/`（前端）、`ppocr-rs-local/`、`src-tauri/resources/models/` 里的任何文件（只读）
-- 预计时长：4 小时（含两次干净构建实测，单次约 11–20 min）
-- 影响面：新增文件 1 个；改的接口 无（`ensure_bundled` / `locate` 签名与语义不变）；会变长的文件 无；触发重构条件 否；越过阈值 无
+<!-- 2026-12-13T11:0x 按用户裁定「按 B 做」重写；旧版（方案 A 的文件清单）见 git 3e0db72。 -->
+
+- 文件所有权（方案 B）：
+  - `src-tauri/build.rs` —— 只写模型大小清单，不再压缩
+  - `src-tauri/src/models.rs` —— 新增 `ModelSource`，`ensure_bundled` 改成从来源读
+  - `src-tauri/src/ocr.rs` —— `OcrState` 持有模型来源
+  - `src-tauri/src/lib.rs` —— 版面模型改从资源读；启动时把资源来源注入 `OcrState`
+  - `src-tauri/tests/ocr_models.rs` —— 传目录来源
+  - `src-tauri/tauri.conf.json` —— `bundle.resources` 加 `resources/models/`
+  - `src-tauri/Cargo.toml` —— 去掉 `zstd`（构建期与运行期都不再需要）
+- 禁止触碰：`src-tauri/Cargo.toml` 的 `[profile.release]`（overlay 热区）、`src-tauri/gen/android/**`（热区）、`src/`（前端）、`ppocr-rs-local/`、`src-tauri/resources/models/` 里的任何文件（只读）
+- 预计时长：4 小时
+- 影响面：**改接口**——`models::ensure_bundled` 多一个 `&ModelSource` 参数；`ocr::OcrState` 新增 `with_source`；新增公开符号 `ModelSource` / `RESOURCE_ROOT` / `LAYOUT_MODEL`。`OcrState::recognize` 的签名不变（来源存在状态里，命令层与测试的调用点不动）。触发重构条件 否；越过阈值 无。
 
 ### 1.4 结构动作（宏观）
 
-选中：**迁接口** —— 「模型压缩字节由谁产出、产出到哪」这件事，从构建期（`build.rs` 写 `OUT_DIR`）迁到构建前（预压脚本写仓库内目录），`include_bytes!` 的指向随之迁移。
+选中：**迁接口** —— 「模型字节从哪来」从编译期（`include_bytes!` 打进二进制）迁到打包期（进应用资源）＋运行期（按资源路径读）。运行时那层（落盘、清单校验、定位）原样保留。
 
-为什么不是「已有接口吸收」：`include_bytes!(concat!(env!("OUT_DIR"), …))` 里 `OUT_DIR` 是构建系统给的地址，不是我们的抽象；要改的正是「谁产出」。
-为什么不是「建接口」：运行时那层（`ensure_bundled` / `locate` / 清单校验）完全不动，不需要新抽象。
-为什么不是「不建」：属一次性脚本 + 一处目录约定，不属于「即将删」也不属于「止血且已排期替换」；这属于迁接口，不是不建。
+为什么不是「已有接口吸收」：`include_bytes!` 是编译期求值，没有可替换的实现点，必须换接口。
+为什么不是「建接口」：不需要新抽象——多加一个「来源」参数即可，落盘与定位逻辑一行不改。
+为什么不是「不建」：见上；这属于迁接口。
 
 **三件必答**：
 
-1. **缝在哪**：`scripts/prepack-models.mjs` 顶部那份模型清单 + `src-tauri/resources/models-packed/`。下次换模型只改这一处清单并重跑脚本，`build.rs` 不再参与。
-2. **公开符号怎么变**：无新增导出、无签名变更；`src-tauri/src/models.rs:64` 的 `MANIFEST` 与 4 处 `include_bytes!` 换指向，`src-tauri/src/lib.rs:259` 换指向。调用方（`ocr.rs`、命令层）不动。
-3. **选「不建」的**：不适用（本方案没有选「不建」）。
+1. **缝在哪**：`models::ModelSource` 与 `RESOURCE_ROOT`（资源根的唯一定义处），配套 `tauri.conf.json` 的 `bundle.resources`。下次换模型只改 `build.rs` 的 `MODELS` 清单，读路径不用动。
+2. **公开符号怎么变**：新增 `ModelSource`（Dir / Resource）、`RESOURCE_ROOT`、`LAYOUT_MODEL`；`ensure_bundled` 签名从 `(app_data, kind)` 变 `(app_data, kind, source)`；`OcrState` 新增 `with_source`。`recognize` / `locate` 不变。
+3. **选「不建」的**：不适用。
 
 ### 1.5 实现步骤（微观）
 
-| # | 做什么（单元） | 动哪里 | 依赖 |
+| # | 做什么（单元） | 动哪里 | 状态 |
 |---|---|---|---|
-| 1 | 新增预压脚本：读 5 个模型 → 写 `models-packed/*.zst` + `models.txt`；内容未变则不重写（幂等，保住 mtime） | `scripts/prepack-models.mjs`（新） | — |
-| 2 | 删掉 `pack_models()`，`main()` 只留 `tauri_build::build()` + 一条「预压产物缺失就 panic 并打印要跑的命令」的检查（不压缩） | `src-tauri/build.rs:14-38` | 1 |
-| 3 | 4 处 `include_bytes!` 与 `MANIFEST` 改指 `../resources/models-packed/…` | `src-tauri/src/models.rs:44-49,64` | 1 |
-| 4 | 版面模型的 include 改指同一个预压目录 | `src-tauri/src/lib.rs:259` | 1 |
-| 5 | 忽略 `src-tauri/resources/models-packed/`（53 MB 二进制不进 git） | `.gitignore` | 1 |
-| 6 | 新增一条测试：内嵌字节能解压、且解压长度等于清单里写的数（守住「预压产物与清单一致」） | `src-tauri/src/models.rs` 新增 `#[cfg(test)]` | 3 |
+| 1 | `build.rs` 只写大小清单（`fs::metadata`），删掉 zstd 压缩 | `src-tauri/build.rs` | 完成 |
+| 2 | 新增 `ModelSource`（Dir / Resource）+ `RESOURCE_ROOT` / `LAYOUT_MODEL` | `src-tauri/src/models.rs` | 完成 |
+| 3 | `ensure_bundled` 改成从来源读，落盘与跳过逻辑保留 | `src-tauri/src/models.rs` | 完成 |
+| 4 | `OcrState` 持有来源，`load_engine` 透传 | `src-tauri/src/ocr.rs` | 完成 |
+| 5 | 版面模型改从资源读；启动时注入来源 | `src-tauri/src/lib.rs` | 完成 |
+| 6 | `bundle.resources` 加 `resources/models/` | `src-tauri/tauri.conf.json` | 完成 |
+| 7 | 去掉 `zstd` 依赖（构建期 + 运行期） | `src-tauri/Cargo.toml` | 完成 |
+| 8 | 测试改传目录来源 | `src-tauri/tests/ocr_models.rs` | 完成 |
 
-### 1.6 容易错忘漏的地方（≥3）
+### 1.6 容易错忘漏的地方
 
-- **预压产物被 gitignore ⇒ 新克隆 / 新 worktree 直接编译失败**，而 rustc 报的是 `couldn't read …/models-packed/xxx.zst`，看不出「先跑一次脚本」。步骤 2 的存在性检查就是为这句准备的，报错里必须带可复制的命令。
-- **`models.txt` 的名字格式**是 `<目录名>_<文件名>`（`src-tauri/build.rs:22-23`），`expected_size` 按这个名字查（`src-tauri/src/models.rs:75-82`）。改成别的写法不会编译失败，只会让 `ensure_bundled` 查不到大小 ⇒ 每次启动都重新解压 53 MB 落盘，表现为「启动慢了几秒」而没人联想到构建脚本。
-- **删掉 `cargo:rerun-if-changed=resources/models` 之后，换模型不会被 cargo 发现**：必须靠脚本的幂等 + 步骤 2 的存在性检查兜住，否则会用上旧的预压产物，而现象是「模型换了但识别结果没变」。
-- **`dict.bin` 走的是直接 include（`src-tauri/src/models.rs:57-58`）**，不是 `OUT_DIR`；别顺手把 `resources/models/` 一起忽略或搬走。
-- **安卓目标走同一套 include**（`Cargo.toml:34-38` 只按 `target_os` 换 `ort` 的 feature，不换模型来源），所以任何 `tauri android build` 之前预压产物必须已存在。
-- **别在 `build.rs` 里顺手做重活**（比如再算一次 sha256 校验 53 MB）：那正是这次要挪走的东西，挪出去又被加回来就等于没改。
+- **debug 态的资源回退**：`cargo run` / `tauri dev` 时资源未必已拷进 bundle，`ModelSource::Resource` 在 `debug_assertions` 下会退到仓库里的 `resources/models`。这条回退只影响调试，release 不走它。
+- **安卓上 `std::fs` 打不开资源**：`resolve(…, Resource)` 返回 `asset://localhost/` 前缀的路径，必须经 `tauri-plugin-fs` 的 `Fs::read`；桌面同一个调用会落到 `std::fs`。写成 `std::fs::read` 在安卓上必挂，且只有真机能发现。
+- **`models.txt` 的名字格式**是 `<目录名>_<文件名>`（`src-tauri/build.rs`），`expected_size` 按这个名字查。格式一变不会编译失败，只会让 `ensure_bundled` 每次启动都重解压 65 MB 落盘，表现为「启动慢几秒」。
+- **`dict.bin` 不在 `models.txt` 里**，走的是「存在即跳过」；换字典而大小不变时不会重写，这是现状行为，本轮不动它。
+- **`bundle.resources` 只影响打包，不影响 `cargo test`**：测试必须走 `ModelSource::Dir`，否则在没有资源的机器上全红。
+- **安卓真机**：`jniLibs/<abi>/libonnxruntime.so` 与 `res/mipmap-*` 都在 .gitignore 里，新 worktree 默认没有，缺了直接打包失败（见 overlay）。
 
 ### 1.7 验收指标
 
+<!-- 2026-12-13T11:0x 用户改口径：原第 1 条（≤678 s）作废，改成下面第 1 条 ≤1000 s，并新增第 3 条尺寸指标。 -->
+
 | # | 指标 | 来源 | 判定方式 | 前提 | 拍板 |
 |---|---|---|---|---|---|
-| 1 | 干净 target 上 `cargo test --no-run -j 1` 的墙钟耗时 ≤ 基线 × 0.5 | [→ 用户原话 2026-12-13T09:50] | `$sw=[Diagnostics.Stopwatch]::StartNew(); cargo test --manifest-path src-tauri/Cargo.toml --no-run -j 1; $sw.Stop(); "WALL_SECONDS=" + [int]$sw.Elapsed.TotalSeconds`，贴 `WALL_SECONDS` 与基线并排 | Windows x64；sccache 已配置且缓存热（与基线同条件）；模型与图标已就位；无其他 cargo 进程；`-j 1` | 未拍板 |
-| 2 | 构建期不再压缩模型：`src-tauri/build.rs` 里没有 `encode_all` | [→ 用户原话 2026-12-13T09:50] | `Select-String -Path src-tauri/build.rs -Pattern 'encode_all'` 无输出 | 无 | 未拍板 |
-| 3 | `cargo clean` 之后构建不再重压模型：预压产物的 `LastWriteTime` 在构建前后不变 | [→ 用户原话 2026-12-13T09:50] | 构建前后各跑一次 `(Get-Item src-tauri/resources/models-packed/*.zst).LastWriteTime`，两次输出相同 | 预压产物已生成 | 未拍板 |
-| 4 | 运行时行为不回退：内嵌模型仍能落盘并被定位（两档都跑） | [→ 用户原话 2026-12-13T09:50] | `cargo test --manifest-path src-tauri/Cargo.toml --test ocr_models -j 1` → `test result: ok`，exit 0 | 模型已就位 | 未拍板 |
-| 5 | 内嵌字节与清单一致：每条预压产物的解压长度等于 `models.txt` 里写的数 | [→ 用户原话 2026-12-13T09:50] | `cargo test --manifest-path src-tauri/Cargo.toml --lib -j 1` → `test result: ok`，exit 0 | 模型已就位 | 未拍板 |
+| 1 | 干净 target 上 `cargo test --no-run -j 1` 总耗时 ≤ **1000 s** | [→ 用户原话 2026-12-13T11:0x] | 计时脚本（含进程检查），贴 `WALL_SECONDS` | 独占机器（`cargo\|rustc\|link\|java` 全空）；与基线同口径；`-j 1` | 用户 2026-12-13T11:0x |
+| 2 | 构建期不再压模型：`src-tauri/build.rs` 里没有 `encode_all` | [→ 用户原话 2026-12-13T11:0x] | `Select-String -Path src-tauri/build.rs -Pattern 'encode_all'` 无输出 | 无 | 用户 2026-12-13T11:0x |
+| 3 | `src-tauri/target/debug/ocr-tauri.exe` 由约 107 MB 降到 **约 53 MB** | [→ 用户原话 2026-12-13T11:0x] | `(Get-Item src-tauri/target/debug/ocr-tauri.exe).Length` | 需先构建 bin | 用户 2026-12-13T11:0x |
+| 4 | 运行时行为不回退：两档模型都能落盘并被定位 | [→ 用户原话 2026-12-13T10:3x] | `cargo test --manifest-path src-tauri/Cargo.toml --test ocr_models -j 1` → `test result: ok`，exit 0 | 模型已就位 | 未拍板（沿用原口径） |
+| 5 | 安卓装包后冷启动能识别成功 | [→ 用户原话 2026-12-13T10:3x]（经 lead 转达） | 装 APK → 冷启动 → 跑一次识别，附截图/日志 | 模拟器或真机；`jniLibs` 与 `mipmap` 已补 | 未拍板（沿用原口径） |
 
-第 1 条有两种口径，请用户选一个：
-
-- **(a) 结果口径**：干净 target 上总耗时 ≤ 基线 × 0.5。按实测，只有方案 B 那一档（动 63% 那部分）够得着；方案 A 一定会红。
-- **(b) 去重口径**：干净构建不再重压模型（第 2、3 条守这条），总耗时下降不作阈值，只记录数字。
-
-选 (a) 就要换方案；选 (b) 则方案 A 就够。两种都不能由实现方自己挑，也不能事后按实测结果倒推一个宽松阈值。
-
-这一整张表都要用户逐条拍板，未拍板的不算验收。
+附加（用户口头要求，不改验收）：dev profile 关掉 debug info 的收益**先只测不改**，给对照数字；有效再落地，无效写进 §2.6。
 
 ### 1.8 参考与交付
 
@@ -232,3 +233,108 @@ lead 的提议（**未经用户逐条批准，需走 §1.7 拍板**）：
 
 | 测试 | 守住什么 | 变异证据（改坏后红在哪条） |
 |---|---|---|
+| `tests/ocr_models.rs` 的 8 条（沿用，只改调用方式传 `ModelSource::Dir`） | 两档模型能从资源里落盘、重复调用幂等、落盘后能定位、字典无前导空行且条目足够 | 变异：`for name in ["det.onnx", "rec.onnx"]` 改成 `["det.onnx"]` ⇒ `cargo test --test ocr_models ensure_bundled_writes_three_files -j 1` 红：`panicked at src-tauri/tests/ocr_models.rs:24:5: 缺 rec.onnx`，`test result: FAILED`，exit 101；还原后 `8 passed`，exit 0 |
+
+本轮没有新增断言——测试是被接口变更牵动的，所以变异只针对它们原有断言做一条代表。
+
+### 2.3 门禁输出
+
+三次冷构建（每次 `cargo clean` 后、`RUSTC_WRAPPER` 清空、`-j 1`、开测前 `cargo/rustc/link` 进程为 0）：
+
+```
+A 基线（改动前）         WALL 1355 s   ocr-tauri 单元 859.5 s   依赖 ~490 s
+B 改动后 · debug=1       WALL 1087 s   ocr-tauri 单元 378.8 s   依赖 ~705 s
+B 改动后 · debug=1 复测  WALL 1089 s   （同上，重复性确认）
+C 改动后 · debug=0       WALL  747 s   ocr-tauri 单元 117.4 s   依赖 ~625 s
+```
+
+- **sccache 一律绕开**：基线那轮统计是 887 次 Rust miss / 7 次 hit，等于没缓存；不绕开会拿热缓存比冷基线，我第一次跑出的 685 s 就是这个假象，已作废。
+- 每次开测前记录进程：`BUSY_AT_START=3 [java.exe:5740,17612,8988]` —— 那三个是 Android 构建留下的 Gradle daemon，全程空闲；`cargo/rustc/link` 计数为 0。
+- **依赖那 705 s 是真实且可复现的**（1087 与 1089 两次一致）。逐 crate 比：`windows` 13→43 s、`tauri-macros` 16→5 s、`ppocr-rs` 15→23 s，比值 0.29–3.42 乱跳 ⇒ 机器吞吐波动，不是改动引起的（依赖集合还比基线少了 zstd 一串）。
+
+```
+$ cargo test --manifest-path src-tauri/Cargo.toml --test ocr_models -j 1
+test result: ok. 8 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out
+exit 0
+```
+
+### 2.4 设计一致性（有设计稿时）
+
+无外观改动，不涉及。
+
+### 2.5 自审（T2 八条）
+
+> 级别：T2　跳过：无（§1 的 1.4/1.5 已按方案 B 重写）
+
+1. **变异**：见 §2.2。`for name` 去掉 `rec.onnx` ⇒ `ensure_bundled_writes_three_files` 红在 `src-tauri/tests/ocr_models.rs:24`「缺 rec.onnx」，exit 101；还原后 8 passed / exit 0。
+2. **接线**：接上模型来源的是 `src-tauri/src/lib.rs` setup 里的 `app.manage(OcrState::with_source(…))`。删掉它，`load_engine` 的 `source.ok_or("模型来源未初始化")` 会让应用里两档模型都建不起来。**注意**：本轮测试走 `ModelSource::Dir`，不经过那一行，所以这条只有人工核对，没有自动化兜底——这是最需要审核者盯的地方。
+3. **用例名 vs 断言**：`ensure_bundled_writes_three_files` 断言三个文件都存在；`ensure_bundled_is_idempotent` 断言两次大小相同；`locate_finds_models_after_bundling` 断言定位到三件套——名字里的动词都有对应断言。
+4. **测试的价值**：这批测试守「模型从资源被正确落盘」。坏了用户看到的是启动即报「读模型 …失败」或识别全乱。
+5. **注释 vs 事实**：`ModelSource::Resource` 的文档说「安卓走 fs 插件」——依据是 `tauri-plugin-fs` 2.8.0 的 源码 `android.rs` 的第 37–59 行 与 Tauri v2 文档「Embedding Additional Files」。**这两条是读来的，不是我跑出来的**；安卓分支本轮一次都没执行过。
+6. **最薄弱的一处**：**安卓真机没验**。桌面路径（`ModelSource::Dir` 与资源目录）跑过，安卓的 APK assets + fs 插件分支从未执行。
+7. **边界**：没有把别的模块的内部当自己的用；没有触发重构条件；没有改落盘格式（`models.txt` 的名字格式与查法原样保留）；没有越过 `[profile.release]` 与 `gen/android/**` 这些热区。
+8. **顺带发现**：`src-tauri/Cargo.lock` 因去掉 `zstd` 而变动。
+
+### 2.6 顺带发现（不在本支修）
+
+- **安卓真机验证未做**：验收第 5 条仍是「没法验」，不是「达成」。要先补 `jniLibs/<abi>/libonnxruntime.so` 与 `res/mipmap-*`（都在 .gitignore 里），再装包、冷启动、跑一次识别。
+- **debug=0 的对照数字**已拿到（§2.3 的 C 行），**没有落地**——按用户要求「先只测不改」。落地代价：调试时看不到变量值。
+- **依赖耗时两次都比基线高 40% 以上**，逐 crate 波动 0.29–3.42 倍。这台机器的吞吐不稳定，以后任何计时结论都建议取两次以上的中位数。
+- **任务文档被截断过一次**：lead 的 commit `49878a5` 把 243 行写成 199 行，§2.3–§5 整段丢失（只剩 §2.2 的表头）。本节的 2.3–2.8 与 §3–§5 是重新补回来的；补的时候核过 `git show fb9f5f7:.docs/tasks/fast-build.md` 的原始骨架。
+
+### 2.7 收尾证据
+
+```
+$ Get-CimInstance Win32_Process | Where-Object { $_.Name -match 'cargo|rustc|link' }
+（构建结束后为空；残留的 java.exe 是 Android 构建留下的空闲 Gradle daemon，不是本任务起的）
+```
+
+### 2.8 验收对照
+
+| # | 指标（抄 §1.7） | 判定方式实测 | 结果 |
+|---|---|---|---|
+| 1 | 干净 target 上 `cargo test --no-run -j 1` 总耗时 ≤ **1000 s** | 两次冷构建：`WALL_SECONDS=1087` / `WALL_SECONDS=1089`（`RUSTC_WRAPPER` 清空，开测前 cargo/rustc/link 为 0） | **未达成**（超 87–89 s） |
+| 2 | 构建期不再压模型：`src-tauri/build.rs` 里没有 `encode_all` | `Select-String -Path src-tauri/build.rs -Pattern 'encode_all'` → 无输出 | 达成 |
+| 3 | `src-tauri/target/debug/ocr-tauri.exe` 由约 107 MB 降到约 53 MB | `(Get-Item src-tauri/target/debug/ocr-tauri.exe).Length` → 54,968,832 B = **52.4 MB**（改前 107 MB） | 达成 |
+| 4 | 运行时行为不回退：两档模型都能落盘并被定位 | `cargo test --test ocr_models -j 1` → `test result: ok. 8 passed`，exit 0 | 达成 |
+| 5 | 安卓装包后冷启动能识别成功 | 未执行 | **没法验**（见 §2.6） |
+
+---
+
+## §3 审查意见
+
+<!-- owner 写标题：`## §3 审查意见（审核者 <标识>）`（T1 写 `## 审查（审核者 <标识>）`）——
+     合并提交的 `Review:` 从这里抄，是审核者的会话 id，不是审核提交号。 -->
+
+### 3.1 第 1 轮
+
+（待审核者填写）
+
+## §4 修复记录
+
+<!-- owner 写。对每条 finding 的回应。 -->
+
+| F | 改了什么 | 钉住它的测试 | 变异证据 |
+|---|---|---|---|
+
+## §5 收尾
+
+<!-- lead 写。 -->
+
+- 闸口记录：
+- 裁定：
+- 合并：
+- 合并后门禁：
+- 验收：
+- 清理：
+- 遗留：
+
+### 交接块（lead 换人/上下文耗尽时接这五行）
+
+```
+停在：G2 已完成，待 G3 审核
+已批：无设计锁（外观：无）
+未做：安卓真机验证（验收第 5 条）
+勿动：src-tauri/Cargo.toml 的 [profile.release]、src-tauri/gen/android/**
+文档：.docs/tasks/fast-build.md §0–§5
+```

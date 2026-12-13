@@ -152,6 +152,8 @@ pub struct OcrState {
     status: Mutex<EngineStatus>,
     /// 加载串行化：同一时间只建一个引擎，免两次解压互相覆盖
     loading: Mutex<()>,
+    /// 模型字节来源；应用启动时注入资源来源，测试注入目录
+    source: Mutex<Option<models::ModelSource>>,
 }
 
 impl Default for OcrState {
@@ -160,7 +162,29 @@ impl Default for OcrState {
             engine: Mutex::new(None),
             status: Mutex::new(EngineStatus::new()),
             loading: Mutex::new(()),
+            source: Mutex::new(None),
         }
+    }
+}
+
+impl OcrState {
+    /**
+     * 指定模型字节的来源。
+     *
+     * @param source 应用资源（运行期）或目录（测试）
+     * @returns 建好来源的状态
+     */
+    pub fn with_source(source: models::ModelSource) -> Self {
+        let state = Self::default();
+        if let Ok(mut guard) = state.source.lock() {
+            *guard = Some(source);
+        }
+        state
+    }
+
+    /// 取一份来源副本；没注入过时为 None。
+    fn source_snapshot(&self) -> Option<models::ModelSource> {
+        self.source.lock().ok().and_then(|guard| guard.clone())
     }
 }
 
@@ -171,16 +195,22 @@ impl Default for OcrState {
  * 切换模型到底慢在哪一步，看日志就够，不用猜。
  *
  * @param kind 模型档位
- * @param app_data 应用数据目录，模型缺失时会先落盘内置的模型
+ * @param app_data 应用数据目录，模型缺失时会先落盘随包分发的模型
+ * @param source 模型字节来源
  * @returns 可用的引擎
  */
-fn load_engine(kind: ModelKind, app_data: Option<&std::path::Path>) -> Result<Engine, String> {
+fn load_engine(
+    kind: ModelKind,
+    app_data: Option<&std::path::Path>,
+    source: Option<&models::ModelSource>,
+) -> Result<Engine, String> {
     let started = Instant::now();
 
     let mut saved = Duration::ZERO;
     if let Some(dir) = app_data {
+        let source = source.ok_or("模型来源未初始化")?;
         let step = Instant::now();
-        models::ensure_bundled(dir, kind)?;
+        models::ensure_bundled(dir, kind, source)?;
         saved = step.elapsed();
     }
 
@@ -300,7 +330,7 @@ impl OcrState {
                 Err(_) => return Err("模型状态锁已损坏".to_string()),
             };
 
-            match load_engine(kind, app_data) {
+            match load_engine(kind, app_data, self.source_snapshot().as_ref()) {
                 Ok(engine) => {
                     let current = self.status.lock().ok().map(|status| status.generation);
                     match current {

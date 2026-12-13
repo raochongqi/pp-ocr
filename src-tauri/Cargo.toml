@@ -10,11 +10,9 @@ name = "ocr_tauri_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [build-dependencies]
-zstd = "0.13"
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
-zstd = "0.13"
 tauri = { version = "2", features = [] }
 tauri-plugin-dialog = "2"
 tauri-plugin-fs = "2"
