@@ -182,7 +182,7 @@ worktree：`F:/programing/ocr2_wt/safe-area`
 | `src/components/TopBar.test.tsx` 导航条在左侧 / 两侧为 0 | 左内边距对称、没有系统栏时回到 20 | 同一条变异只打右侧；左侧与 0 情形由这两条守住（改 20 这个常量会同时红） |
 | `src/components/SettingsPopover.test.tsx` 横屏三键右偏移 | 浮层 `right = 48+12 = 60px` | `right` 改回 `theme.spacing(1.5)` → `FAIL … 横屏三键：右侧系统栏 48 时浮层右偏移… AssertionError: expected '12px' to be '60px'` |
 | `src/components/CameraView.test.tsx` 底部条按 insets 让位 | `padding-bottom 48 / left 22 / right 70` | `pb` 改回 `0px` → `FAIL … 底部条按 insets 让位… AssertionError: expected '0px' to be '48px'` |
-| `src/components/CameraView.test.tsx` 四角标记 | 左上 58/42、右下 26/154 | 变异待补跑（依赖事故，见 2.6） |
+| `src/components/CameraView.test.tsx` 四角标记 | 左上 58/42、右下 26/154 | 四角改回 `theme.spacing(…)` → `FAIL … 四角标记按 insets 收进安全区… AssertionError: expected '18px' to be '58px'` |
 | `src/integration/layout.test.tsx:45` 横屏三键 | 端到端接线（App → 顶栏 → padding） | App 那两个 prop 改成 0 → `FAIL … 横屏三键… AssertionError: expected '20px' to be '68px'`（两条同时红） |
 | `src/integration/layout.test.tsx` 横屏反向 | 左侧对称接线 | 同上一条变异不影响它，它守的是反向那侧 |
 | `src/integration/layout.test.tsx:67`（旧用例补断言） | insets 越界时左右也回 20 | 让位判断若改成采信原始回包 → 这条红 |
@@ -191,13 +191,13 @@ worktree：`F:/programing/ocr2_wt/safe-area`
 
 ```
 $ npx vitest run src/components/TopBar.test.tsx src/components/SettingsPopover.test.tsx src/components/CameraView.test.tsx src/integration/layout.test.tsx
+ ✓ src/components/CameraView.test.tsx (7 tests)
  ✓ src/components/TopBar.test.tsx (11 tests)
- ✓ src/components/CameraView.test.tsx (6 tests)
  ✓ src/components/SettingsPopover.test.tsx (7 tests)
  ✓ src/integration/layout.test.tsx (11 tests)
  Test Files  4 passed (4)
-      Tests  35 passed (35)
-exit 0        # 2026-12-13T10:53，依赖被清空前的最后一次绿跑
+      Tests  36 passed (36)
+exit 0        # 2026-12-13T12:15，依赖恢复后补跑（含四角用例）
 
 $ npx tsc --noEmit
 （无输出）
@@ -223,7 +223,7 @@ $ node .dsh-tmp/safe-area/check-safe-area.mjs --surface camera
 exit 0
 ```
 
-待补：`CameraView.test.tsx` 新增的四角用例和它对应的变异还没跑（2026-12-13T11:02 起主仓 `node_modules` 被清空，见 2.6），依赖恢复后补跑并回填 §2.2 / §2.8。
+依赖事故期间的补跑已回填：2026-12-13T12:15 的 `Tests 36 passed (36)` 覆盖了四角用例；四条实跑变异之外，四角那条的变异也在依赖恢复后补跑（见 §2.2）。
 
 ### 2.4 设计一致性
 
@@ -238,7 +238,7 @@ exit 0
 
 > 级别：T2　跳过：无（外观按「无」处理，用户已批）
 
-1. **变异**：4 条实跑并复原（顶栏 `pr`→20、浮层 `right`→12、相机 `pb`→0、App 接线→0），失败断言原文见 §2.2。四角用例的变异待补跑。
+1. **变异**：5 条实跑并复原（顶栏 `pr`→20、浮层 `right`→12、相机 `pb`→0、App 接线→0、四角→`theme.spacing`），失败断言原文见 §2.2。
 2. **接线**：`src/App.tsx:661` 是这条功能的唯一接缝；把它改成 0，`src/integration/layout.test.tsx` 的两条横屏用例同时红（已实测）。
 3. **用例名 vs 断言**：五个新用例名字里的数字（68 / 60 / 48·22·70 / 58·42·26·154 / 20）都能在断言里找到对应；没有「验证正确」式的空名。
 4. **测试的价值**：顶栏内边距坏了 → 横屏主题按钮落进导航条（用户附图 1 那个样子）；浮层偏移坏了 → 设置浮层和「完成」被导航条压；相机底部条坏了 → 快门 / 关闭被压；接线断了 → 三处一起坏。去掉任一条用例，对应故障在 jsdom 里就没人看得见。
@@ -271,10 +271,10 @@ $ Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -match 'vitest|a
 |---|---|---|---|
 | 1 | 四种组合 + 横屏反向下，顶栏内每个带文字或 aria-label 的元素外接框都不与系统栏矩形相交 | `node .dsh-tmp/safe-area/check-safe-area.mjs --surface main` → `5/5 combos PASS`，exit 0 | 达成 |
 | 2 | 四组合 + 横屏反向下内容容器 `padding-*` 与系统栏一致、顶栏内边距 = 上边距 / 左边距+20 / 右边距+20（±1px） | 同一脚本的让位量断言 → `5/5 combos PASS`，exit 0 | 达成 |
-| 3 | insets 为 0 或越界时，顶栏内边距回到 20px | `npx vitest run`（四个测试文件）→ `Tests  35 passed (35)`，exit 0（10:53）；四角用例的补跑待依赖恢复 | 未达成（等复核） |
+| 3 | insets 为 0 或越界时，顶栏内边距回到 20px | `npx vitest run`（四个测试文件）→ `Tests  36 passed (36)`，exit 0（2026-12-13T12:15） | 达成 |
 | 4 | 设置浮层展开态与相机取景态：控件外接框不与系统栏矩形相交 | `--surface settings` → `5/5 combos PASS`；`--surface camera` → `5/5 combos PASS`；exit 0 | 达成 |
 
-结果口径：第 3 条现在只能算「未达成」——最后一条用例还没在最终代码上跑过；依赖恢复后补跑，绿了改成「达成」再报「待用户验收」。
+四条全部达成（设备侧 2026-12-13T10:47–10:53，单测 12:15）。补充证据见 §2.4 的截图清单。
 
 ---
 
