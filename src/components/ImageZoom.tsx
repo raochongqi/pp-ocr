@@ -37,6 +37,8 @@ export function ImageZoom(props: ImageZoomProps) {
   const pinchRef = useRef<{ distance: number; from: ZoomView } | null>(null);
   /** 单指拖动上一次的指针位置 */
   const panRef = useRef<{ x: number; y: number } | null>(null);
+  /** 鼠标拖动上一次的指针位置（桌面端；null = 没在拖） */
+  const mouseRef = useRef<{ x: number; y: number } | null>(null);
   /** 本次手势累计位移（判「这是拖动还是点击」） */
   const movedRef = useRef(0);
   /** 这一轮 click 要不要吞掉 */
@@ -68,6 +70,16 @@ export function ImageZoom(props: ImageZoomProps) {
     /** 两指距离；完全重合时给 1，避免除以 0 */
     const spanOf = (a: globalThis.Touch, b: globalThis.Touch) =>
       Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY) || 1;
+    /**
+     * 两个入口共用的平移步进：手指拖动与鼠标拖动都走这里，边界规则只有一份。
+     *
+     * @param dx 本次水平位移（CSS px，正 = 向右拖）
+     * @param dy 本次垂直位移
+     */
+    const panStep = (dx: number, dy: number) => {
+      movedRef.current += Math.abs(dx) + Math.abs(dy);
+      setView((prev) => panBy({ view: prev, dx, dy, content, viewport }));
+    };
 
     const onStart = (event: TouchEvent) => {
       movedRef.current = 0;
@@ -101,8 +113,7 @@ export function ImageZoom(props: ImageZoomProps) {
       const dx = touch.clientX - last.x;
       const dy = touch.clientY - last.y;
       panRef.current = { x: touch.clientX, y: touch.clientY };
-      movedRef.current += Math.abs(dx) + Math.abs(dy);
-      setView((prev) => panBy({ view: prev, dx, dy, content, viewport }));
+      panStep(dx, dy);
     };
 
     const onEnd = (event: TouchEvent) => {
@@ -120,17 +131,49 @@ export function ImageZoom(props: ImageZoomProps) {
       setView((prev) => zoomAround({ view: prev, nextScale, anchor, content, viewport }));
     };
 
+    /** 鼠标按下：只有在放大态才开始拖，1× 时拖动无动作 */
+    const onMouseDown = (event: MouseEvent) => {
+      if (event.button !== 0 || viewRef.current.scale <= ZOOM_MIN) return;
+      // 不取消默认行为的话，拖图片会变成拖选页面文字
+      if (event.cancelable) event.preventDefault();
+      mouseRef.current = { x: event.clientX, y: event.clientY };
+      movedRef.current = 0;
+    };
+
+    const onMouseMove = (event: MouseEvent) => {
+      const last = mouseRef.current;
+      if (!last) return;
+      const dx = event.clientX - last.x;
+      const dy = event.clientY - last.y;
+      mouseRef.current = { x: event.clientX, y: event.clientY };
+      panStep(dx, dy);
+    };
+
+    /** 松手（可能落在取景区外）就结束拖动；拖过阈值后吞掉随之而来的 click */
+    const onMouseUp = () => {
+      if (!mouseRef.current) return;
+      mouseRef.current = null;
+      swallowRef.current = movedRef.current > CLICK_SLOP;
+    };
+
     el.addEventListener("touchstart", onStart, { passive: true });
     el.addEventListener("touchmove", onMove, { passive: false });
     el.addEventListener("touchend", onEnd);
     el.addEventListener("touchcancel", onEnd);
     el.addEventListener("wheel", onWheel, { passive: false });
+    el.addEventListener("mousedown", onMouseDown);
+    // 移动与松手挂到 document：拖到取景区外也不会断手
+    document.addEventListener("mousemove", onMouseMove);
+    document.addEventListener("mouseup", onMouseUp);
     return () => {
       el.removeEventListener("touchstart", onStart);
       el.removeEventListener("touchmove", onMove);
       el.removeEventListener("touchend", onEnd);
       el.removeEventListener("touchcancel", onEnd);
       el.removeEventListener("wheel", onWheel);
+      el.removeEventListener("mousedown", onMouseDown);
+      document.removeEventListener("mousemove", onMouseMove);
+      document.removeEventListener("mouseup", onMouseUp);
     };
   }, [props.contentW, props.contentH, props.viewportW, props.viewportH]);
 

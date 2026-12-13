@@ -103,3 +103,56 @@ describe("取景区手势缩放", () => {
     expect(offsetOf(inner).x).toBe(-50);
   });
 });
+/** 鼠标拖动：按下 → 连走若干步 → 松手（松手在 document 上，模拟拖出取景区） */
+const drag = (el: HTMLElement, from: { x: number; y: number }, to: { x: number; y: number }, steps = 4) => {
+  fireEvent.mouseDown(el, { button: 0, clientX: from.x, clientY: from.y });
+  for (let i = 1; i <= steps; i++) {
+    fireEvent.mouseMove(document, {
+      clientX: Math.round(from.x + ((to.x - from.x) * i) / steps),
+      clientY: Math.round(from.y + ((to.y - from.y) * i) / steps),
+    });
+  }
+  fireEvent.mouseUp(document, { clientX: to.x, clientY: to.y });
+};
+
+describe("桌面鼠标拖动平移", () => {
+  it("1× 时按住左键拖动无动作（图片正好适配取景区）", () => {
+    const inner = setup();
+    drag(screen.getByTestId("zoom"), { x: 60, y: 50 }, { x: 20, y: 20 });
+    expect(offsetOf(inner)).toEqual({ x: 0, y: 0 });
+  });
+
+  it("放大后按住左键拖动，位移与拖动距离一致", () => {
+    const inner = setup();
+    pinch(screen.getByTestId("zoom"));
+    const before = offsetOf(inner);
+    drag(screen.getByTestId("zoom"), { x: 50, y: 50 }, { x: 30, y: 40 });
+    const after = offsetOf(inner);
+    expect(after.x).toBe(before.x - 20);
+    expect(after.y).toBe(before.y - 10);
+  });
+
+  it("拖到边界外停住，不会把图片拖出取景区留白", () => {
+    const inner = setup();
+    pinch(screen.getByTestId("zoom"));
+    // 图 200×100 放大 2.5× → 500×250，取景区 100×100 → 左右半幅 (500−100)/2 = 200
+    drag(screen.getByTestId("zoom"), { x: 90, y: 50 }, { x: 590, y: 50 });
+    expect(offsetOf(inner).x).toBe(200);
+  });
+
+  it("鼠标拖动过的松手不再当作点击，原地点击仍然生效", async () => {
+    const onClick = vi.fn();
+    setup({ onClick });
+    const root = screen.getByTestId("zoom");
+    const content = screen.getByTestId("content");
+    await userEvent.click(content);
+    expect(onClick).toHaveBeenCalledTimes(1);
+
+    // 用滚轮放大（捏合会顺带把「本次手势不是点击」的标记置上，那样就分不清是拖动的功劳还是捏合的）
+    fireEvent.wheel(root, { deltaY: -240, clientX: 50, clientY: 50 });
+    expect(scaleOf(screen.getByTestId("zoom-inner"))).toBeGreaterThan(1);
+    drag(root, { x: 60, y: 50 }, { x: 20, y: 30 });
+    fireEvent.click(content);
+    expect(onClick).toHaveBeenCalledTimes(1);
+  });
+});
