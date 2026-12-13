@@ -111,6 +111,7 @@ depends: 同目录 wire.css（线框样式，被 mock.html 引用但不单独锁
 - **横屏设置浮层不溢出**：同视口 settings rect 56…230.03（高 174），在视口内 —— 不是本条的缺陷，不在改动范围。
 - **门禁基线（改前）**：`npm test` → `Test Files 35 passed (35) / Tests 257 passed (257)`，exit 0；`npx tsc --noEmit` → 无输出，exit 0。
 - **分支基线**：HEAD `ba669f0`（§1 第一版），merge-base main = `f7ab7b3`。
+- **垫层方案的静态验证（用户 2026-12-13T20:58 的方案）**：`.dsh-tmp/stage-geometry/spacer-check.html` + `spacer-check.mjs`，360×800 的列 flex（图片区固定高 / 垫层 `flex: 1; min-height: 0` / 选图区高 368.81 + 1px 边框）：图片区 218.66 → 垫层 163.55 → 选图区顶边 430.2；图片区 300 → 垫层 82.2 → 选图区顶边仍是 430.2；图片区 383.19（封顶点）→ 垫层 0 → 选图区顶边 431.19。即选图区贴底、全程不动，垫层吸收图片区的变化，封顶点垫层正好归零。
 - **设计锁**：`.docs/design/ui-design-spec/mock.html` 的 sha256 = `1fd9dd36a9ceff61a7a8358b6ddb16f4005278574dd350dd1855b5b5cb21a5c1`，与同目录 `DESIGN.lock` 一致（`Get-FileHash` 实测）。
 
 ### 1.3 范围
