@@ -73,14 +73,14 @@ npm run tauri android build -- --target aarch64
 | 项 | 分支 / HEAD | 状态 | 卡在哪 / 下一步 |
 |---|---|---|---|
 | 在飞 `fast-build` | `task/fast-build` `dfecffe` | 尺寸 107→52.4 MB、构建期不再压模型、运行时 8 passed：3 条达成 | 墙钟 1087–1089 s，未达 1000 s 口径；`debug=0` 对照 747 s 但调试看不到变量，**等用户裁定是否落地**；安卓真机未验（worktree 缺 mipmap 与 arm64 `libonnxruntime.so`） |
-| 在飞 `safe-area` | `task/safe-area` `f925215` | §2.8 四条全达成，设备侧 {三键,手势}×{竖,横} 三组 5/5 全 PASS | 等 `reviewer-safearea@2026-12-13T12:20` 判定 |
-| 在飞 `rotation-layout` | `task/rotation-layout` `59fc7e8` | 第 1 轮 P1×2/P2×2/P3×2 已修 | 复审进行中 |
+| `safe-area` | **已合并** `ef1a985` | 4/4 达成；审核 2 轮「可合并」 | 合并后在主干实测 15/15 组合 PASS（见下方 14:03 记录） |
+| `rotation-layout` | **已合并** `c1533d5` | 5/5 达成；第 2 轮「可合并」 | 已与 `safe-area` 交叉验证：转 4 次回竖屏 PASS |
 | Q-02 测试 | — | 部分交付 | `mui-rewrite` 已交前端集成测试（33 文件 220 条）；后端覆盖率门槛、「所有可见操作」清单口径**待用户定** |
 | Q-03 其它 bug | — | 未开工 | 用户「之后再说」，尚无清单 |
 | Q-04 图标 | — | **已合并** `e9ec5db` | 遗留：macOS 未验；方形图被圆蒙版时四角越界 ≈2.4%；16 px「A」内孔消失（用户已接受） |
 | Q-06 全路径 e2e | — | 未开工，依赖已解除 | `mui-rewrite` 已合并，可开工；需先定「所有可见操作」清单 |
 | Q-07 启动闪退 | — | **已合并** `dbfa773` | 遗留：全量 `cargo test` 未跑完（rustc 自身崩）；上游 `tauri#15671` 修好后回正解、去掉「返回即杀进程」 |
-| Q-08 多设备布局 | — | 已并入 `mui-rewrite` | 剩余工作正是上面在飞的两支 |
+| Q-08 多设备布局 | — | 已并入 `mui-rewrite`，剩的两支均已合并 | 无 |
 
 ### Q-01 重做 UI 设计稿（已合并，2026-12-12）
 
@@ -260,3 +260,19 @@ emulator-5556 上 {三键,手势}×{竖,横} 四种组合 + 反向，主界面 5
 审核者报的「4 次全量 1 次整片红」在主干连跑三次未复现，记偶发。
 **遗留（合并顺序相关）**：`rotation-layout` 与 `safe-area` 都改 `src/App.tsx` 与 `src/integration/layout.test.tsx`。本支设备数字（顶栏 72、内容高 1160、取景 887）量在没有 `safe-area` 的几何上，`safe-area` 合并后要在新几何上重跑一次本支验收。
 另：本支文档曾有重复的 `## §0 原始材料`（G0 建档时模板未填、直接在后面追加），已在 §5 提交里删掉占位块。`safe-area`、`fast-build` 两支同样要处理。
+
+## 2026-12-13T14:0x safe-area 已合并（第二次尝试）
+
+用户原话：「合并」。分支 `task/safe-area` 合并为 `ef1a985`（`--no-ff`），`Review: reviewer-safearea@2026-12-13T12:20+08:00`。
+
+**第一次合并被守卫拦下**：13:24 合进来后主干 `npm test` 红在 `src/lib/style-guard.test.ts`（设计稿 §5.9 写死 px 守卫），三处命中全在注释里（`= 18px` / `= 106px` / `= 20px`）。按规程 `git revert -m 1`（`2e81a66`），主干回绿；owner 没改白名单，把让位量折成 `theme.spacing(2.5 + 宽度/MU)` 的等价写法，五个组件的断言值一条未改。
+
+**分支形状**：主干做过 revert，相对 merge base 本支的测试「看起来没改过」，普通 merge 会按「删除优先」吞掉 10 条用例。owner 把内容重放到 `main` 之上（`3225a64` + `7180de3`，原分支留 tag `backup-safearea` = `dbf7ffb`），再按 `--no-ff` 合。
+
+主干门禁：`tsc` 0 / `npm test` 34 文件 **247 条** ×2 / `npm run build` 0 / `playwright` 2 passed / `cargo test -j 1` 全 target ok。
+
+**交叉验证（主干实测）**：`x86_64` debug universal APK 372.3 MB（构建 587 s）装 `emulator-5556`：
+- 连转 4 次回竖屏：`PASS entries_in_view=3/3 panel_bottom=867 viewport_bottom=915`；同一个探针在不含 `rotation-layout` 修复的旧包上是 `FAIL panel_bottom=1140`。
+- `check-safe-area` 的 main / settings / camera 三面各 `5/5 combos PASS`，共 15/15。
+
+遗留：无阻塞项。旁证一条：`gestural-landscape` 下 `import-hint` 元素盒子边缘伸进手势条带，但截图里文字在安全区之上、且不可点，不入本轮范围。
