@@ -35,10 +35,6 @@ export type TopBarProps = {
   contentH: number;
   /** 系统状态栏压住的高度：顶栏自己吸收，底色一直画到屏幕边 */
   topInset: number;
-  /** 系统导航栏压住内容的宽度（横屏时可能出现在左 / 右）：顶栏内容按它让位，底色仍通栏 */
-  leftInset: number;
-  /** 右侧系统栏宽度，语义同上 */
-  rightInset: number;
   onToggleTheme: () => void;
   onOpenSettings: () => void;
 };
@@ -65,9 +61,7 @@ export function TopBar(props: TopBarProps) {
           // 总高 = 内容高 + 系统栏上边距（box-sizing 是 border-box，所以两个一起写进 min-height）
           minHeight: `${props.contentH + props.topInset}px !important`,
           pt: `${props.topInset}px`,
-          // 左右让位：系统栏宽 + 原有 2.5μ = 20px 内边距。底色不缩，只收内容
-          pl: `${props.leftInset + 20}px`,
-          pr: `${props.rightInset + 20}px`,
+          px: 2.5,
           "& > *:not(:last-of-type)": { mr: 1.25 },
           position: "relative",
           overflow: "hidden",

@@ -7,7 +7,6 @@ import { renderWithTheme } from "../test/render";
 /** 默认 props */
 const popover = (over: Partial<Parameters<typeof SettingsPopover>[0]> = {}) => ({
   open: true,
-  rightInset: 0,
   model: "tiny" as const,
   layoutOn: true,
   onModel: vi.fn(),
@@ -27,16 +26,6 @@ describe("SettingsPopover", () => {
   it("关闭时不渲染内容", () => {
     renderWithTheme(<SettingsPopover {...popover({ open: false })} />);
     expect(screen.queryByRole("dialog", { name: "设置" })).toBeNull();
-  });
-
-  it("横屏三键：右侧系统栏 48 时浮层右偏移 = 48 + 12，不会被导航条压住", () => {
-    renderWithTheme(<SettingsPopover {...popover({ rightInset: 48 })} />);
-    expect(getComputedStyle(screen.getByTestId("settings")).right).toBe("60px");
-  });
-
-  it("没有右侧系统栏时右偏移回到 12", () => {
-    renderWithTheme(<SettingsPopover {...popover({ rightInset: 0 })} />);
-    expect(getComputedStyle(screen.getByTestId("settings")).right).toBe("12px");
   });
 
   it("「完成」关掉浮层", async () => {

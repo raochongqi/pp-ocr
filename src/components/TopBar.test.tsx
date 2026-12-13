@@ -12,8 +12,6 @@ const bar = (over: Partial<Parameters<typeof TopBar>[0]> = {}) => ({
   dark: false,
   contentH: 48,
   topInset: 24,
-  leftInset: 0,
-  rightInset: 0,
   onToggleTheme: vi.fn(),
   onOpenSettings: vi.fn(),
   ...over,
@@ -30,27 +28,6 @@ describe("TopBar", () => {
   it("横屏内容高 40：总高 64（没有系统栏时就是 40）", () => {
     renderWithTheme(<TopBar {...bar({ contentH: 40, topInset: 0 })} />);
     expect(getComputedStyle(screen.getByTestId("topbar-toolbar")).minHeight).toBe("40px");
-  });
-
-  it("横屏三键：右侧系统栏 48 时，内容右内边距 = 48 + 20，左侧仍是 20", () => {
-    renderWithTheme(<TopBar {...bar({ contentH: 40, rightInset: 48 })} />);
-    const toolbar = screen.getByTestId("topbar-toolbar");
-    expect(getComputedStyle(toolbar).paddingRight).toBe("68px");
-    expect(getComputedStyle(toolbar).paddingLeft).toBe("20px");
-  });
-
-  it("导航条在左侧时左内边距 = 48 + 20，右侧回到 20", () => {
-    renderWithTheme(<TopBar {...bar({ contentH: 40, leftInset: 48 })} />);
-    const toolbar = screen.getByTestId("topbar-toolbar");
-    expect(getComputedStyle(toolbar).paddingLeft).toBe("68px");
-    expect(getComputedStyle(toolbar).paddingRight).toBe("20px");
-  });
-
-  it("两侧 insets 都是 0（浏览器 / 手势导航横屏）时左右都回到 20", () => {
-    renderWithTheme(<TopBar {...bar({ contentH: 40, leftInset: 0, rightInset: 0 })} />);
-    const toolbar = screen.getByTestId("topbar-toolbar");
-    expect(getComputedStyle(toolbar).paddingLeft).toBe("20px");
-    expect(getComputedStyle(toolbar).paddingRight).toBe("20px");
   });
 
   it("顶栏底色与状态栏同源：浅色取 primary，深色取页面底色", () => {

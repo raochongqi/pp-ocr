@@ -11,8 +11,6 @@ import type { ModelKind } from "../ipc";
 /** 设置浮层（设计稿 §2.10） */
 export type SettingsPopoverProps = {
   open: boolean;
-  /** 右侧系统栏宽度（横屏时导航条可能在这一侧）：浮层按它左移，避免被压住 */
-  rightInset: number;
   model: ModelKind;
   layoutOn: boolean;
   onModel: (model: ModelKind) => void;
@@ -35,7 +33,7 @@ export function SettingsPopover(props: SettingsPopoverProps) {
         data-testid="settings"
         role="dialog"
         aria-label="设置"
-        sx={(theme) => ({ position: "absolute", top: theme.spacing(7), right: `${props.rightInset + 12}px`, width: theme.spacing(36), overflow: "hidden" })}
+        sx={(theme) => ({ position: "absolute", top: theme.spacing(7), right: theme.spacing(1.5), width: theme.spacing(36), overflow: "hidden" })}
       >
         <Box sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", px: 1.75, height: (theme) => theme.spacing(5) }}>
           <Typography variant="subtitle2">设置</Typography>
