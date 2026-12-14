@@ -429,8 +429,9 @@ impl OcrState {
 /**
  * 把内核返回的文字块整理成界面的行：归一化坐标 → 阅读顺序 → 从 1 编号。
  *
- * 三步绑在一个函数里，是为了让「排序」不可能被漏掉：`recognize` 只能从这里拿 `lines`，
- * 少调一次是编译不过，而不是静默按框顺序出结果（行序是用户唯一看得见的产物）。
+ * 三步绑在一个函数里是为了只有一个装配点：排序、编号不会再是 `recognize` 里一行可以被
+ * 默默删掉的裸语句。真正的兜底是测试而不是编译器——把 `recognize` 的调用换成空表照样能
+ * 编译，只有 `识别整条链会把文字块整理成行` 会红（它需要 `resources/models`，缺件时跳过）。
  *
  * @param blocks 内核输出；角点少于 4 个的块丢弃（无法归一化）
  * @param width 原图宽（像素）
@@ -683,9 +684,12 @@ mod tests {
     #[test]
     fn 识别整条链会把文字块整理成行() {
         let root = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("resources/models");
-        let det = root.join(ModelKind::Tiny.dir_name()).join("det.onnx");
-        if !det.exists() {
-            eprintln!("跳过：没有 resources/models/pp_ocrv6_tiny（模型不进 git）");
+        let dir = root.join(ModelKind::Tiny.dir_name());
+        // 三件缺一就没法跑：只查 det.onnx 的话，缺 rec/dict 时会在 recognize 里 panic，
+        // 而那是「环境缺件」不是本支坏了，同样按跳过处理
+        let complete = ["det.onnx", "rec.onnx", "dict.bin"].iter().all(|n| dir.join(n).exists());
+        if !complete {
+            eprintln!("跳过：resources/models/{} 不齐（模型不进 git）", ModelKind::Tiny.dir_name());
             return;
         }
         let work = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("target/test-models/wiring");
