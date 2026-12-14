@@ -18,6 +18,8 @@ export type ResultListProps = {
   copied: number;
   expanded: Set<number>;
   onToggle: (lineId: number) => void;
+  /** 整段切换：段落勾选框一次交出一段的行 id */
+  onToggleGroup: (lineIds: number[]) => void;
   onCopy: (lineId: number) => void;
   onToggleExpand: (order: number) => void;
 };
@@ -60,6 +62,7 @@ export function ResultList(props: ResultListProps) {
               instant={instant}
               onToggleExpand={() => props.onToggleExpand(group.region.order)}
               onToggle={props.onToggle}
+              onToggleGroup={props.onToggleGroup}
               onCopy={props.onCopy}
             />
           ))

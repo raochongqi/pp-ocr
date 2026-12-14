@@ -208,7 +208,9 @@ export function Stage(props: StageProps) {
                           height: `${b.h * 100}%`,
                           pointerEvents: "auto",
                           cursor: "pointer",
-                          border: on ? 2 : 1,
+                          // 线宽一律 1px（用户 2026-12-13T23:5x「红框改为1px，2px遮挡比较严重」）：
+                          // 选中态靠 error.main 与浅底分辨，不再靠加粗，与 spec §5.9 的「细线 1 个物理像素级」一致
+                          border: 1,
                           borderColor: on ? "error.main" : "primary.light",
                           bgcolor: on ? "action.selected" : "transparent",
                           transition: "background 120ms ease-out, border-color 120ms ease-out",

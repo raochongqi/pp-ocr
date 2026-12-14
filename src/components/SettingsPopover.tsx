@@ -16,13 +16,16 @@ export type SettingsPopoverProps = {
   rightInset: number;
   model: ModelKind;
   layoutOn: boolean;
+  /** 复制时去掉行与行之间的换行（用户 2026-12-13T23:56 第 4 条），默认勾上 */
+  stripLineBreaks: boolean;
   onModel: (model: ModelKind) => void;
   onLayout: (on: boolean) => void;
+  onStripLineBreaks: (on: boolean) => void;
   onClose: () => void;
 };
 
 /**
- * 设置浮层：识别模型段控与版面识别开关。
+ * 设置浮层：识别模型段控、版面识别开关、移除末尾换行符开关。
  *
  * 打开期间底层可见但不接受点击（Modal 的遮罩负责），点遮罩 / 点「完成」/按 Esc
  * 都能关；与相机层互斥由 App 维持。
@@ -82,6 +85,17 @@ export function SettingsPopover(props: SettingsPopoverProps) {
             data-testid="settings-layout"
             checked={props.layoutOn}
             onChange={(event) => props.onLayout(event.target.checked)}
+          />
+        </Box>
+        <Box sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", px: 1.75, py: 1.375, borderTop: 1, borderColor: "divider", "& > *:not(:last-of-type)": { mr: 2 } }}>
+          <Box>
+            <Typography variant="body2">移除末尾换行符</Typography>
+          </Box>
+          <Switch
+            slotProps={{ input: { "aria-label": "移除末尾换行符" } }}
+            data-testid="settings-strip-breaks"
+            checked={props.stripLineBreaks}
+            onChange={(event) => props.onStripLineBreaks(event.target.checked)}
           />
         </Box>
       </Paper>

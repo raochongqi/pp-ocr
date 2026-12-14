@@ -24,6 +24,7 @@ const list = (over: Partial<Parameters<typeof ResultList>[0]> = {}) => ({
   copied: -1,
   expanded: new Set<number>(),
   onToggle: vi.fn(),
+  onToggleGroup: vi.fn(),
   onCopy: vi.fn(),
   onToggleExpand: vi.fn(),
   ...over,

@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { getBackend, renderApp, resetBackend, setEnv } from "./helpers";
+import { ANDROID_UA, getBackend, renderApp, resetBackend, setEnv } from "./helpers";
 import { DEMO_LINES } from "../data";
 
 const user = () => userEvent.setup();
@@ -59,10 +59,25 @@ describe("结果区（§2.5 / §2.6 / §2.15）", () => {
     expect(rows().some((box) => box.checked)).toBe(false);
   });
 
-  it("全选后复制全部，剪贴板拿到 14 行", async () => {
+  it("全选后复制全部：14 行都进剪贴板（默认段内相连、段间一个换行）", async () => {
     const click = user();
     await openResult(click);
     await click.click(screen.getByRole("checkbox", { name: "全选" }));
+    await click.click(screen.getByTestId("btn-copy-all"));
+    await waitFor(() => expect(getBackend().writeClipboard).toHaveBeenCalledTimes(1));
+    const payload: string = getBackend().writeClipboard.mock.calls[0][0];
+    expect(payload.split("\n")).toHaveLength(2);
+    expect(payload).toBe(
+      DEMO_LINES.slice(0, 2).map((l) => l.text).join("") + "\n" + DEMO_LINES.slice(2).map((l) => l.text).join(""),
+    );
+  });
+
+  it("关掉「移除末尾换行符」后复制全部：每行之间都是换行（旧行为）", async () => {
+    const click = user();
+    await openResult(click);
+    await click.click(screen.getByTestId("btn-settings"));
+    await click.click(screen.getByRole("switch", { name: "移除末尾换行符" }));
+    await click.click(screen.getByTestId("btn-settings-done"));
     await click.click(screen.getByTestId("btn-copy-all"));
     await waitFor(() => expect(getBackend().writeClipboard).toHaveBeenCalledTimes(1));
     expect(getBackend().writeClipboard.mock.calls[0][0].split("\n")).toHaveLength(14);
@@ -105,9 +120,17 @@ describe("结果区（§2.5 / §2.6 / §2.15）", () => {
     expect(getComputedStyle(list).overflowX).toBe("hidden");
   });
 
-  it("结果正文可选中，界面其它文字不可选（§2.8）", async () => {
+  it("界面文字一律不可选：body 上是 user-select none（用户 2026-12-13T23:56 第 5 条）", async () => {
     const click = user();
     await openResult(click);
+    expect(getComputedStyle(document.body).userSelect).toBe("none");
+    expect(getComputedStyle(document.body).webkitUserSelect || "none").toBe("none");
+  });
+
+  it("结果正文仍可选：行文本与段落视图的整段正文都是 user-select text", async () => {
+    const click = user();
+    await openResult(click);
+    expect(getComputedStyle(screen.getAllByTestId("para-text")[0]).userSelect).toBe("text");
     await click.click(screen.getByTestId("view-line"));
     expect(getComputedStyle(screen.getAllByTestId("row-text")[0]).userSelect).toBe("text");
     expect(getComputedStyle(screen.getByTestId("result-count")).userSelect).not.toBe("text");
@@ -121,6 +144,52 @@ describe("结果区（§2.5 / §2.6 / §2.15）", () => {
     await waitFor(() => expect(screen.getByTestId("tab-import")).toHaveAttribute("aria-selected", "true"));
     expect(screen.getByTestId("app")).toHaveAttribute("data-screen", "result");
     expect(screen.getByTestId("import-rerun")).toBeInTheDocument();
+  });
+
+  it("点图片上的段落框：第一下整段全选，第二下整段取消（用户 2026-12-13T23:56 第 1、3 条）", async () => {
+    const click = user();
+    await openResult(click);
+    const rows = () => screen.getAllByRole("checkbox", { name: "勾选这一行" }) as HTMLInputElement[];
+    const red = "rgb(211, 47, 47)";
+    await click.click(screen.getAllByTestId("box-region")[0]);
+    expect(getComputedStyle(screen.getAllByTestId("box-region")[0]).borderTopColor).toBe(red);
+    await click.click(screen.getAllByTestId("box-region")[0]);
+    expect(getComputedStyle(screen.getAllByTestId("box-region")[0]).borderTopColor).not.toBe(red);
+    await click.click(screen.getByTestId("view-line"));
+    expect(rows().some((box) => box.checked)).toBe(false);
+  });
+
+  it("手机抽屉视口：点图片上的段落框同样第一下整段全选、第二下取消（抽屉那条接线）", async () => {
+    setEnv(412, 915, ANDROID_UA);
+    const click = user();
+    await openResult(click);
+    expect(screen.getByTestId("app")).toHaveAttribute("data-mode", "drawer");
+    const rows = () => screen.getAllByRole("checkbox", { name: "勾选这一行" }) as HTMLInputElement[];
+    const red = "rgb(211, 47, 47)";
+    await click.click(screen.getAllByTestId("box-region")[0]);
+    expect(getComputedStyle(screen.getAllByTestId("box-region")[0]).borderTopColor).toBe(red);
+    await click.click(screen.getByTestId("view-line"));
+    expect(rows().slice(0, 2).every((box) => box.checked)).toBe(true);
+    await click.click(screen.getByTestId("view-para"));
+    await click.click(screen.getAllByTestId("box-region")[0]);
+    expect(getComputedStyle(screen.getAllByTestId("box-region")[0]).borderTopColor).not.toBe(red);
+    await click.click(screen.getByTestId("view-line"));
+    expect(rows().some((box) => box.checked)).toBe(false);
+  });
+
+  it("段内视图：只选了一部分行时点段落勾选框 = 整段全选，再点一次整段取消（第 2 条）", async () => {
+    const click = user();
+    await openResult(click);
+    await click.click(screen.getByTestId("view-inside"));
+    const block = () => screen.getAllByTestId("para-block")[0];
+    const rows = () => within(block()).getAllByRole("checkbox", { name: "勾选这一行" }) as HTMLInputElement[];
+    const paraCheck = () => within(block()).getByRole("checkbox", { name: "勾选这一段" }) as HTMLInputElement;
+    await click.click(rows()[0]);
+    expect(rows().map((box) => box.checked)).toEqual([true, false]);
+    await click.click(paraCheck());
+    expect(rows().every((box) => box.checked)).toBe(true);
+    await click.click(paraCheck());
+    expect(rows().some((box) => box.checked)).toBe(false);
   });
 
   it("复制失败时给错误条，结果不动（§5.3）", async () => {

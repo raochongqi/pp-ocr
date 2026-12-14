@@ -116,9 +116,9 @@ describe("Stage 图片与框线", () => {
     const [first, second] = screen.getAllByTestId("box-line");
     expect(getComputedStyle(first).borderColor).toBe("rgb(211, 47, 47)");
     expect(getComputedStyle(second).borderColor).toBe("rgb(66, 165, 245)");
-    // 行框 1px、选中行 2px（已批样张 A 的线宽）
+    // 行框与选中行框都是 1px（用户 2026-12-13T23:5x 把选中行的 2px 改成 1px）
     expect(getComputedStyle(second).borderTopWidth).toBe("1px");
-    expect(getComputedStyle(first).borderTopWidth).toBe("2px");
+    expect(getComputedStyle(first).borderTopWidth).toBe("1px");
     // 块框不因为有行被选中而变蓝或变红
     expect(getComputedStyle(screen.getByTestId("box-region")).borderColor).toBe("rgb(66, 165, 245)");
   });
