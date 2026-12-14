@@ -90,4 +90,4 @@
 
 ## 历史索引
 
-`migrate-repo` `ui-design-spec` `mui-rewrite` `safe-area` `rotation-layout` `mobile-fixes` `fast-build` `q07-startup-crash` `app-icon` `model-switch-slow` `stage-geometry` `theme-contrast` `zoom-input` `select-copy` `icon-plate` —— 各自的验收数字、审查往来、合并提交与遗留都在 `.docs/tasks/<slug>.md` §5。
+`migrate-repo` `ui-design-spec` `mui-rewrite` `safe-area` `rotation-layout` `mobile-fixes` `fast-build` `q07-startup-crash` `app-icon` `model-switch-slow` `stage-geometry` `theme-contrast` `zoom-input` `select-copy` `icon-plate` `dense-image-crash` —— 各自的验收数字、审查往来、合并提交与遗留都在 `.docs/tasks/<slug>.md` §5。

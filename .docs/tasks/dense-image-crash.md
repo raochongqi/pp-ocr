@@ -371,15 +371,20 @@ P3 遗留（不影响合并，交 §5 记录）：
 
 ## §5 收尾
 
-<!-- lead 写。 -->
+- 闸口记录：G0 建档 `9373689`（§0 用户原话 + lead 保全的真机 crash buffer）→ 根因定位到 `src-tauri/src/ocr.rs:445` 比较器非全序 → §1 与三条验收 → 用户 2026-12-14T09:0x「A，批准，现在可复现」→ 修复 `5574fd5` → 审核 3 轮（需修 → 需修 → **可合并**）。
+- 裁定：① 修法口径由用户选定 **A**（贪心分带：逐条与所在带代表行比 `|Δ中心y| ≤ (行高+代表行高)/4` 即同带，带内按 x、带间按纵坐标，全部走 `f32::total_cmp`）；② 三条验收全部拍板（`用户 2026-12-14T09:0x`）；③ 用户 09:0x 同意当场做受控复现（杀真机应用实例、保存 `logcat -b crash`）；④ 无其它偏离、无越界。
+- 合并：`82e0a52`（`--no-ff`），`Review: cc6de15b-4dc9-4655-b1f5-582f68d45f`
+- 合并后门禁（主干实测）：`npm test` 39 files / **310 tests passed**、`npx tsc --noEmit` exit 0、`npx playwright test` **2 passed**、`cargo test --manifest-path src-tauri/Cargo.toml`（全 target，默认并行）**exit 0**（lib 12 / layout 1 / merge 2 / ocr_models 9+1 ignored / seam 9 / wiring 1 / doc-tests 0）。全绿。
+- 验收：**3/3 达成**（§2.8 三行逐行「达成」：真图桌面测试 `1 passed` 4240 ms、真机连续 3 次 `11 段 · 185 行` 且 crash 缓冲 0 行、修复前后 185/185 行且内容多重集合差异 0）。
+- 清理：worktree `git status --porcelain` 为空、无 junction → `git worktree remove F:\programing\ocr2_wt\dense-image-crash`（目录体量大，删除在超时后完成，随后 `git worktree prune` 清元数据）→ `git branch -d task/dense-image-crash`（was `5574fd5`）。`git worktree list`：
 
-- 闸口记录：<G1 通过 … G3 第 n 轮可合并>
-- 裁定：<偏离申报 / 越界 / 无>
-- 合并：`<commit>`，`Review: <审核者标识，从 §3 标题抄：优先会话 id，否则 名字@时间>`
-- 合并后门禁：<绿 / 红 + 处置>
-- 验收：<n>/<n> 达成（未达成的照抄 §2.8；用户接受了的写「用户接受第 k 条未达成」）
-- 清理：worktree 的 `git status --porcelain` 为空 → `git worktree remove` → `git branch -d`，附 list 输出
-- 遗留：<进队列的编号 + 去向>
+```
+F:/programing/ocr2  82e0a52 [main]
+```
+
+- 遗留（两条 P3，均已在 §4 更正，不影响合并）：① §4 附注原先把「闸门为什么红」归因写错一位（审核者改 §3.1、owner 改 §4 附注，两处都改成全路径后 exit 0）；② §4 F1 行曾把 `:684`（`#[test]` 行）当函数行号，已改 `:685`。
+- 遗留（工程）：整链测试「识别整条链」依赖 `src-tauri/resources/models`（不进 git），缺模型的机器上会跳过，接线兜底随之失效；彻底解法是把 `OcrLite` 抽成可注入 trait（见 §2.6）。
+- 现场交接：用户手机当前装的是本支修复版（debug 签名、数据未清），回正式包直接装 release APK 即可、无需卸载；触发图留在 `/sdcard/Download/dense-trigger.png` 供复测。
 
 ### 交接块（lead 换人/上下文耗尽时接这五行）
 
