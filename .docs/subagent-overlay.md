@@ -25,11 +25,11 @@ worktree 根固定 `F:\programing\ocr2_wt\<slug>`。删除分支另做 `git bran
 
 | # | 用途 | 命令 | 期望 |
 |---|---|---|---|
-| 1 | 前端单测 | `npm test`（vitest run） | 末行 `Test Files 39 passed (39)` / `Tests 296 passed (296)`，exit 0（2026-12-13 主干实测；此前 13 / 257 都已过时） |
+| 1 | 前端单测 | `npm test`（vitest run） | 末行 `Test Files 39 passed (39)` / `Tests 310 passed (310)`，exit 0（2026-12-14 主干实测；13 / 257 / 296 都是过时值） |
 | 2 | 类型 | `npx tsc --noEmit` | 无输出，exit 0 |
 | 3 | 层依赖 | 无 | — |
 | 4 | Rust 单测 | `cargo test --manifest-path src-tauri/Cargo.toml --test merge` | `test result: ok. 2 passed`，exit 0 |
-| 5 | e2e | `npx playwright test`（需系统 Chrome，`channel: "chrome"`，配置自起 `npm run dev`） | `6 passed`，exit 0；产物落 `.dsh-tmp/pw-results` |
+| 5 | e2e | `npx playwright test`（需系统 Chrome，`channel: "chrome"`，配置自起 `npm run dev`） | `2 passed`，exit 0（2026-12-14 实测；旧值 6 已过时）；产物落 `.dsh-tmp/pw-results` |
 | 6 | 构建 | `npm run tauri build -- --no-bundle` | 出 `src-tauri/target/release/ocr-tauri.exe` |
 
 `cargo test`（不带 `--test`）**现在全量可跑**（2026-12-12 复核：`cargo test -j 1` exit 0，五个 target 全绿）。此前的「编译不过」记录已过时——`tests/ocr_models.rs` 在 `75e0a39` 就换成了两参 `ensure_bundled`。**并行**跑才会撞产物竞态，见下方已知陷阱。

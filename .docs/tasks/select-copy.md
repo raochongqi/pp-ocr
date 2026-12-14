@@ -439,15 +439,19 @@ F4(P2) `.docs/tasks/select-copy.md:109`（§1.3 更正行）、`:199`（§2.1 �
 
 ## §5 收尾
 
-<!-- lead 写。 -->
+- 闸口记录：G0 建档 `5d67d29`（§0 五条原话）→ lead 转达第 6 条（红框 2px→1px，`85e9500` 补录）→ §1 与 6 条验收定稿 → 用户 2026-12-14T00:1x 答三问（乙 / 乙 / 不持久化）并「批准6条验收」→ 实现 `c9df770` → §2 `829ca73` → 第 1 轮需修（P1×1/P2×1/P3×2）→ `7bf8328`（F1 手机抽屉视口用例 + 数字更正）→ 第 2 轮需修 → `99dfa6b` → 第 3 轮判**可合并** `212e08f`。
+- 裁定：① 用户 00:1x 定「段落视图整段正文也可选——它属于段内文本」（问题①乙）、「仅移除行之间的换行符、段之间保留」（问题②乙）、开关**不做持久化**、每次启动回默认勾上（问题③「不用」）；② 用户 00:1x「这个全在前端，浏览器验一下应该足够」——本支不做真机复验，判据按浏览器探针；③ 第 6 条前提经 owner 实测成立：界面唯一的 2px 边框是选中行框（`src/components/Stage.tsx:211`），段落块框始终 1px；2px 来自 `mobile-fixes` 已批样张 A，而 `spec.md:449` 本就规定边框「任意 DPR 下都是 1 个物理像素级」，改 1px 属向规格回正、推翻样张 A 的这一处；④ 无其它偏离、无越界。
+- 合并：`0823ddc`（`--no-ff`），`Review: reviewer-select@2026-12-14T00:57+08:00`
+- 合并后门禁（主干实测）：`npm test` 39 files / **310 tests passed**、`npx tsc --noEmit` exit 0、`npx playwright test` **2 passed**、`cargo test --manifest-path src-tauri/Cargo.toml --test merge -j 1` **2 passed**。全绿。
+- 验收：**6/6 达成**（§2.8 六行逐行「达成」：段落框点两下蓝→红→蓝、段内部分选中点勾选框整段全选、设置第三项默认勾上、复制全部 199/211 字符两种状态、界面 user-select 全 none 且行文本可拖选、选中/未选中行框均 1px）。
+- 清理：worktree `git status --porcelain` 为空、无 junction → `git worktree remove F:\programing\ocr2_wt\select-copy` → `git branch -d task/select-copy`（was `d13ebd6`）。`git worktree list`：
 
-- 闸口记录：<G1 通过 … G3 第 n 轮可合并>
-- 裁定：<偏离申报 / 越界 / 无>
-- 合并：`<commit>`，`Review: <审核者标识，从 §3 标题抄：优先会话 id，否则 名字@时间>`
-- 合并后门禁：<绿 / 红 + 处置>
-- 验收：<n>/<n> 达成（未达成的照抄 §2.8；用户接受了的写「用户接受第 k 条未达成」）
-- 清理：worktree 的 `git status --porcelain` 为空 → `git worktree remove` → `git branch -d`，附 list 输出
-- 遗留：<进队列的编号 + 去向>
+```
+F:/programing/ocr2  0823ddc [main]
+```
+
+- lead 经手的文档修正：`d13ebd6` 把「```### 2.8 验收对照」拆开（§2.7 收尾代码块与 §2.8 标题粘连，纯排版，未改任何断言与数字）。
+- 遗留：① **已批设计件与实现对不上**——`spec.md:111`（该行 2px 红框）、`:112`（点击区域框 = 勾选该段全部行）、`:185`（两项）都被用户更晚的原话推翻，本支按用户口径实现但**未回写设计件**，待用户决定是否另开任务回写；② 第 5 条只有 Chromium 级证据，无 WebView 69 证据（用户明确不做真机复验）；③ 第 2 条「上次是否勾过」的记忆未做，开关不持久化是按用户「不用」执行。
 
 ### 交接块（lead 换人/上下文耗尽时接这五行）
 
