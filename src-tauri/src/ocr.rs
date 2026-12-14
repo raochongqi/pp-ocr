@@ -441,17 +441,8 @@ impl OcrState {
             })
             .collect();
 
-        // 阅读顺序：先按纵向中心分带，再按横坐标
-        lines.sort_by(|a, b| {
-            let ay = a.y + a.h / 2.0;
-            let by = b.y + b.h / 2.0;
-            let band = 0.5 * (a.h + b.h) / 2.0;
-            if (ay - by).abs() > band {
-                ay.partial_cmp(&by).unwrap_or(std::cmp::Ordering::Equal)
-            } else {
-                a.x.partial_cmp(&b.x).unwrap_or(std::cmp::Ordering::Equal)
-            }
-        });
+        // 阅读顺序：先按纵向中心分带，再按横坐标（分带口径见 reading_order）
+        reading_order(&mut lines);
         for (i, line) in lines.iter_mut().enumerate() {
             line.index = i + 1;
         }
@@ -465,9 +456,70 @@ impl OcrState {
     }
 }
 
+/// 一行的纵向中心（归一化坐标）。
+fn center_y(line: &Line) -> f32 {
+    line.y + line.h / 2.0
+}
+
+/**
+ * 按阅读顺序重排：先按纵向中心分带，带内按横坐标。
+ *
+ * 分带口径（用户 2026-12-14T09:0x 裁定 A）：按中心纵坐标升序扫一遍，逐条与**所在带的
+ * 代表行**（该带的第一条）比，`|Δ中心y| ≤ (行高 + 代表行高)/4` 即同带，否则开新带。
+ * 带号是每行自己的一个数，所以「是不是同一行」不再取决于比较的双方。
+ *
+ * 旧实现把这个门槛算成 `(h_a + h_b)/4`，于是出现 A 与 B 同带、B 与 C 同带、A 与 C
+ * 却跨带：比较函数不满足全序，`sort_by` 会以 `user-provided comparison function does
+ * not correctly implement a total order` panic；release 是 `panic = "abort"`，用户看到
+ * 的就是识别到一半应用直接消失（真机 crash buffer 的 Abort message 就是这一句）。
+ *
+ * 所有比较都走 `f32::total_cmp`：它是全序，NaN 也有确定位置，排序器不会再检出违例。
+ *
+ * @param lines 待重排的行；原地按阅读顺序排列，`index` 由调用方重编号
+ */
+fn reading_order(lines: &mut [Line]) {
+    if lines.len() < 2 {
+        return;
+    }
+
+    // 1) 按中心纵坐标升序，作为聚带的扫描顺序（同一中心再按横坐标，键仍来自单行）
+    let mut scan: Vec<usize> = (0..lines.len()).collect();
+    scan.sort_by(|&a, &b| {
+        center_y(&lines[a])
+            .total_cmp(&center_y(&lines[b]))
+            .then_with(|| lines[a].x.total_cmp(&lines[b].x))
+    });
+
+    // 2) 贪心聚带：逐条与所在带的代表行比，超出半个行高就开新带
+    let mut band = vec![0usize; lines.len()];
+    let mut current = 0usize;
+    let mut representative = scan[0];
+    for &i in &scan {
+        let limit = (lines[i].h + lines[representative].h) / 4.0;
+        let far = (center_y(&lines[i]) - center_y(&lines[representative])).abs();
+        // 写成 `!(far <= limit)` 而不是 `far > limit`：NaN 时按「不同带」处理，
+        // 同带与不同带只有两种结果，不存在第三种判定
+        if !(far <= limit) {
+            current += 1;
+            representative = i;
+        }
+        band[i] = current;
+    }
+
+    // 3) 带间按带号、带内按横坐标：两个键都来自单行，全序
+    let mut order: Vec<usize> = (0..lines.len()).collect();
+    order.sort_by(|&a, &b| band[a].cmp(&band[b]).then_with(|| lines[a].x.total_cmp(&lines[b].x)));
+
+    // 4) 按新顺序写回；Line 很小，克隆比在这里搬所有权清楚
+    let sorted: Vec<Line> = order.iter().map(|&i| lines[i].clone()).collect();
+    for (dst, src) in lines.iter_mut().zip(sorted) {
+        *dst = src;
+    }
+}
+
 #[cfg(test)]
 mod tests {
-    use super::{EngineStatus, OcrPhase};
+    use super::{reading_order, EngineStatus, Line, OcrPhase};
     use crate::models::ModelKind;
 
     /// 没为某档准备过时，问它就是「还没开始」，不是「失败」也不是「就绪」。
@@ -534,5 +586,74 @@ mod tests {
         assert!(status.commit(latest));
         assert!(status.ready(ModelKind::Tiny));
         assert_eq!(status.phase_of(ModelKind::Small), OcrPhase::Idle);
+    }
+
+    /// 造一行：横坐标 x、纵向中心 cy、行高 h（都是归一化坐标）。
+    fn line(text: &str, x: f32, cy: f32, h: f32) -> Line {
+        Line {
+            index: 0,
+            text: text.to_string(),
+            score: 1.0,
+            x,
+            y: cy - h / 2.0,
+            w: 0.1,
+            h,
+        }
+    }
+
+    /// 取出排好序的文字，便于逐条断言。
+    fn texts(lines: &[Line]) -> Vec<String> {
+        lines.iter().map(|l| l.text.clone()).collect()
+    }
+
+    /// 混合行高（这正是真机崩掉的那种版面）：分带门槛依赖双方行高时，A~B（中心差
+    /// 0.0225）、B~C（0.0225）都落在门槛 (0.05+0.05)/4 = 0.025 内走去比横坐标，而 A 与 C
+    /// 差 0.045 超出门槛改去比纵坐标 → 结论自相矛盾，不是全序。旧实现在这组 7×3 = 21 行
+    /// 上必定 abort（真实语料实测：18 行不崩、21 行必崩）；新实现必须给出确定顺序：每组
+    /// 里「中心 0 的 x=0.25」与「中心 0.0225 的 x=0.125」同带 → 按 x 升序，中心 0.045 的
+    /// 行超出自己那一带的门槛，另开一带。
+    #[test]
+    fn 混合行高的行不会触发全序违例() {
+        let mut lines = Vec::new();
+        for g in 0..7 {
+            let base = g as f32 * 0.1;
+            lines.push(line(&format!("{g}-低"), 0.25, base, 0.05));
+            lines.push(line(&format!("{g}-中"), 0.125, base + 0.0225, 0.05));
+            lines.push(line(&format!("{g}-高"), 0.0, base + 0.045, 0.05));
+        }
+
+        reading_order(&mut lines);
+
+        let mut expected = Vec::new();
+        for g in 0..7 {
+            expected.push(format!("{g}-中"));
+            expected.push(format!("{g}-低"));
+            expected.push(format!("{g}-高"));
+        }
+        assert_eq!(texts(&lines), expected);
+    }
+
+    /// 单列等高：带间按纵坐标，从上到下。
+    #[test]
+    fn 单列自上而下() {
+        let mut lines = vec![line("三", 0.1, 0.5, 0.05), line("一", 0.1, 0.1, 0.05), line("二", 0.1, 0.3, 0.05)];
+        reading_order(&mut lines);
+        assert_eq!(texts(&lines), vec!["一", "二", "三"]);
+    }
+
+    /// 同一排的两栏（中心一样）：同带内按横坐标，左先右后——这是旧实现的既有口径。
+    #[test]
+    fn 同排两栏按横坐标从左到右() {
+        let mut lines = vec![line("右", 0.5, 0.2, 0.08), line("左", 0.1, 0.2, 0.08)];
+        reading_order(&mut lines);
+        assert_eq!(texts(&lines), vec!["左", "右"]);
+    }
+
+    /// 退化框（行高 0，门槛也算成 0）不许把排序搞崩：仍要给出确定顺序、一行不丢。
+    #[test]
+    fn 零高行也排得下去() {
+        let mut lines = vec![line("B", 0.3, 0.4, 0.0), line("A", 0.1, 0.4, 0.0)];
+        reading_order(&mut lines);
+        assert_eq!(texts(&lines), vec!["A", "B"]);
     }
 }
