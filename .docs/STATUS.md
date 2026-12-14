@@ -32,7 +32,7 @@
 | 5 | 构建（桌面） | `npm run tauri build -- --no-bundle` | `src-tauri/target/release/ocr-tauri.exe` | ~5–6 min |
 | 6 | 构建（安卓） | `npm run tauri android build -- --target aarch64` + `scripts/pack-android.ps1` | 签名 APK，native-code 仅 `arm64-v8a` | ~5 min + 收尾 |
 
-- `cargo test -j 4` 会撞 `E0786` 产物竞态（overlay 有记录）；稳妥写 `-j 1`。
+- `cargo test` **默认用并行**（不要默认写 `-j 1`：626.9 s → 1087 s）。偶发 `E0786` 产物竞态是非确定性的，先重跑；连续复现才降 `-j 1` 并记账。根治见队列「收窄 crate-type」。
 - 安卓构建前必须有 `jniLibs/arm64-v8a/libonnxruntime.so`（构建不提供）与 `res/mipmap-*`、`src-tauri/icons/`，三者都不进 git。
 - 环境变量（`JAVA_HOME` / `ANDROID_HOME` / `NDK_HOME`）与设备协调见 overlay。
 
@@ -63,6 +63,7 @@
 | Q-09 模型不落盘 | 未开工 | 模型字节已在 APK/二进制内，但 `ensure_bundled` 仍落盘再按路径加载；`ort` 有 `commit_from_memory`，收益在 Android 省 65 MB 磁盘 / 首启约 1.8 s，先量取舍 |
 | Q-10 Windows 分发包体积回补 | 未开工 | 把 `resources/models` 预压 zstd 再随附，可从 88.7 MB 回到约 78 MB，代价打包多约 16.5 s |
 | Q-03 其它 bug | 未开工 | 用户「之后再说」，无清单 |
+| 收窄 `crate-type` | 未开工 | `src-tauri/Cargo.toml` 的 `[lib] crate-type = ["staticlib", "cdylib", "rlib"]` 是 `cargo test` 偶发 `E0786` 产物竞态的根；桌面不需要 staticlib/cdylib。收窄后 `cargo test` 可稳定并行（现在只能先重跑、连续复现才降 `-j 1`） |
 
 ## 已知遗留（跨任务汇总）
 

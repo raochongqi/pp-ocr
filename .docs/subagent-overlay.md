@@ -73,10 +73,10 @@ status_doc: .docs/STATUS.md
 - **两处 models 别搞混**：`src-tauri/resources/models/` 是构建期打包的 5 个文件（`pp_ocrv6_*/` 与 `pp_doclayout_v4/`）；
   仓库根 `models/` 是原始 Paddle 导出（`PP-OCRv6_small_*_onnx/inference.onnx`），构建不读。
   两者都不能被 `.gitignore` 吃掉（`ppocr-rs-local/.gitignore` 里就有一条 `*.onnx`，只作用于它自己的子树）。
-- **`cargo test` 并行跑会撞产物竞态**（2026-12-13 实测）：干净 target 上 `cargo test --no-run`（默认 16 线程、`--timings`）在收尾失败——`error[E0786]: found invalid metadata files for crate ocr_tauri_lib`，`test "merge"` 与 `test "layout"` 编不过，exit 101，墙钟 506.8 s；紧接着同一条命令重跑 → exit 0、30.3 s。**非确定性**。
-  此前这条写的是「`found staticlib … instead of rlib`（proc-macro 产物的 debug/build 竞态）」，与实测不符：失败的是 app 自己的 crate（`[lib] crate-type = ["staticlib", "cdylib", "rlib"]`），发生在把它的 rlib 元数据交给测试 target 那一步，跟 proc-macro 无关。
-  稳妥写法：`cargo test -j 1`。要根治得收窄 `crate-type`（桌面不需要 staticlib/cdylib，只有 Android/iOS 打包需要）。
-  **计时口径**：`-j 1` 的墙钟是串行排队时间，不能当「干净构建耗时」报给用户。
+- **`cargo test` 默认就用并行，不要默认写 `-j 1`**。2026-12-13 在干净 target 上见过一次产物竞态：`error[E0786]: found invalid metadata files for crate ocr_tauri_lib`，`test "merge"`/`test "layout"` 编不过，exit 101、墙钟 506.8 s；**紧接着同一条命令重跑 → exit 0、30.3 s，非确定性**。
+  出现 E0786 时先重跑一次；连续复现再降到 `-j 1` 并在文档里记下。默认降级会让干净编译从 `-j 4` 的 626.9 s 变成 `-j 1` 的 1087 s（同一棵树实测），别为一次偶发代价付双倍时间。
+  根治办法是收窄 `[lib] crate-type`（桌面不需要 staticlib/cdylib，只有 Android/iOS 打包需要），见 STATUS 队列。
+  **计时口径**：若用了 `-j 1`，它的墙钟是串行排队时间，不能当「干净构建耗时」报给用户。
 - Android `jniLibs/` 里的 so 在 ocr1 是软链（指向 `target/<triple>/release/` 与 NDK）。整目录复制会把链接目标实体化，
   137 MB 白占盘；`app/.gitignore` 本来就把它们排除，`tauri android build` 时重新生成。
 
