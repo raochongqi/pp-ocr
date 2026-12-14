@@ -118,7 +118,7 @@ worktree：`F:/programing/ocr2_wt/dense-image-crash`
 
 | # | 指标 | 来源 | 判定方式 | 前提 | 拍板 |
 |---|---|---|---|---|---|
-| 1 | 用户那张 2560×1440 文件管理器截图识别到结束、不再 SIGABRT | [→ 用户原话 2026-12-14T08:4x] | `PPOCR_SAMPLE=<该图> cargo test --test ocr_models ocr_sample_contains_expected_text -- --ignored` → exit 0 | Windows、`src-tauri/resources/models` 在位、轻量档 | 用户 2026-12-14T09:0x |
+| 1 | 用户那张 2560×1440 文件管理器截图识别到结束、不再 SIGABRT | [→ 用户原话 2026-12-14T08:4x] | `$env:PPOCR_SAMPLE=<该图>; $env:PPOCR_EXPECT='内部存储设备'; cargo test --test ocr_models ocr_sample_contains_expected_text -- --ignored` → exit 0 | Windows、`src-tauri/resources/models` 在位、轻量档 | 用户 2026-12-14T09:0x |
 | 2 | 同一张图在真机 arm64 包上连续识别 3 次都出「n 行」，且 `adb logcat -b crash -d` 无 SIGABRT | [→ 用户原话 2026-12-14T08:4x] | `adb -s 3460316519002W0 logcat -b crash -d` 输出为空 + 结果页截图 | 真机在线、装 `ocr2-0.1.0-aarch64-release-signed.apk` 的修复版 | 用户 2026-12-14T09:0x |
 | 3 | 识别结果不退化：同机同档位下修复前后文字行数与内容一致，只有行序可按新口径不同 | [→ 用户原话 2026-12-14T08:3x] | 修复前后各 dump 一次行数与全文并 `diff`；行数须相同 | 同上 | 用户 2026-12-14T09:0x |
 
@@ -139,29 +139,33 @@ worktree：`F:/programing/ocr2_wt/dense-image-crash`
 
 | 文件:行 | 为什么 |
 |---|---|
-| `src-tauri/src/ocr.rs:444` | `recognize` 里原来 10 行内联 `sort_by` 换成一句 `reading_order(&mut lines)`：排序口径只有这一个出口 |
-| `src-tauri/src/ocr.rs:459` | 新增 `fn center_y(&Line)`：一行的纵向中心，扫描与分带共用同一个定义 |
-| `src-tauri/src/ocr.rs:464` | 新增 `fn reading_order(&mut [Line])`：按中心纵坐标贪心聚带（逐条与所在带代表行比，门槛 `(h+代表h)/4`）→ 按 `(带号, x)` 排序；所有比较走 `f32::total_cmp`，没有 pair 依赖 |
-| `src-tauri/src/ocr.rs:590-658` | 新增 4 条单测（混合行高 / 单列 / 同排两栏 / 零高行），不依赖模型文件 |
+| `src-tauri/src/ocr.rs:421` | `recognize` 尾部收成单一出口 `lines: lines_from_blocks(...)`：删掉这个调用（或换成空表）会让「识别整条链」那条测试红 |
+| `src-tauri/src/ocr.rs:440` | 新增 `fn lines_from_blocks(&[TextBlock], w, h) -> Vec<Line>`：像素框 → 归一化 → 阅读顺序 → 从 1 编号，三步绑在一起，排序不再是一行可被默默删掉的裸语句 |
+| `src-tauri/src/ocr.rs:472` | 新增 `fn center_y(&Line)`：纵向中心，扫描与分带共用同一个定义 |
+| `src-tauri/src/ocr.rs:492` | 新增 `fn reading_order(&mut [Line])`：按中心纵坐标贪心聚带（逐条与所在带代表行比，门槛 `(h+代表h)/4`）→ 按 `(带号, x)` 排序；所有比较走 `f32::total_cmp`，没有 pair 依赖 |
+| `src-tauri/src/ocr.rs:645`-`769` | 新增 7 条单测：整理链 / 整条识别链（模型门控）/ 角点不足 / 混合行高 / 单列 / 两栏 / 零高行 |
 
-行数：`git diff --numstat` → `133 12 src-tauri/src/ocr.rs`（净 +121）。**更正 §1.3 的估计**：那里写「净增约 40 行」，实际 121 行——多出来的是分带注释（说明旧实现为什么不满足全序）与四条单测；仍低于 150 行阈值。
+行数：`git diff --numstat` → `140 33 src-tauri/src/ocr.rs`（净 +107）。**更正 §1.3 的估计**：那里写「净增约 40 行」，实际 +107——多出来的是分带注释（说明旧实现为什么不满足全序）、装配函数与七条单测；仍低于 150 行阈值。
 
 ### 2.2 新增/修改的测试及其守住的行为
 
 | 测试 | 守住什么 | 变异证据（改坏后红在哪条） |
 |---|---|---|
-| `ocr::tests::混合行高的行不会触发全序违例` | 21 行混合行高（真机那张图的版面形状）不再触发「比较函数不是全序」，且顺序确定：同带按 x、跨带按纵坐标 | **M1** 把 `reading_order` 换回旧的「门槛用双方行高」→ `cargo test --lib -j 1 混合行高` 红：`panicked at ...core 的 smallsort.rs 第 854 行: user-provided comparison function does not correctly implement a total order`；**M3** 门槛 `/4` 改 `/8` → 红（`src-tauri/src/ocr.rs:633` 断言不符） |
-| `ocr::tests::单列自上而下` | 等高单列按中心纵坐标从上到下 | **M4** 最终排序只按横坐标（丢掉带号）→ 红：`left: ["三","一","二"] right: ["一","二","三"]`（`src-tauri/src/ocr.rs:641`） |
-| `ocr::tests::同排两栏按横坐标从左到右` | 同一带内按横坐标升序（旧实现既有口径） | **M2** 去掉带内横坐标次序 → 红：`left: ["右","左"] right: ["左","右"]`（`src-tauri/src/ocr.rs:649`） |
-| `ocr::tests::零高行也排得下去` | 退化框（h=0，门槛也是 0）不 panic、两行都在、顺序确定 | **M2** 同上 → 红：`left: ["B","A"] right: ["A","B"]`（`src-tauri/src/ocr.rs:657`） |
+| `ocr::tests::文字块整理成行且按阅读顺序编号`（`src-tauri/src/ocr.rs:645`） | 整条装配链：像素框 → 归一化 → 阅读顺序 → 从 1 连续编号（`index` 按最终顺序，不是框顺序） | **M5** 去掉 `lines_from_blocks` 里的 `reading_order` → 红：`left: ["上层-左","上层-右","下一带"]` / `right: ["上层-右","上层-左","下一带"]`（`src-tauri/src/ocr.rs:651`） |
+| `ocr::tests::识别整条链会把文字块整理成行`（`:684`） | `recognize` 真的把内核文字块整理成行：少调一步就是 0 行。**需要 `src-tauri/resources/models`；没有模型时跳过**（与 `tests/layout.rs` 同一口径） | **M6** 把 `recognize` 里的整理调用换成 `Vec::new()` → 红：`行数太少：0——recognize 里是不是漏了 lines_from_blocks？`（`:698`） |
+| `ocr::tests::角点不足的块被丢弃`（`:709`） | 角点少于 4 个的块没法归一化，必须丢弃且不影响其它行 | **M7** 过滤条件 `>= 4` 改 `>= 3` → 红：`left: ["残缺","正常"]` / `right: ["正常"]`（`:713`） |
+| `ocr::tests::混合行高的行不会触发全序违例`（`:723`） | 21 行混合行高（真机那张图的版面形状）不再触发「比较函数不是全序」，顺序确定：同带按 x、跨带按纵坐标 | **M1** 把 `reading_order` 换回旧的「门槛用双方行高」→ 红：`panicked at ...core 的 smallsort.rs 第 854 行: user-provided comparison function does not correctly implement a total order`；**M3** 门槛 `/4` 改 `/8` → 红（断言不符） |
+| `ocr::tests::单列自上而下`（`:745`） | 等高单列按中心纵坐标从上到下 | **M4** 最终排序只按横坐标（丢掉带号）→ 红：`left: ["三","一","二"]` / `right: ["一","二","三"]` |
+| `ocr::tests::同排两栏按横坐标从左到右`（`:753`） | 同一带内按横坐标升序（旧实现既有口径） | **M2** 去掉带内横坐标次序 → 红：`left: ["右","左"]` / `right: ["左","右"]` |
+| `ocr::tests::零高行也排得下去`（`:761`） | 退化框（h=0，门槛也是 0）不 panic、两行都在、顺序确定 | **M2** 同上 → 红：`left: ["B","A"]` / `right: ["A","B"]` |
 
-四条测试的变异都做过一遍、都红过；复原后全绿（见 2.3）。
+七条测试各做过一次变异，全部红过；复原后全绿（2.3）。
 
 ### 2.3 门禁输出
 
 ```
-$ cd src-tauri && cargo test -j 1
-unittests src\lib.rs              9 passed
+$ cd src-tauri && cargo clean -p ocr-tauri && cargo test -j 1
+unittests src\lib.rs              12 passed
 unittests src\main.rs             0 passed
 tests\layout.rs                    1 passed
 tests\merge.rs                     2 passed
@@ -171,18 +175,21 @@ tests\wiring.rs                    1 passed
 exit 0
 ```
 
+`cargo clean -p ocr-tauri` 不是仪式：这个 crate 是 `staticlib + cdylib + rlib`，测试二进制落在 build 脚本输出目录里，做过变异之后直接跑会用到上一版（我复查时就撞了一次假红，见 2.6）。
+
 验收 1 用的那条（模型 + 真图，跑的是 `OcrState::recognize` 全路径）：
 
 ```
 $ $env:PPOCR_SAMPLE='<worktree>\.dsh-tmp\dense-image-crash\evidence\user-trigger-2560x1440.png'
+$ $env:PPOCR_EXPECT='内部存储设备'
+$ $env:PPOCR_DUMP='1'
 $ cd src-tauri && cargo test --test ocr_models ocr_sample_contains_expected_text -- --ignored --nocapture
-[模型] 轻量 首帧推理 4.3s
-185 行逐行 dump（略，全文见 evidence/post-fix-model-test.txt）
-耗时：4346 ms
+耗时：4240 ms
 test ocr_sample_contains_expected_text ... ok
 test result: ok. 1 passed; 0 failed; 0 ignored
-exit=0
 ```
+
+不带 `PPOCR_EXPECT` 时该测试默认期望「通知」，这张图里没有 → `panicked at src-tauri/tests/ocr_models.rs:123:5`、FAILED（审核者 F2 就是这么撞上的）。修复后的命令按上面三行照抄即可复现。
 
 修复前同一条命令的原文（`evidence/pre-fix-panic.txt`）：
 
@@ -202,20 +209,20 @@ test result: FAILED. 0 passed; 1 failed
 
 > 级别：T2　跳过：无（外观不涉及，故无 D1）
 
-1. **变异**：四条新测试各改坏一次，红的位置与断言见 2.2；复原后 `cargo test --lib -j 1` 9 passed。
-2. **接线**：接线行是 `src-tauri/src/ocr.rs:445` 的 `reading_order(&mut lines);`。删掉它，四条单测**不会**红（它们直接调 `reading_order`），只有需要模型文件的 `ocr_sample_contains_expected_text`（`--ignored`）与真机验收能覆盖整条 `recognize`——这是本任务最大的测试缺口，写进第 7 条。
-3. **用例名 vs 断言**：`混合行高的行不会触发全序违例` → 排序跑完（旧实现同数据 panic）且顺序等于逐条期望；`单列自上而下` → 断言 `["一","二","三"]`；`同排两栏按横坐标从左到右` → 断言 `["左","右"]`；`零高行也排得下去` → 断言两行都在且顺序确定。四个名字里的动作都有对应断言。
-4. **测试的价值**：删掉「混合行高」= 用户再拿内容密集的图就整个应用消失（真机已复现）；删掉「单列」= 普通文档行序从上到下变成框顺序；删掉「两栏」= 同一排左右颠倒；删掉「零高行」= 退化框（识别出极窄框时）又把排序拖回 abort。夹具是 2–21 行构造数据，删任一条断言都会掉一个具体顺序，不存在「删了还绿」的冗余。
-5. **注释 vs 事实**：`src-tauri/src/ocr.rs:467` 的裁定时间与用户原话对应 2026-12-14T09:0x；`:471-476`「旧实现为什么不满足全序 + abort 原文」逐条核过（对照 `pre-fix-panic.txt`）；`:498` 的门槛公式与 M3 的变异结果一致；`:476` 声称 `total_cmp` 是全序，是 std 文档口径。文中「18 行不崩、21 行必崩」来自 `.dsh-tmp/dense-image-crash/repro` 的 `order` 诊断程序实测输出。
-6. **静默路径**：本修复没有新增失败/拒绝分支；消掉的恰是一条**完全静默**的死亡路径（原来无提示直接 abort）。仍存的静默面：识别出错会经 `recognize` 的错误串回到界面错误条，但 `panic`/`abort` 那条现在没有了。
-7. **最薄弱的一处**：接线（第 2 条）。`cargo test -j 1` 不能证明 `recognize` 真的调用了 `reading_order`；覆盖它的是需要模型文件的 `--ignored` 测试和真机三次验收（本次都跑了：`evidence/device-fix-summary.txt`），但换台没有模型的机器，这条就没兜底。要钉死得把「框 → `Line`」的映射抽成纯函数再做接线测试，那是一次独立重构，不在本任务范围。
-8. **边界**：只读 `Line` 自己的字段，没有把别的模块内部当自己的用；单函数 55 行、单文件，未触发重构条件；接口、命令签名、落盘格式、前端接线都没动；净 +121 行未越 150 行阈值（已按实际值更正 §1.3 的估计）。
+1. **变异**：七条测试各改坏一次，红的位置与断言见 2.2 的 M1–M7；复原并 `cargo clean -p ocr-tauri` 后 12 passed。
+2. **接线**：两处都兜住了 ——（a）`src-tauri/src/ocr.rs:421` 的 `lines_from_blocks(...)` 被换成空表由 `识别整条链会把文字块整理成行` 抓住（M6 原文：`行数太少：0`）；（b）排序本身在 `lines_from_blocks`（`:492` 调用）里，去掉它由 `文字块整理成行且按阅读顺序编号` 抓住（M5）。
+3. **用例名 vs 断言**：七个用例名里的动作都有断言对应（见 2.2 第三列；名字说「不触发全序违例」，断言是排序跑完且顺序等于逐条期望——旧实现在同数据上直接 panic）。
+4. **测试的价值**：「X 坏了用户会看到 Y」：混合行高坏了 → 内容密集的图让应用消失（真机已复现）；整理链坏了 → 行序或编号错；接线断了 → 整张图 0 行；角点过滤坏了 → 退化框把半张图的行吞掉。夹具是 2–21 行构造数据，删任一条断言都会掉一个具体顺序或行数。
+5. **注释 vs 事实**：`src-tauri/src/ocr.rs:483` 的裁定时间对应用户原话 2026-12-14T09:0x；`:490-497`「旧实现为什么不满足全序 + abort 原文」对过 `evidence/pre-fix-panic.txt`；`:515` 的门槛公式与 M3 结果一致；「18 行不崩、21 行必崩」来自 `.dsh-tmp/dense-image-crash/repro` 的 `order` 诊断程序实测。
+6. **静默路径**：本修复没有新增失败/拒绝分支；消掉的恰是一条**完全静默**的死亡路径（原来无提示直接 abort）。`识别整条链` 那条在缺模型时打印跳过原因，不假装通过。
+7. **最薄弱的一处**：`识别整条链会把文字块整理成行` 依赖 `src-tauri/resources/models`（不进 git）。模型不在的机器上它跳过，接线兜底就跟着失效——要让它在任何机器上都跑，得把模型放进测试夹具（二进制不许进仓库）或把 `OcrLite` 抽成可注入的 trait（超出本任务，记进 2.6）。
+8. **边界**：只读 `Line` / `TextBlock` 的公开字段，没有把内核内部当自己的用；单函数 55 行、单文件，未触发重构条件；接口、命令签名、落盘格式、前端接线都没动；净 +107 行未越 150 行阈值（已按实际值更正 §1.3）。
 
 ### 2.6 顺带发现（不在本支修）
 
-- **我自己撞了一次产物竞态**：在同一个 worktree 里一边跑变异构建一边跑全量门禁，`cargo test -j 1` 一度出现 7 passed / 2 failed（假红）；`cargo clean -p ocr-tauri` 后复跑全绿。overlay 里已记过「cargo 并行撞产物」，这次是**并发调用**触发，不是代码问题。
-- `ppocr-rs-local/src/ocr_utils.rs:124` 的 `Projection::from_control_points(...).expect(...)` 是另一处「退化框一出现就 abort」的点（同一张图上没触发，本次不动，记录备查）。
-- 版面模型在这张图上给 14 个区域，与崩溃无关：崩在排序，版面分析在识别之后。
+- **变异实验后不清产物 = 假红**：这个 crate 的测试二进制落在 build 脚本输出目录，做过变异后直接 `cargo test` 会用到上一版（复查时出现过一次「12 passed 变 11 passed 1 failed」）。处置：变异后一律 `cargo clean -p ocr-tauri`。overlay 里记过 cargo **并行**撞产物，这里是「顺序执行但产物过期」，同一个根因家族。
+- `ppocr-rs-local/src/ocr_utils.rs:124` 的 `Projection::from_control_points(...).expect(...)`：另一处「退化框一出现就 abort」的点（同一张图上没触发，本次不动，记录备查）。
+- 若把 `OcrLite` 抽成可注入的 trait，接线测试就能完全离线（不依赖 `resources/models`），是这条兜底的彻底解法；本任务没做。
 
 ### 2.7 收尾证据
 
@@ -227,17 +234,17 @@ $ git status --porcelain
  M src-tauri/src/ocr.rs
 ```
 
-临时文件全在 `.dsh-tmp/dense-image-crash/`（诊断程序、证据图、crash 缓冲副本），不进 git。安卓构建动过 `src-tauri/gen/android/gradlew` 的执行位，已 `git checkout` 还原。
+临时文件全在 `.dsh-tmp/dense-image-crash/`（诊断程序、证据图、crash 缓冲副本、修复版 APK），不进 git。安卓构建每次都动 `src-tauri/gen/android/gradlew` 的执行位，已 `git checkout` 还原。
 
 ### 2.8 验收对照
 
 | # | 指标（抄 §1.7） | 判定方式实测 | 结果 |
 |---|---|---|---|
-| 1 | 用户那张 2560×1440 文件管理器截图识别到结束、不再 SIGABRT | `PPOCR_SAMPLE=<该图> cargo test --test ocr_models ocr_sample_contains_expected_text -- --ignored` → `test result: ok. 1 passed`、`耗时：4346 ms`、exit 0；修复前同命令 `test result: FAILED`（`evidence/pre-fix-panic.txt`） | 达成 |
-| 2 | 同一张图在真机 arm64 包上连续识别 3 次都出「n 行」，且 `adb logcat -b crash -d` 无 SIGABRT | 真机装修复版（`lastUpdateTime=2026-12-14 09:30:23`）跑 3 次：`11 段 · 185 行` 7.2s / 6.8s / 7.0s，三次 `logcat -b crash -d` 均为 0 行（`evidence/device-fix-crash-{1,2,3}.txt` 全 0 字节，`device-fix-summary.txt`、`device-fix-run-{1,2,3}.png`） | 达成 |
+| 1 | 用户那张 2560×1440 文件管理器截图识别到结束、不再 SIGABRT | `$env:PPOCR_SAMPLE=<该图>; $env:PPOCR_EXPECT='内部存储设备'; cargo test --test ocr_models ocr_sample_contains_expected_text -- --ignored` → `test result: ok. 1 passed`、`耗时：4240 ms`、exit 0；修复前同命令 `FAILED`（`evidence/pre-fix-panic.txt`） | 达成 |
+| 2 | 同一张图在真机 arm64 包上连续识别 3 次都出「n 行」，且 `adb logcat -b crash -d` 无 SIGABRT | 真机装修复版（`lastUpdateTime=2026-12-14 10:08:14`；装机 APK 的 `libocr_tauri_lib.so` 与本机最新构建 sha256 均为 `668f16ed…`）跑 3 次：`11 段 · 185 行`，从点图到出结果 6.8 s / 7.2 s / 7.1 s；三次 `logcat -b crash -d` 均 0 行（`evidence/device-fix-crash-{1,2,3}.txt` 全 0 字节、`device-fix-summary.txt`、`device-fix-run-{1,2,3}.png`） | 达成 |
 | 3 | 识别结果不退化：同机同档位下修复前后文字行数与内容一致，只有行序可按新口径不同 | 修复前 185 行 / 修复后 185 行；内容多重集合 `Compare-Object` 差异 0 条；同位置不同 124 条（行序变了，内容一字未丢）。两侧全文：`evidence/pre-fix-lines.txt`、`evidence/post-fix-lines.txt` | 达成 |
 
-取「修复前」那一侧的办法写清：修复前整条 `recognize` 会在排序处 abort，拿不到输出，所以临时把 `reading_order(&mut lines);` 这一行注释掉、其余不动跑同一条模型测试，得到「框顺序 + 全部行内容」（`evidence/pre-fix-content.txt`），之后立刻还原（文件 sha256 与修复版一致）。
+取「修复前」那一侧的办法写清：修复前整条 `recognize` 会在排序处 abort，拿不到输出，所以临时注释掉 `lines_from_blocks` 里的 `reading_order`（其余不动）跑同一条模型测试，得到「框顺序 + 全部行内容」（`evidence/pre-fix-content.txt`），之后立刻还原（文件 sha256 与修复版一致）。
 
 ---
 
@@ -250,11 +257,34 @@ $ git status --porcelain
 
 ### 3.1 第 1 轮
 
+审核者：reviewer-dense（本会话 `DSH_SESSION_ID` = `cc6de15b-4dc9-4655-b1f5-582f68d45f`；`Review:` 若记会话 id 用这个，否则沿用标题里的 `reviewer-dense@2026-12-14T09:45+08:00`）
+审核时间：2026-12-14T09:52+08:00　区间：`0e4f67e30ae491e2d7f386ebd0b4de700ccbc125..HEAD`（HEAD = `01d069c`）
+
 ```
-F1(P0) <file:line> | repro: <命令/测试> | 期望: <…> | 实际: <…> | 影响: <用户会怎样>
+F1(P1) src-tauri/src/ocr.rs:445 | repro: 把 `reading_order(&mut lines);` 删掉 → `cargo test -j 1` 全绿（lib 9 / main 0 / layout 1 / merge 2 / ocr_models 9+1 ignored / seam 9 / wiring 1，exit 0）；再跑 `$env:PPOCR_SAMPLE=<worktree>\.dsh-tmp\dense-image-crash\evidence\user-trigger-2560x1440.png; $env:PPOCR_EXPECT='内部存储设备'; cargo test --test ocr_models ocr_sample_contains_expected_text -- --ignored` → `test result: ok. 1 passed`（exit 0）| 期望: 删掉接线行后至少有一条测试红 | 实际: 默认门禁与真图验收都还是绿的，没有任何测试能区分「有没有调用 reading_order」 | 影响: 这一行是用户看到的行序的唯一来源；将来谁把它弄丢（重构、合并冲突），门禁全绿、真图验收照样绿，用户拿到的是框顺序的乱行——识别不再崩，但阅读顺序悄悄退化，没人会发现
+F2(P1) .docs/tasks/dense-image-crash.md §1.7 第 1 条 / §2.3 / §2.8 第 1 行 | repro: `$env:PPOCR_SAMPLE='<worktree>\.dsh-tmp\dense-image-crash\evidence\user-trigger-2560x1440.png'; cd src-tauri; cargo test --test ocr_models ocr_sample_contains_expected_text -- --ignored --nocapture` → `panicked at tests\ocr_models.rs:123:5`、`test result: FAILED. 0 passed; 1 failed`、exit 101（修复前后都是这个结果）；补上 `$env:PPOCR_EXPECT='内部存储设备'` 才 `test result: ok. 1 passed`、exit 0 | 期望: 照抄 §1.7 第 1 条写的判定命令即 exit 0，§2.3 / §2.8 记录的就是这条命令 | 实际: 文档里的命令缺 `PPOCR_EXPECT`；该测试默认期望是「通知」（tests/ocr_models.rs:110），而 `evidence/post-fix-model-test.txt` 的 185 行里连一个「通」字都没有，所以这条命令在这张图上永远判红，§2.3 却写着同一条命令 `test result: ok`——能产出那份日志的只能是设了 `PPOCR_EXPECT` 的另一种调用 | 影响: 验收 1 的判定方式不可复现（换台机器照抄就是「未达成」），§2.8 的「达成」与命令对不上；并且这条测试本是 F1 唯一可能的兜底，它连「有没有排序」都分不出来（删接线行 + 正确的 `PPOCR_EXPECT` → 仍然 ok）
 ```
 
-没有 finding 就写「无」。判定：<可合并 / 需修>（不要预填一个结论；预填的 finding 和结论会被当成真的读）
+已实测（证据都在本轮）：
+
+- **门禁复跑**：`cargo test -j 1` → lib 9 / main 0 / layout 1 / merge 2 / ocr_models 9+1 ignored / seam 9 / wiring 1，exit 0，与 §2.3 完全一致。
+- **变异（C2，三条）**：① 门槛 `/4.0`→`/8.0` → `混合行高的行不会触发全序违例` 红（ocr.rs:633）；② 最终排序丢掉带号 → `单列自上而下`(641) + `混合行高`(633) 红；③ 最终排序丢掉横坐标次序 → `同排两栏`(649) + `零高行`(657) + `混合行高`(633) 红。三次复原后 `git status --porcelain -- src-tauri/src/ocr.rs` 均为空。§2.2 写的四条变异我抽到三条，红的断言位置与它写的一致。
+- **C1 验收对账**：§0 有完成判据；§1.7 三条都有来源 / 判定方式 / 前提 / 拍板（用户 2026-12-14T09:0x）；四条新测试都能对上 §1.5 第 3 步与 §1.6 的计划，没发现任务书之外的功能（无静默扩范围）。问题只在 F2 那条判定命令。
+- **C4 静默路径**：本 diff 没有新增失败 / 拒绝分支；被消掉的恰是原先完全静默的 abort 路径。
+- **C5 话术核对**：§2.1 净 +121（`git diff --numstat` 133 / 12 ✓）；「四条单测」✓；§2.5 第 5 条引用的行号（467 / 471-476 / 476 / 498）逐条对得上 ✓；§2.6 的 `ppocr-rs-local/src/ocr_utils.rs:124` 确实存在 ✓；`evidence/ocr.rs.fixed` 与 HEAD 的 `src-tauri/src/ocr.rs` sha256 同为 `5D5E17A0E377D31A…`，真机装的那个包有据 ✓。核不到的只有 F2。
+- **C7 真机**：`evidence/device-fix-run-{1,2,3}.png` 三张分别打开——都是 1080×2400 真机结果页、`11 段 · 185 行`（2.53 s / 2.45 s / 2.5 s），应用存活；三张 sha256 各异（不是同一张复用）。`device-fix-crash-{1,2,3}.txt` 三者均 0 字节，`device-fix-summary.txt` 三轮 `crash行数=0`。
+- **C8 模块边界**：新增符号只有私有 `center_y` 与 `reading_order`，无新导出、无跨模块 import，`recognize` 签名与 `Line` / `OcrResult` 未变，与 §1.4「已有接口吸收」一致；缝就在 §1.4 指的 `reading_order`，找得到。
+- **D1 设计一致**：§1.1 写 `外观：无`，N/A。
+
+P3（仅记录，不作为打回理由）：
+
+- `evidence/user-run1.png` 与 `device-fix-run-1.png` 的 sha256 完全相同（`B796FE59…`），`user-run1-crash.txt` 与 `device-fix-crash-1.txt` 都是 0 字节且同一秒创建——这两个文件是同一轮的副本，不是「用户自己那次」的独立证据，收尾时别当成第四次验证。
+- §2.1 的行号有两处偏移：接线实际在 `:445`（444 是它上面的注释行）；新单测实际起于 `:591`（文档写 590-658，实际 591-659）。
+- `reading_order` 的文档注释用了 `/** … @param … */` 的 JSDoc 形式，rustdoc 不解析 `@param`；仓库其它位置用 `///`。
+
+判定：**需修**（P0 0 条 / P1 2 条 / P2 0 条）
+
+修完要回看：F1 怎么让门禁红（真做，或者写清本支为什么钉不住并交 lead / 用户裁定，不要只在 §4 里再申明一次）；F2 更正 §1.7 的判定命令并重跑 §2.3 / §2.8 的对应记录；改完重跑 `cargo test -j 1`，并再跑一次 F1 那条变异（删接线行，这次必须红）。
 
 ---
 
@@ -264,6 +294,13 @@ F1(P0) <file:line> | repro: <命令/测试> | 期望: <…> | 实际: <…> | �
 
 | F | 改了什么 | 钉住它的测试 | 变异证据 |
 |---|---|---|---|
+| F1（接线没有兜底） | 把「归一化 → 排序 → 编号」抽成 `lines_from_blocks`（`src-tauri/src/ocr.rs:440`），`recognize` 只从它拿 `lines`（`:421`）；新增两条不依赖模型的测试：整理链本身、以及跑真 `recognize` 的整条链（模型在则跑，缺模型跳过） | `ocr::tests::文字块整理成行且按阅读顺序编号`（`:645`）、`ocr::tests::识别整条链会把文字块整理成行`（`:684`） | 把 `recognize` 的整理调用换成 `Vec::new()` → 红：`行数太少：0——recognize 里是不是漏了 lines_from_blocks？`（`:698`）；去掉 `lines_from_blocks` 里的 `reading_order` → 红：`left: ["上层-左","上层-右","下一带"]` |
+| F2（验收 1 的判定命令不可复现） | §1.7 第 1 条、§2.3、§2.8 的判定命令补 `$env:PPOCR_EXPECT='内部存储设备'`，并按该命令重跑了一遍（`耗时：4240 ms`、`1 passed`、exit 0） | 命令本身 | 不带 `PPOCR_EXPECT` → `panicked at src-tauri/tests/ocr_models.rs:123:5`（复现审核者原文）；带上 → ok/exit 0 |
+| P3（`user-run1.png` 与 `device-fix-run-1.png` 同哈希） | 确认是同一张的副本；§2.8 只把 `device-fix-run-{1,2,3}.png` 当三次独立证据（第二次真机复测后两者已不是同一批截图） | — | — |
+
+附注（门禁）：`check-alignment --verify-refs` 现在仍 exit 3，报的三处都来自 §3.1 审核意见原文里的裸文件名（`ocr.rs:633` / `ocr.rs:641` / `tests\ocr_models.rs:123`）。§3 是审核者写的内容，按「只追加」我没有改；它们对应的真实路径是 `src-tauri/src/ocr.rs:633`、`src-tauri/src/ocr.rs:641`、`src-tauri/tests/ocr_models.rs:123`（均已核实存在）。请审核者在 §3.2 一并更正。
+
+复审时值得看的两个地方：① `识别整条链会把文字块整理成行` 的跳过条件（只看 `resources/models/pp_ocrv6_tiny/det.onnx` 是否存在）会不会在某些机器上永远跳过；② `lines_from_blocks` 抽出后 `recognize` 的返回是否仍与旧实现逐字段一致（`elapsed_ms` / `width` / `height` 未动）。
 
 ---
 

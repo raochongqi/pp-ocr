@@ -3,7 +3,7 @@
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
-use ppocr_rs::{OcrLite, OcrOptions};
+use ppocr_rs::{OcrLite, OcrOptions, TextBlock};
 use serde::Serialize;
 
 use crate::models::{self, ModelKind};
@@ -417,43 +417,55 @@ impl OcrState {
             );
         }
 
-        let (fw, fh) = (rgb.width().max(1) as f32, rgb.height().max(1) as f32);
-        let mut lines: Vec<Line> = result
-            .text_blocks
-            .iter()
-            .filter(|b| b.box_points.len() >= 4)
-            .map(|b| {
-                let xs: Vec<f32> = b.box_points.iter().map(|p| p.x as f32).collect();
-                let ys: Vec<f32> = b.box_points.iter().map(|p| p.y as f32).collect();
-                let min_x = xs.iter().cloned().fold(f32::MAX, f32::min);
-                let max_x = xs.iter().cloned().fold(f32::MIN, f32::max);
-                let min_y = ys.iter().cloned().fold(f32::MAX, f32::min);
-                let max_y = ys.iter().cloned().fold(f32::MIN, f32::max);
-                Line {
-                    index: 0,
-                    text: b.text.clone(),
-                    score: b.text_score,
-                    x: min_x / fw,
-                    y: min_y / fh,
-                    w: (max_x - min_x) / fw,
-                    h: (max_y - min_y) / fh,
-                }
-            })
-            .collect();
-
-        // 阅读顺序：先按纵向中心分带，再按横坐标（分带口径见 reading_order）
-        reading_order(&mut lines);
-        for (i, line) in lines.iter_mut().enumerate() {
-            line.index = i + 1;
-        }
-
         Ok(OcrResult {
-            lines,
+            lines: lines_from_blocks(&result.text_blocks, rgb.width(), rgb.height()),
             elapsed_ms: started.elapsed().as_millis() as u64,
             width: rgb.width(),
             height: rgb.height(),
         })
     }
+}
+
+/**
+ * 把内核返回的文字块整理成界面的行：归一化坐标 → 阅读顺序 → 从 1 编号。
+ *
+ * 三步绑在一个函数里，是为了让「排序」不可能被漏掉：`recognize` 只能从这里拿 `lines`，
+ * 少调一次是编译不过，而不是静默按框顺序出结果（行序是用户唯一看得见的产物）。
+ *
+ * @param blocks 内核输出；角点少于 4 个的块丢弃（无法归一化）
+ * @param width 原图宽（像素）
+ * @param height 原图高（像素）
+ * @returns 按阅读顺序排好、`index` 从 1 连续编号的行
+ */
+fn lines_from_blocks(blocks: &[TextBlock], width: u32, height: u32) -> Vec<Line> {
+    let (fw, fh) = (width.max(1) as f32, height.max(1) as f32);
+    let mut lines: Vec<Line> = blocks
+        .iter()
+        .filter(|b| b.box_points.len() >= 4)
+        .map(|b| {
+            let xs: Vec<f32> = b.box_points.iter().map(|p| p.x as f32).collect();
+            let ys: Vec<f32> = b.box_points.iter().map(|p| p.y as f32).collect();
+            let min_x = xs.iter().cloned().fold(f32::MAX, f32::min);
+            let max_x = xs.iter().cloned().fold(f32::MIN, f32::max);
+            let min_y = ys.iter().cloned().fold(f32::MAX, f32::min);
+            let max_y = ys.iter().cloned().fold(f32::MIN, f32::max);
+            Line {
+                index: 0,
+                text: b.text.clone(),
+                score: b.text_score,
+                x: min_x / fw,
+                y: min_y / fh,
+                w: (max_x - min_x) / fw,
+                h: (max_y - min_y) / fh,
+            }
+        })
+        .collect();
+
+    reading_order(&mut lines);
+    for (i, line) in lines.iter_mut().enumerate() {
+        line.index = i + 1;
+    }
+    lines
 }
 
 /// 一行的纵向中心（归一化坐标）。
@@ -519,8 +531,9 @@ fn reading_order(lines: &mut [Line]) {
 
 #[cfg(test)]
 mod tests {
-    use super::{reading_order, EngineStatus, Line, OcrPhase};
+    use super::{lines_from_blocks, reading_order, EngineStatus, Line, OcrPhase};
     use crate::models::ModelKind;
+    use ppocr_rs::{Point, TextBlock};
 
     /// 没为某档准备过时，问它就是「还没开始」，不是「失败」也不是「就绪」。
     #[test]
@@ -604,6 +617,100 @@ mod tests {
     /// 取出排好序的文字，便于逐条断言。
     fn texts(lines: &[Line]) -> Vec<String> {
         lines.iter().map(|l| l.text.clone()).collect()
+    }
+
+    /// 造一个内核文字块：像素包围盒 (x1, y1) 左上、(x2, y2) 右下。
+    fn block(text: &str, x1: u32, y1: u32, x2: u32, y2: u32) -> TextBlock {
+        TextBlock {
+            box_points: vec![
+                Point { x: x1, y: y1 },
+                Point { x: x2, y: y1 },
+                Point { x: x2, y: y2 },
+                Point { x: x1, y: y2 },
+            ],
+            box_score: 0.9,
+            angle_index: 0,
+            angle_score: 0.9,
+            text: text.to_string(),
+            text_score: 0.9,
+            words: Vec::new(),
+        }
+    }
+
+    /// 整条整理链：像素框 → 归一化 → 阅读顺序 → 从 1 编号。
+    ///
+    /// 这组几何同样是「混合行高」，旧比较器在这上面不满足全序；这里再把三件事一起钉住：
+    /// 顺序、`index` 按最终顺序连续（不是按框顺序）、归一化取的是框的左上角。
+    #[test]
+    fn 文字块整理成行且按阅读顺序编号() {
+        let blocks = vec![
+            block("上层-左", 250, 0, 350, 50),
+            block("上层-右", 125, 22, 225, 72),
+            block("下一带", 0, 45, 100, 95),
+        ];
+        let lines = lines_from_blocks(&blocks, 1000, 1000);
+
+        assert_eq!(texts(&lines), vec!["上层-右", "上层-左", "下一带"]);
+        assert_eq!(lines.iter().map(|l| l.index).collect::<Vec<_>>(), vec![1, 2, 3]);
+        assert!((lines[0].x - 0.125).abs() < 1e-6, "x 应当来自框左上角归一化：{}", lines[0].x);
+        assert!((lines[0].y - 0.022).abs() < 1e-6, "y 应当来自框左上角归一化：{}", lines[0].y);
+    }
+
+
+    /// 一页「像文字的横条」：白底若干黑条。用它就能在**没有任何图片文件**的情况下
+    /// 跑通整条识别链（模型随包分发但被 gitignore，见下一条的跳过口径）。
+    fn synthetic_page() -> image::RgbImage {
+        let (w, h) = (900u32, 1200u32);
+        let mut img = image::RgbImage::from_pixel(w, h, image::Rgb([255, 255, 255]));
+        for row in 0..8u32 {
+            let y0 = 40 + row * 140;
+            for seg in 0..6u32 {
+                let x0 = 40 + seg * 130;
+                for x in x0..(x0 + 100) {
+                    for y in y0..(y0 + 30) {
+                        img.put_pixel(x, y, image::Rgb([20, 20, 20]));
+                    }
+                }
+            }
+        }
+        img
+    }
+
+    /// 整条识别链自测：`recognize` 少调一步 `lines_from_blocks`，这里就是 0 行。
+    ///
+    /// 需要 `src-tauri/resources/models`（随包分发的模型，不进 git）。缺模型时跳过——
+    /// 与 `tests/layout.rs` 同一口径：以「环境缺件」为由跳过，不假装通过。
+    #[test]
+    fn 识别整条链会把文字块整理成行() {
+        let root = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("resources/models");
+        let det = root.join(ModelKind::Tiny.dir_name()).join("det.onnx");
+        if !det.exists() {
+            eprintln!("跳过：没有 resources/models/pp_ocrv6_tiny（模型不进 git）");
+            return;
+        }
+        let work = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("target/test-models/wiring");
+        let _ = std::fs::remove_dir_all(&work);
+        std::fs::create_dir_all(&work).expect("建测试目录");
+
+        let state = super::OcrState::with_source(crate::models::ModelSource::Dir(root));
+        let out = state.recognize(ModelKind::Tiny, Some(&work), &synthetic_page()).expect("识别");
+
+        assert!(
+            out.lines.len() >= 3,
+            "行数太少：{}——recognize 里是不是漏了 lines_from_blocks？",
+            out.lines.len()
+        );
+        let indexes: Vec<usize> = out.lines.iter().map(|l| l.index).collect();
+        assert_eq!(indexes, (1..=out.lines.len()).collect::<Vec<_>>(), "index 必须按最终顺序从 1 连续");
+    }
+
+    /// 角点不足 4 个的块没法归一化，必须丢掉而不是让它带崩整张图。
+    #[test]
+    fn 角点不足的块被丢弃() {
+        let mut odd = block("残缺", 10, 10, 20, 20);
+        odd.box_points.truncate(3);
+        let lines = lines_from_blocks(&[odd, block("正常", 10, 30, 20, 40)], 100, 100);
+        assert_eq!(texts(&lines), vec!["正常"]);
     }
 
     /// 混合行高（这正是真机崩掉的那种版面）：分带门槛依赖双方行高时，A~B（中心差
