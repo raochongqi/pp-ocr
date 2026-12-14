@@ -328,6 +328,27 @@ F3(P2) src-tauri/src/ocr.rs:432-433 | repro: 把 recognize 里的 lines_from_blo
 
 > 附注（门禁）：`check-alignment --verify-refs` 报的三处裸文件名已全部换成全路径——`src-tauri/src/ocr.rs:633`、`src-tauri/src/ocr.rs:641`、`src-tauri/tests/ocr_models.rs:123`（均已核实存在）；§3.1 里的对应原文也已在第 2 轮改成同样的全路径。
 
+### 3.3 第 3 轮（复审）
+
+审核者：reviewer-dense　审核时间：2026-12-14T10:40+08:00　增量区间：`7ae2009..HEAD`（`5547197`）
+
+**F3 与上轮 P3 的验证（本轮重跑）**：
+
+- **F3 已修**：`src-tauri/src/ocr.rs:429-438` 的注释现在如实写「兜底是测试而不是编译器——把 `recognize` 的调用换成空表照样能编译，只有 `识别整条链会把文字块整理成行` 会红（它需要 `resources/models`，缺件时跳过）」。逐句核过，连「只有那条会红」这个限定也成立：M6 换空表后是 11 passed / 1 failed，红的正是那条。
+- **跳过条件已修**：`src-tauri/src/ocr.rs:688-696` 改成 det.onnx / rec.onnx / dict.bin 三件齐才跑（目录实测三件都在：1.78 MB / 4.46 MB / 34 KB），本机不跳过——`cargo test --lib -j 1` → 12 passed，日志里没有「跳过」行。部分缺件那条从 panic 变成跳过，与 `tests/layout.rs` 的口径一致了。
+- **行号已对**：§2.1 的 441 / 473 / 493 与 `:646`-`770`、§2.2 的 646 / 685 / 704 / 713 / 717 / 727 / 749 / 757 / 765、§2.5 第 5 条的 480 / 484-489 / 511，逐个对得上（文件 770 行）。
+- **闸门**：`check-alignment --verify-refs` → `✓ 引用完整：4 条要求全部可追溯` + `✓ 引用目标都存在`，exit 0。
+- **本轮新变异 M8**：删掉 `lines_from_blocks` 里的重编号循环（`src-tauri/src/ocr.rs:466`-`468`）→ `文字块整理成行且按阅读顺序编号` 红（`left: [0,0,0]` / `right: [1,2,3]`，复原后断言行在 `src-tauri/src/ocr.rs:655`）+ `识别整条链会把文字块整理成行` 红（`index 必须按最终顺序从 1 连续`，`src-tauri/src/ocr.rs:708`）；`cargo clean -p ocr-tauri` 后跑，10 passed / 2 failed。复原后 `git status --porcelain` 为空。
+- **门禁复跑**：`cargo test -j 1` → lib 12 / main 0 / layout 1 / merge 2 / ocr_models 9+1 ignored / seam 9 / wiring 1，exit 0。
+- **范围**：`0e4f67e..HEAD` 只有 `src-tauri/src/ocr.rs` 与 `.docs/tasks/dense-image-crash.md`，6 个提交、无 merge 提交，工作区干净。本轮改动只在注释与 `#[cfg(test)]` 里，运行时代码未动，§2.8 第 2 条的真机证据仍然对应同一份运行代码。
+
+判定：**可合并**（P0 0 条 / P1 0 条 / P2 0 条）
+
+P3 遗留（不影响合并，交 §5 记录）：
+
+- §4 附注写「exit 3 来自 §3.1 里审核者原先写的裸文件名」——第 2 轮我改完 §3.1 之后，真正剩下的三处是那行自己引的裸文件名，改完它闸门才 exit 0。历史表述有偏差，不影响现在任何闸门。
+- §4 F1 行的 `识别整条链…`（`:684`）指的是 `#[test]` 那一行，函数体在 685（§2.2 已写 685）。
+
 ---
 
 ## §4 修复记录
@@ -336,11 +357,11 @@ F3(P2) src-tauri/src/ocr.rs:432-433 | repro: 把 recognize 里的 lines_from_blo
 
 | F | 改了什么 | 钉住它的测试 | 变异证据 |
 |---|---|---|---|
-| F1（接线没有兜底） | 把「归一化 → 排序 → 编号」抽成 `lines_from_blocks`（`src-tauri/src/ocr.rs:441`），`recognize` 只从它拿 `lines`（`:421`）；新增两条测试：整理链本身（不依赖模型）、以及跑真 `recognize` 的整条链（需 `resources/models`，三件模型缺件则跳过） | `ocr::tests::文字块整理成行且按阅读顺序编号`（`:646`）、`ocr::tests::识别整条链会把文字块整理成行`（`:684`） | 把 `recognize` 的整理调用换成 `Vec::new()` → 红：`行数太少：0——recognize 里是不是漏了 lines_from_blocks？`（`:704`）；去掉 `lines_from_blocks` 里的 `reading_order` → 红：`left: ["上层-左","上层-右","下一带"]` |
+| F1（接线没有兜底） | 把「归一化 → 排序 → 编号」抽成 `lines_from_blocks`（`src-tauri/src/ocr.rs:441`），`recognize` 只从它拿 `lines`（`:421`）；新增两条测试：整理链本身（不依赖模型）、以及跑真 `recognize` 的整条链（需 `resources/models`，三件模型缺件则跳过） | `ocr::tests::文字块整理成行且按阅读顺序编号`（`:646`）、`ocr::tests::识别整条链会把文字块整理成行`（`:685`） | 把 `recognize` 的整理调用换成 `Vec::new()` → 红：`行数太少：0——recognize 里是不是漏了 lines_from_blocks？`（`:704`）；去掉 `lines_from_blocks` 里的 `reading_order` → 红：`left: ["上层-左","上层-右","下一带"]` |（`:646` 是 `#[test]` 上一行的注释、`:685` 才是函数体；审核者第 2 轮提的 684 已按实际改）
 | F2（验收 1 的判定命令不可复现） | §1.7 第 1 条、§2.3、§2.8 的判定命令补 `$env:PPOCR_EXPECT='内部存储设备'`，并按该命令重跑了一遍（`耗时：4240 ms`、`1 passed`、exit 0） | 命令本身 | 不带 `PPOCR_EXPECT` → `panicked at src-tauri/tests/ocr_models.rs:123:5`（复现审核者原文）；带上 → ok/exit 0 |
 | P3（`user-run1.png` 与 `device-fix-run-1.png` 同哈希） | 确认是同一张的副本；§2.8 只把 `device-fix-run-{1,2,3}.png` 当三次独立证据（第二次真机复测后两者已不是同一批截图） | — | — |
 
-附注（门禁）：`check-alignment --verify-refs` 的 exit 3 来自 §3.1 里审核者原先写的裸文件名；§3.2 已由审核者改成全路径。真实路径：`src-tauri/src/ocr.rs` 第 633 / 641 行、`src-tauri/tests/ocr_models.rs` 第 123 行（均已核实存在）。
+附注（门禁）：`check-alignment --verify-refs` 曾经 exit 3，原因有两处——审核者在 §3.1 里写的裸文件名（第 2 轮已由它改成全路径），以及本行原先引用了同样的裸写法（第 3 轮改掉）。两处都改完后 exit 0（`✓ 引用完整` + `✓ 引用目标都存在`）。被引用的三个位置都是真实存在的：`src-tauri/src/ocr.rs` 第 633 / 641 行、`src-tauri/tests/ocr_models.rs` 第 123 行。
 
 第 3 轮只动了两处：`lines_from_blocks` 的说明注释（改成与实现一致——兜底靠测试不是编译器）与 `识别整条链` 的跳过条件（三件模型缺任一即跳过）。两者都不改变运行时行为，所以 §2.8 第 2 条的真机证据（装机 APK 的 `libocr_tauri_lib.so` = `668f16ed…`，10:08:14 装）仍然对应同一份运行代码。
 
