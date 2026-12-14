@@ -3,7 +3,7 @@
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
-use ppocr_rs::{OcrLite, OcrOptions};
+use ppocr_rs::{OcrLite, OcrOptions, TextBlock};
 use serde::Serialize;
 
 use crate::models::{self, ModelKind};
@@ -417,47 +417,8 @@ impl OcrState {
             );
         }
 
-        let (fw, fh) = (rgb.width().max(1) as f32, rgb.height().max(1) as f32);
-        let mut lines: Vec<Line> = result
-            .text_blocks
-            .iter()
-            .filter(|b| b.box_points.len() >= 4)
-            .map(|b| {
-                let xs: Vec<f32> = b.box_points.iter().map(|p| p.x as f32).collect();
-                let ys: Vec<f32> = b.box_points.iter().map(|p| p.y as f32).collect();
-                let min_x = xs.iter().cloned().fold(f32::MAX, f32::min);
-                let max_x = xs.iter().cloned().fold(f32::MIN, f32::max);
-                let min_y = ys.iter().cloned().fold(f32::MAX, f32::min);
-                let max_y = ys.iter().cloned().fold(f32::MIN, f32::max);
-                Line {
-                    index: 0,
-                    text: b.text.clone(),
-                    score: b.text_score,
-                    x: min_x / fw,
-                    y: min_y / fh,
-                    w: (max_x - min_x) / fw,
-                    h: (max_y - min_y) / fh,
-                }
-            })
-            .collect();
-
-        // 阅读顺序：先按纵向中心分带，再按横坐标
-        lines.sort_by(|a, b| {
-            let ay = a.y + a.h / 2.0;
-            let by = b.y + b.h / 2.0;
-            let band = 0.5 * (a.h + b.h) / 2.0;
-            if (ay - by).abs() > band {
-                ay.partial_cmp(&by).unwrap_or(std::cmp::Ordering::Equal)
-            } else {
-                a.x.partial_cmp(&b.x).unwrap_or(std::cmp::Ordering::Equal)
-            }
-        });
-        for (i, line) in lines.iter_mut().enumerate() {
-            line.index = i + 1;
-        }
-
         Ok(OcrResult {
-            lines,
+            lines: lines_from_blocks(&result.text_blocks, rgb.width(), rgb.height()),
             elapsed_ms: started.elapsed().as_millis() as u64,
             width: rgb.width(),
             height: rgb.height(),
@@ -465,10 +426,115 @@ impl OcrState {
     }
 }
 
+/**
+ * 把内核返回的文字块整理成界面的行：归一化坐标 → 阅读顺序 → 从 1 编号。
+ *
+ * 三步绑在一个函数里是为了只有一个装配点：排序、编号不会再是 `recognize` 里一行可以被
+ * 默默删掉的裸语句。真正的兜底是测试而不是编译器——把 `recognize` 的调用换成空表照样能
+ * 编译，只有 `识别整条链会把文字块整理成行` 会红（它需要 `resources/models`，缺件时跳过）。
+ *
+ * @param blocks 内核输出；角点少于 4 个的块丢弃（无法归一化）
+ * @param width 原图宽（像素）
+ * @param height 原图高（像素）
+ * @returns 按阅读顺序排好、`index` 从 1 连续编号的行
+ */
+fn lines_from_blocks(blocks: &[TextBlock], width: u32, height: u32) -> Vec<Line> {
+    let (fw, fh) = (width.max(1) as f32, height.max(1) as f32);
+    let mut lines: Vec<Line> = blocks
+        .iter()
+        .filter(|b| b.box_points.len() >= 4)
+        .map(|b| {
+            let xs: Vec<f32> = b.box_points.iter().map(|p| p.x as f32).collect();
+            let ys: Vec<f32> = b.box_points.iter().map(|p| p.y as f32).collect();
+            let min_x = xs.iter().cloned().fold(f32::MAX, f32::min);
+            let max_x = xs.iter().cloned().fold(f32::MIN, f32::max);
+            let min_y = ys.iter().cloned().fold(f32::MAX, f32::min);
+            let max_y = ys.iter().cloned().fold(f32::MIN, f32::max);
+            Line {
+                index: 0,
+                text: b.text.clone(),
+                score: b.text_score,
+                x: min_x / fw,
+                y: min_y / fh,
+                w: (max_x - min_x) / fw,
+                h: (max_y - min_y) / fh,
+            }
+        })
+        .collect();
+
+    reading_order(&mut lines);
+    for (i, line) in lines.iter_mut().enumerate() {
+        line.index = i + 1;
+    }
+    lines
+}
+
+/// 一行的纵向中心（归一化坐标）。
+fn center_y(line: &Line) -> f32 {
+    line.y + line.h / 2.0
+}
+
+/**
+ * 按阅读顺序重排：先按纵向中心分带，带内按横坐标。
+ *
+ * 分带口径（用户 2026-12-14T09:0x 裁定 A）：按中心纵坐标升序扫一遍，逐条与**所在带的
+ * 代表行**（该带的第一条）比，`|Δ中心y| ≤ (行高 + 代表行高)/4` 即同带，否则开新带。
+ * 带号是每行自己的一个数，所以「是不是同一行」不再取决于比较的双方。
+ *
+ * 旧实现把这个门槛算成 `(h_a + h_b)/4`，于是出现 A 与 B 同带、B 与 C 同带、A 与 C
+ * 却跨带：比较函数不满足全序，`sort_by` 会以 `user-provided comparison function does
+ * not correctly implement a total order` panic；release 是 `panic = "abort"`，用户看到
+ * 的就是识别到一半应用直接消失（真机 crash buffer 的 Abort message 就是这一句）。
+ *
+ * 所有比较都走 `f32::total_cmp`：它是全序，NaN 也有确定位置，排序器不会再检出违例。
+ *
+ * @param lines 待重排的行；原地按阅读顺序排列，`index` 由调用方重编号
+ */
+fn reading_order(lines: &mut [Line]) {
+    if lines.len() < 2 {
+        return;
+    }
+
+    // 1) 按中心纵坐标升序，作为聚带的扫描顺序（同一中心再按横坐标，键仍来自单行）
+    let mut scan: Vec<usize> = (0..lines.len()).collect();
+    scan.sort_by(|&a, &b| {
+        center_y(&lines[a])
+            .total_cmp(&center_y(&lines[b]))
+            .then_with(|| lines[a].x.total_cmp(&lines[b].x))
+    });
+
+    // 2) 贪心聚带：逐条与所在带的代表行比，超出半个行高就开新带
+    let mut band = vec![0usize; lines.len()];
+    let mut current = 0usize;
+    let mut representative = scan[0];
+    for &i in &scan {
+        let limit = (lines[i].h + lines[representative].h) / 4.0;
+        let far = (center_y(&lines[i]) - center_y(&lines[representative])).abs();
+        // 写成 `!(far <= limit)` 而不是 `far > limit`：NaN 时按「不同带」处理，
+        // 同带与不同带只有两种结果，不存在第三种判定
+        if !(far <= limit) {
+            current += 1;
+            representative = i;
+        }
+        band[i] = current;
+    }
+
+    // 3) 带间按带号、带内按横坐标：两个键都来自单行，全序
+    let mut order: Vec<usize> = (0..lines.len()).collect();
+    order.sort_by(|&a, &b| band[a].cmp(&band[b]).then_with(|| lines[a].x.total_cmp(&lines[b].x)));
+
+    // 4) 按新顺序写回；Line 很小，克隆比在这里搬所有权清楚
+    let sorted: Vec<Line> = order.iter().map(|&i| lines[i].clone()).collect();
+    for (dst, src) in lines.iter_mut().zip(sorted) {
+        *dst = src;
+    }
+}
+
 #[cfg(test)]
 mod tests {
-    use super::{EngineStatus, OcrPhase};
+    use super::{lines_from_blocks, reading_order, EngineStatus, Line, OcrPhase};
     use crate::models::ModelKind;
+    use ppocr_rs::{Point, TextBlock};
 
     /// 没为某档准备过时，问它就是「还没开始」，不是「失败」也不是「就绪」。
     #[test]
@@ -534,5 +600,171 @@ mod tests {
         assert!(status.commit(latest));
         assert!(status.ready(ModelKind::Tiny));
         assert_eq!(status.phase_of(ModelKind::Small), OcrPhase::Idle);
+    }
+
+    /// 造一行：横坐标 x、纵向中心 cy、行高 h（都是归一化坐标）。
+    fn line(text: &str, x: f32, cy: f32, h: f32) -> Line {
+        Line {
+            index: 0,
+            text: text.to_string(),
+            score: 1.0,
+            x,
+            y: cy - h / 2.0,
+            w: 0.1,
+            h,
+        }
+    }
+
+    /// 取出排好序的文字，便于逐条断言。
+    fn texts(lines: &[Line]) -> Vec<String> {
+        lines.iter().map(|l| l.text.clone()).collect()
+    }
+
+    /// 造一个内核文字块：像素包围盒 (x1, y1) 左上、(x2, y2) 右下。
+    fn block(text: &str, x1: u32, y1: u32, x2: u32, y2: u32) -> TextBlock {
+        TextBlock {
+            box_points: vec![
+                Point { x: x1, y: y1 },
+                Point { x: x2, y: y1 },
+                Point { x: x2, y: y2 },
+                Point { x: x1, y: y2 },
+            ],
+            box_score: 0.9,
+            angle_index: 0,
+            angle_score: 0.9,
+            text: text.to_string(),
+            text_score: 0.9,
+            words: Vec::new(),
+        }
+    }
+
+    /// 整条整理链：像素框 → 归一化 → 阅读顺序 → 从 1 编号。
+    ///
+    /// 这组几何同样是「混合行高」，旧比较器在这上面不满足全序；这里再把三件事一起钉住：
+    /// 顺序、`index` 按最终顺序连续（不是按框顺序）、归一化取的是框的左上角。
+    #[test]
+    fn 文字块整理成行且按阅读顺序编号() {
+        let blocks = vec![
+            block("上层-左", 250, 0, 350, 50),
+            block("上层-右", 125, 22, 225, 72),
+            block("下一带", 0, 45, 100, 95),
+        ];
+        let lines = lines_from_blocks(&blocks, 1000, 1000);
+
+        assert_eq!(texts(&lines), vec!["上层-右", "上层-左", "下一带"]);
+        assert_eq!(lines.iter().map(|l| l.index).collect::<Vec<_>>(), vec![1, 2, 3]);
+        assert!((lines[0].x - 0.125).abs() < 1e-6, "x 应当来自框左上角归一化：{}", lines[0].x);
+        assert!((lines[0].y - 0.022).abs() < 1e-6, "y 应当来自框左上角归一化：{}", lines[0].y);
+    }
+
+
+    /// 一页「像文字的横条」：白底若干黑条。用它就能在**没有任何图片文件**的情况下
+    /// 跑通整条识别链（模型随包分发但被 gitignore，见下一条的跳过口径）。
+    fn synthetic_page() -> image::RgbImage {
+        let (w, h) = (900u32, 1200u32);
+        let mut img = image::RgbImage::from_pixel(w, h, image::Rgb([255, 255, 255]));
+        for row in 0..8u32 {
+            let y0 = 40 + row * 140;
+            for seg in 0..6u32 {
+                let x0 = 40 + seg * 130;
+                for x in x0..(x0 + 100) {
+                    for y in y0..(y0 + 30) {
+                        img.put_pixel(x, y, image::Rgb([20, 20, 20]));
+                    }
+                }
+            }
+        }
+        img
+    }
+
+    /// 整条识别链自测：`recognize` 少调一步 `lines_from_blocks`，这里就是 0 行。
+    ///
+    /// 需要 `src-tauri/resources/models`（随包分发的模型，不进 git）。缺模型时跳过——
+    /// 与 `tests/layout.rs` 同一口径：以「环境缺件」为由跳过，不假装通过。
+    #[test]
+    fn 识别整条链会把文字块整理成行() {
+        let root = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("resources/models");
+        let dir = root.join(ModelKind::Tiny.dir_name());
+        // 三件缺一就没法跑：只查 det.onnx 的话，缺 rec/dict 时会在 recognize 里 panic，
+        // 而那是「环境缺件」不是本支坏了，同样按跳过处理
+        let complete = ["det.onnx", "rec.onnx", "dict.bin"].iter().all(|n| dir.join(n).exists());
+        if !complete {
+            eprintln!("跳过：resources/models/{} 不齐（模型不进 git）", ModelKind::Tiny.dir_name());
+            return;
+        }
+        let work = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("target/test-models/wiring");
+        let _ = std::fs::remove_dir_all(&work);
+        std::fs::create_dir_all(&work).expect("建测试目录");
+
+        let state = super::OcrState::with_source(crate::models::ModelSource::Dir(root));
+        let out = state.recognize(ModelKind::Tiny, Some(&work), &synthetic_page()).expect("识别");
+
+        assert!(
+            out.lines.len() >= 3,
+            "行数太少：{}——recognize 里是不是漏了 lines_from_blocks？",
+            out.lines.len()
+        );
+        let indexes: Vec<usize> = out.lines.iter().map(|l| l.index).collect();
+        assert_eq!(indexes, (1..=out.lines.len()).collect::<Vec<_>>(), "index 必须按最终顺序从 1 连续");
+    }
+
+    /// 角点不足 4 个的块没法归一化，必须丢掉而不是让它带崩整张图。
+    #[test]
+    fn 角点不足的块被丢弃() {
+        let mut odd = block("残缺", 10, 10, 20, 20);
+        odd.box_points.truncate(3);
+        let lines = lines_from_blocks(&[odd, block("正常", 10, 30, 20, 40)], 100, 100);
+        assert_eq!(texts(&lines), vec!["正常"]);
+    }
+
+    /// 混合行高（这正是真机崩掉的那种版面）：分带门槛依赖双方行高时，A~B（中心差
+    /// 0.0225）、B~C（0.0225）都落在门槛 (0.05+0.05)/4 = 0.025 内走去比横坐标，而 A 与 C
+    /// 差 0.045 超出门槛改去比纵坐标 → 结论自相矛盾，不是全序。旧实现在这组 7×3 = 21 行
+    /// 上必定 abort（真实语料实测：18 行不崩、21 行必崩）；新实现必须给出确定顺序：每组
+    /// 里「中心 0 的 x=0.25」与「中心 0.0225 的 x=0.125」同带 → 按 x 升序，中心 0.045 的
+    /// 行超出自己那一带的门槛，另开一带。
+    #[test]
+    fn 混合行高的行不会触发全序违例() {
+        let mut lines = Vec::new();
+        for g in 0..7 {
+            let base = g as f32 * 0.1;
+            lines.push(line(&format!("{g}-低"), 0.25, base, 0.05));
+            lines.push(line(&format!("{g}-中"), 0.125, base + 0.0225, 0.05));
+            lines.push(line(&format!("{g}-高"), 0.0, base + 0.045, 0.05));
+        }
+
+        reading_order(&mut lines);
+
+        let mut expected = Vec::new();
+        for g in 0..7 {
+            expected.push(format!("{g}-中"));
+            expected.push(format!("{g}-低"));
+            expected.push(format!("{g}-高"));
+        }
+        assert_eq!(texts(&lines), expected);
+    }
+
+    /// 单列等高：带间按纵坐标，从上到下。
+    #[test]
+    fn 单列自上而下() {
+        let mut lines = vec![line("三", 0.1, 0.5, 0.05), line("一", 0.1, 0.1, 0.05), line("二", 0.1, 0.3, 0.05)];
+        reading_order(&mut lines);
+        assert_eq!(texts(&lines), vec!["一", "二", "三"]);
+    }
+
+    /// 同一排的两栏（中心一样）：同带内按横坐标，左先右后——这是旧实现的既有口径。
+    #[test]
+    fn 同排两栏按横坐标从左到右() {
+        let mut lines = vec![line("右", 0.5, 0.2, 0.08), line("左", 0.1, 0.2, 0.08)];
+        reading_order(&mut lines);
+        assert_eq!(texts(&lines), vec!["左", "右"]);
+    }
+
+    /// 退化框（行高 0，门槛也算成 0）不许把排序搞崩：仍要给出确定顺序、一行不丢。
+    #[test]
+    fn 零高行也排得下去() {
+        let mut lines = vec![line("B", 0.3, 0.4, 0.0), line("A", 0.1, 0.4, 0.0)];
+        reading_order(&mut lines);
+        assert_eq!(texts(&lines), vec!["A", "B"]);
     }
 }
