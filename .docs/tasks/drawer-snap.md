@@ -430,22 +430,27 @@ F2(P3) .dsh-tmp/drawer-snap/evidence/device-after-up-220.png | repro: 字节探�
 
 ## §5 收尾
 
-<!-- lead 写。 -->
+- 闸口记录：G1 通过（用户 2026-12-16T13:4x「批准9条」；方案 1 + 关闭阈值 15%）；G3 第 1 轮可合并（审核者 reviewer-drawer@2026-12-16T14:28+08:00；P0=0 / P1=0 / P2=0 / P3=2，已修，不需复审）。
+- 裁定：无。越界申报已记 §2.5：源码净行 +94 在 +150 内；含测试重写全量净增 +265 超默认 150（T2，审核者未打回）；App.tsx 839→872 行（既有超阈值，仅动抽屉档位一类职责）。
+- 合并：`46b903f9b398a6d699a599b8be56c0d4be62ada6`，`Review: reviewer-drawer@2026-12-16T14:28+08:00`
+- 合并后门禁（2026-12-16 主干）：`npm test` → Test Files 39 passed (39) / Tests 319 passed (319)，exit 0；`npx tsc --noEmit` → exit 0；`npx playwright test` → 2 passed，exit 0；`cargo test --manifest-path src-tauri/Cargo.toml`（默认并行，全 target）→ exit 0。
+- 验收：9/9 达成。
+- 清理：worktree `git status --porcelain` 为空 → `git worktree remove F:\programing\ocr2_wt\drawer-snap` → `git branch -d task/drawer-snap`（`Deleted branch task/drawer-snap (was 0278d5b)`）；list 输出：
 
-- 闸口记录：<G1 通过 … G3 第 n 轮可合并>
-- 裁定：<偏离申报 / 越界 / 无>
-- 合并：`<commit>`，`Review: <审核者标识，从 §3 标题抄：优先会话 id，否则 名字@时间>`
-- 合并后门禁：<绿 / 红 + 处置>
-- 验收：<n>/<n> 达成（未达成的照抄 §2.8；用户接受了的写「用户接受第 k 条未达成」）
-- 清理：worktree 的 `git status --porcelain` 为空 → `git worktree remove` → `git branch -d`，附 list 输出
-- 遗留：<进队列的编号 + 去向>
+```
+worktree F:/programing/ocr2
+HEAD 46b903f9b398a6d699a599b8be56c0d4be62ada6
+branch refs/heads/main
+```
+
+- 遗留：只实测 emulator-5556（Android 8.0 / WebView 69，视口 800×1280 CSS）与 Chrome 360×800 探针；360×800 且非 0 系统栏的组合视口未实测（owner 自审最薄弱处）；未在真机验证。均不阻塞验收，不单立队列项。
 
 ### 交接块（lead 换人/上下文耗尽时接这五行）
 
 ```
-停在：<G2 第 3 步 / G3 待复审>
-已批：<设计锁 hash 与批准时间>
-未做：<下一步动作，一条命令>
-勿动：<本任务禁区>
+停在：G5 已完成（合并 + 全量门禁 + 清理 + §5）
+已批：ui-design-spec/DESIGN.lock 未变（sha256 1fd9dd36a9ce…）；验收 9 条用户 2026-12-16T13:4x 批准
+未做：无
+勿动：无
 文档：.docs/tasks/drawer-snap.md §0–§5
 ```
