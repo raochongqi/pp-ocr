@@ -241,22 +241,31 @@ F1(P3) `src/components/ImageZoom.tsx:218-219` | repro: 对照 §1.2 的现代 Ch
 
 ## §5 收尾
 
-<!-- lead 写。 -->
+- 闸口记录：G1 通过（用户 2026-12-16T11:27 批准两条验收）；G3 第 1 轮可合并（审核者 zoom-owner/zoom-reviewer；P0=0 / P1=0 / P2=0 / P3=1，已修）。
+- 裁定：无。字段校正：#2 来源由「用户原话 2026-12-16T10:39」更正为「设计稿 §2.2 + 已批 zoom-input §1.7 第 1–3、6–7 条」；用户 2026-12-16T11:27「zoom-render批准，算验收」把 #2 计为验收。
+- 合并：`c4438f7c09c9ca49fe7187938135eba522809ff5`，`Review: zoom-owner/zoom-reviewer`
+- 合并后门禁（2026-12-16 主干）：`npm test` → Test Files 39 passed (39) / Tests 311 passed (311)，exit 0；`npx tsc --noEmit` → exit 0；`npx playwright test` → 2 passed，exit 0；`cargo test --manifest-path src-tauri/Cargo.toml`（默认并行，全 target）→ exit 0。
+- 验收：2/2 达成。
+- 清理：worktree `git status --porcelain` 为空 → `git worktree remove F:\programing\ocr2_wt\zoom-rerender` → `git branch -d task/zoom-rerender`（`Deleted branch task/zoom-rerender (was 51a1618)`）；list 输出：
 
-- 闸口记录：<G1 通过 … G3 第 n 轮可合并>
-- 裁定：<偏离申报 / 越界 / 无>
-- 合并：`<commit>`，`Review: <审核者标识，从 §3 标题抄：优先会话 id，否则 名字@时间>`
-- 合并后门禁：<绿 / 红 + 处置>
-- 验收：<n>/<n> 达成（未达成的照抄 §2.8；用户接受了的写「用户接受第 k 条未达成」）
-- 清理：worktree 的 `git status --porcelain` 为空 → `git worktree remove` → `git branch -d`，附 list 输出
-- 遗留：<进队列的编号 + 去向>
+```
+worktree F:/programing/ocr2
+HEAD c4438f7c09c9ca49fe7187938135eba522809ff5
+branch refs/heads/main
+
+worktree F:/programing/ocr2_wt/drawer-snap
+HEAD 74df810beed77fa45d72a4fd315deff6ae7855b5
+branch refs/heads/task/drawer-snap
+```
+
+- 遗留：仅 emulator-5554（Android 8.0 / WebView 69）实测，无真机与其它 WebView 版本；未量连续捏合/滚轮过程中的帧率。均不阻塞验收，不单立队列项。
 
 ### 交接块（lead 换人/上下文耗尽时接这五行）
 
 ```
-停在：<G2 第 3 步 / G3 待复审>
-已批：<设计锁 hash 与批准时间>
-未做：<下一步动作，一条命令>
-勿动：<本任务禁区>
+停在：G5 已完成（合并 + 全量门禁 + 清理 + §5）
+已批：外观：无（设计锁不适用）
+未做：无
+勿动：无
 文档：.docs/tasks/zoom-rerender.md §0–§5
 ```

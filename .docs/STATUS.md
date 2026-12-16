@@ -21,11 +21,11 @@
 | `.docs/tasks/` | 每个任务一份，§5 是收尾 |
 | `.docs/subagent-overlay.md` | 能力名 → 本项目命令（门禁、设备、热区、已知陷阱） |
 
-## 门禁（2026-12-14 主干实测）
+## 门禁（2026-12-16 主干实测）
 
 | # | 用途 | 命令 | 期望 | 耗时 |
 |---|---|---|---|---|
-| 1 | 前端单测 | `npm test` | `Test Files 39 passed (39)` / `Tests 310 passed (310)` | ~40 s |
+| 1 | 前端单测 | `npm test` | `Test Files 39 passed (39)` / `Tests 311 passed (311)` | ~40 s |
 | 2 | 类型 | `npx tsc --noEmit` | 无输出，exit 0 | ~5 s |
 | 3 | e2e | `npx playwright test`（系统 Chrome，自起 `npm run dev` 在 1420） | `2 passed` | ~15 s |
 | 4 | Rust 单测 | `cargo test --manifest-path src-tauri/Cargo.toml --test merge -j 1` | `test result: ok. 2 passed` | 热态秒级 |
@@ -57,8 +57,7 @@
 
 | 项 | 状态 | 卡在哪 / 下一步 |
 |---|---|---|
-| **图片区放大失真（zoom-rerender）** | 进行中（2026-12-16 建档） | 用户 2026-12-16：图片区图片被缩放后再放大失真，说明不是真重渲染图片；owner 规划中 |
-| **竖屏结果窗口关闭档位（drawer-snap）** | 进行中（2026-12-16 建档） | 用户 2026-12-16：竖屏 60px 就关闭结果窗口难用，改为 3 档 1/3、2/3、屏幕底部才关闭；owner 规划中 |
+| **竖屏结果窗口关闭档位（drawer-snap）** | 进行中（2026-12-16 建档） | 用户 2026-12-16：竖屏 60px 就关闭结果窗口难用，改为 3 档 1/3、2/3、屏幕底部才关闭；owner 已交三案（§1.9），待用户选方向，未定前不写码 |
 | **spec 回写** | 未开工 | `spec.md:111`（该行 2px 红框）、`:112`（点击区域框 = 勾选该段全部行）、`:185`（两项）已被用户更晚的原话推翻；不回写的话照 spec 实现的人会写回旧行为。待用户决定是否开 T1 任务 |
 | Q-02 测试 | 部分交付 | 前端集成测试已随 `mui-rewrite` 交付；**后端覆盖率门槛、「所有可见操作」清单口径待用户定** |
 | Q-06 全路径 e2e | 未开工 | 依赖已解除；需先定「所有可见操作」清单 |
@@ -92,4 +91,4 @@
 
 ## 历史索引
 
-`migrate-repo` `ui-design-spec` `mui-rewrite` `safe-area` `rotation-layout` `mobile-fixes` `fast-build` `q07-startup-crash` `app-icon` `model-switch-slow` `stage-geometry` `theme-contrast` `zoom-input` `select-copy` `icon-plate` `dense-image-crash` —— 各自的验收数字、审查往来、合并提交与遗留都在 `.docs/tasks/<slug>.md` §5。
+`migrate-repo` `ui-design-spec` `mui-rewrite` `safe-area` `rotation-layout` `mobile-fixes` `fast-build` `q07-startup-crash` `app-icon` `model-switch-slow` `stage-geometry` `theme-contrast` `zoom-input` `select-copy` `icon-plate` `dense-image-crash` `zoom-rerender` —— 各自的验收数字、审查往来、合并提交与遗留都在 `.docs/tasks/<slug>.md` §5。
