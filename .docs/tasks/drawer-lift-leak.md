@@ -236,9 +236,9 @@ exit 0（16:16 完成）；adb -s emulator-5554 install -r … → Success
 2. **接线**：`src/App.tsx:838` `height={sheetH}`（M2 证明改回 `drawerH` 集成红）；`src/App.tsx:620` 的 `sheetH` 读 `dragDrawerH`（由 `onDragHeight={setDragDrawerH}` 写入）；`src/components/Sheet.tsx:83` 的 `Math.max`（M1 证明红）。`onDragHeight` 回调链未改。
 3. **用例名 vs 断言**：「不做负向位移」→ `style.transform` 为 `""`（40px 与 150px，以及夹到 533）；「高度随实时高长高」→ `data-sheet-h` 409 / 519 + `toHaveStyle({ bottom: "0px", height: "408.81px" })` / `518.81px`；「底边钉在底部」→ bottom 0px（jsdom 无布局，bottom:0 是 CSS 事实）；「取景区仍贴抽屉上沿」→ stage 343 / 233（= 752 − 408.81 / 518.81 取整）；「松手回 2/3 档」→ 533 / 219；「最大夹在 maxHeight（533）」→ onDragHeight 最后为 533 且 transform 仍 `""`。
 4. **测试的价值**：两条改写测试直接咬 §1.7 #1（底边固定、高度长高、无负向位移）与既有 #4（松手吸附）；没有为私有函数 / 日志 / 常量写新测试。原有用例只改写这 2 条，同两文件其余 13 条断言未动；红→绿对照见 2.2 / 2.3。
-5. **注释 vs 事实**：`grep -n` 核过 `src/App.tsx:620` / `src/App.tsx:838`、`src/components/Sheet.tsx:21` / `src/components/Sheet.tsx:83`；`bottom: 0` 仍是 `src/components/Sheet.tsx:150`（未改）；Chrome 实测上拖 40px → 409 / stage 343 / top 391 / bottom 800 / transform 空，150px → 519 / 233 / 281 / 800 / 空，松手 533 / 219；设备实测 top / bottom / height 与注释一致（2.8 #4）。原注释「抽屉自己不动尺寸（仍只位移）」与实现不再一致，已改写为「向下只位移、向上由上层把高度长高」（Sheet.tsx 两处 prop 文档 + 组件文档 + applyDrag 注释）。
-6. **静默路径**：向上抬时若 `sheetH` 没接上实时高，抽屉会「不动」（不露底部但上沿不跟手）——集成用例 data-sheet-h 409 会红，不静默；若 `Math.max(0, …)` 丢了，会恢复本次缺陷（负向位移），两条测试红。无新增失败 / 拒绝 / 跳过分支。`drawerH > 0` 守卫（非结果态不取实时高）只有 Chrome 探针 `afterClose`（picker / data-sheet-h 0）与读码覆盖，没有单测能稳定观察到关闭补间的中间帧。
-7. **最薄弱的一处**：设备验证只在 emulator-5554（Android 8.0 / WebView 69，412×915 CSS，DPR 2.625，contentH 843，2/3 档 562、下档 348）做，没上真机；设备端拖动中间态是轮询采样（约 60ms 一次 + CDP 往返），只有少数快照（上拖 150 那次 356→363→381），不是逐帧；`drawerH > 0` 守卫无直接测试（第 6 条）；未在 Android 15 edge-to-edge 非 0 insets 以外的设备上跑。
+5. **注释 vs 事实**：`grep -n` 核过 `src/App.tsx:620` / `src/App.tsx:838`、`src/components/Sheet.tsx:21` / `src/components/Sheet.tsx:83`；`bottom: 0` 仍是 `src/components/Sheet.tsx:157`（未改；改前行号 :150，见 §2.9）；Chrome 实测上拖 40px → 409 / stage 343 / top 391 / bottom 800 / transform 空，150px → 519 / 233 / 281 / 800 / 空，松手 533 / 219；设备实测 top / bottom / height 与注释一致（2.8 #4）。原注释「抽屉自己不动尺寸（仍只位移）」与实现不再一致，已改写为「向下只位移、向上由上层把高度长高」（Sheet.tsx 两处 prop 文档 + 组件文档 + applyDrag 注释）。
+6. **静默路径**：向上抬时若 `sheetH` 没接上实时高，抽屉会「不动」（不露底部但上沿不跟手）——集成用例 data-sheet-h 409 会红，不静默；若 `Math.max(0, …)` 丢了，会恢复本次缺陷（负向位移），两条测试红。无新增失败 / 拒绝 / 跳过分支。`drawerH > 0` 守卫（非结果态不取实时高）原先只有 Chrome 探针 `afterClose` 覆盖 → 第 2 轮按 F1 补了「关闭当帧」用例（§2.9），去掉守卫会红。
+7. **最薄弱的一处**：设备验证只在 emulator-5554（Android 8.0 / WebView 69，412×915 CSS，DPR 2.625，contentH 843，2/3 档 562、下档 348）做，没上真机；设备端拖动中间态是轮询采样（约 60ms 一次 + CDP 往返），只有少数快照（上拖 150 那次 356→363→381），不是逐帧；`drawerH > 0` 守卫已在 §2.9 补测；未在 Android 15 edge-to-edge 非 0 insets 以外的设备上跑。
 8. **边界**：没 reach-in（只改所有权内 4 文件）；未改 `layout.ts`，未新增导出 / 签名（§1.4 已有接口吸收）；App.tsx 872 行（既有超 600 阈值，本次 +3 行仍在「抽屉档位」一类职责内，不触发拆分）；无落盘格式变化；无越界。源码 +19/−9，含测试改写合计 +35/−15（净 +20）在 +150 内。
 
 ### 2.6 顺带发现（不在本支修）
@@ -276,6 +276,15 @@ $ git status --porcelain   # 提交后
 设备事实：emulator-5554，Android 8.0 / WebView 69.0.3497.100，1080×2400 / density 420 → CSS 412×915 @DPR 2.625；contentH 843（insets top 24 / bottom 48）、2/3 档 562、下档 348（面板 348 > 内容高/3 281）；base.bottom = 867 是应用内容区底边（content 的 rect 含 48px 下 padding，到 915）。`adb input swipe` 坐标是物理像素：X=541、CSS y × 2.625。
 
 
+### 2.9 F1 / F2 修复后的补充（2026-12-16T16:48）
+
+- 新增用例 `src/integration/drawer-drag.test.tsx:268`「关闭当帧（touchEnd 那一刻）抽屉渲染高立刻归 0，不把实时高带进选择器那一帧」：从 2/3 档向下拖到实时高 80.33（< 120）后，不用 fireEvent（act 会把 screen 变化后的 effect 一起 flush 掉，看不到关闭那一帧），而是手动派发 touchend + MutationObserver 记 `data-sheet-h` 的每次变化（值 = 下一条 mutation 的 oldValue，最后一条取当前值）：断言只写一次 `0`（不许出现被实时高垫出来的 `80`）；结束时 data-screen=picker、result-list 不挂载。
+- M3：删掉 `src/App.tsx:620` 的 `drawerH > 0` 守卫（改成 `Math.max(drawerH, dragDrawerH ?? 0)`）→ `npx vitest run src/integration/drawer-drag.test.tsx -t "关闭当帧"` → `AssertionError: expected [ '80', '0' ] to deeply equal [ '0' ]`（1 failed）；复原后 16/16 通过。
+- 试过三种观测方式都被 React 的一次 flush 洗掉、不能作判据：fireEvent 后读、flushSync（react-dom）包住 dispatch 后读、`await Promise.resolve()` 后读 DOM——它们都早在读之前跑完 effect，守卫在不在都读 0；最终用 MutationObserver 记录属性变化才分得出守卫。
+- 新增 import：`src/integration/drawer-drag.test.tsx:2` 加 `createEvent`（@testing-library/react）。第 2 轮 `git diff --numstat`：`src/integration/drawer-drag.test.tsx` +41/−1；本任务文档另计（§2.5 三处文字 + §2.9 + §4）。
+- 修复后门禁：`npx vitest run src/components/Sheet.test.tsx src/integration/drawer-drag.test.tsx` → `Test Files 2 passed (2)` / `Tests 16 passed (16)`，exit 0；`npx vitest run src/integration src/components/Sheet.test.tsx src/lib/layout.test.ts src/lib/style-guard.test.ts src/lib/component-test-coverage.test.ts src/main.test.tsx` → `Test Files 12 passed (12)` / `Tests 132 passed (132)`，exit 0；`npx tsc --noEmit` → exit 0。
+- 行号更正（F2）：改后 `src/components/Sheet.tsx` 的 `position: absolute` 在 `:154`、`bottom: 0` 在 `:157`、`height: props.height` 在 `:160`；§1.2 里的 147 / 150 / 153 是改前行号（`src/components/Sheet.tsx:154` / `src/components/Sheet.tsx:157` / `src/components/Sheet.tsx:160` 为改后对应）。
+
 ---
 
 ## §3 审查意见（审核者 lift-reviewer@2026-12-16T16:31+08:00）
@@ -286,11 +295,26 @@ $ git status --porcelain   # 提交后
 
 ### 3.1 第 1 轮
 
-```
-F1(P0) <file:line> | repro: <命令/测试> | 期望: <…> | 实际: <…> | 影响: <用户会怎样>
-```
+判定：需修
+P0：1   P1：0   P2：0   P3：1（不打回）
 
-没有 finding 就写「无」。判定：<可合并 / 需修>（不要预填一个结论；预填的 finding 和结论会被当成真的读）
+F1(P0) src/App.tsx:620 | repro: 把 `const sheetH = drawerH > 0 ? Math.max(drawerH, dragDrawerH ?? 0) : drawerH;` 改成 `const sheetH = Math.max(drawerH, dragDrawerH ?? 0);` 后 `npx vitest run` → `Test Files 39 passed (39)` / `Tests 319 passed (319)`，exit 0；复原后 `git status --porcelain -- src/App.tsx` 为空 | 期望: 去掉 `drawerH > 0` 守卫应至少有一条用例红 | 实际: 全量绿；没有任何断言看关闭回选择器（或 Esc 打断）那一瞬的 height / data-sheet-h：去掉守卫后 touchEnd 当帧 sheetH = max(0, dragDrawerH) = 实时高，下一帧 rAF 才回 0，resultPane 也多留一帧 | 影响: 关闭首帧会把 height 从 0 抬回实时高再回 0（§1.6 自述破坏既有 220ms 关闭补间），这条回归保护是假的——日后改动去掉守卫，门禁不会报警。
+
+F2(P3) .docs/tasks/drawer-lift-leak.md:239 | repro: `grep -n "bottom: 0" src/components/Sheet.tsx` | 期望: 引用的行号指当前文件 | 实际: 当前 `src/components/Sheet.tsx:150` 是 `ref={sheetRef}`，`bottom: 0` 在 `:157`（本支加的注释把它后移 7 行） | 影响: 只影响文档引用，不改代码，不打回。
+
+已测：
+- C1 验收对账：过。§0 有完成判据；§1.7 #1–#4 都有来源 / 判定方式 / 前提 / 用户 2026-12-16T16:03 拍板；#1/#2/#3 被改写后的 vitest 与 Chrome 探针钉住，#4 被 emulator-5554 的 adb 真触摸探针与 device-during-*.png 钉住；无多余功能，测试只改写 2 条。
+- C2 变异抽查：不过（见 F1）。M1 把 `src/components/Sheet.tsx:83` 的 `Math.max(0, …)` 还原为 `startHRef.current - liveH` → `Tests 2 failed | 13 passed (15)`（Sheet.test:74 expected 'translateY(-150px)' to be ''；drawer-drag:194 expected 'translateY(-40px)' to be ''）；M2 把 `src/App.tsx:620` 的 sheetH 改回 `drawerH` → `Tests 1 failed | 14 passed (15)`（drawer-drag:192 expect data-sheet-h "409" received "369"）；M3 去掉 `drawerH > 0` 守卫 → 全量 39 files / 319 tests 全绿。三次都 `git checkout --` 复原，`git status --porcelain -- <文件>` 为空，最终 `git status --porcelain` 为空。
+- C3 接线：`src/App.tsx:838` `height={sheetH}`（M2 证明改回 drawerH 集成红）；`sheetH`（:620）读 `dragDrawerH`，由 `Sheet.tsx:86` `onDragHeightRef.current?.(liveH)` → App.tsx:842 `onDragHeight={setDragDrawerH}` 写入（M1 证明改坏 Sheet 侧集成红）。
+- C4 静默路径：无新增失败 / 拒绝 / 跳过分支；上拖时 height 没接上实时高会由 data-sheet-h 409 断言拦住，不静默。
+- C5 话术核对：`git diff --numstat` = App +4/−1、Sheet +15/−8、Sheet.test +4/−3、drawer-drag +12/−3，与 §2.1 合计 +35/−15 一致；before40/after 两张静止态截图的 sha256 成对相同（11671a9b… / 2d57e47f…）；diff 无新增 import；`bottom: 0` 确实未改但行号是 :157 不是 §2.5 #5 写的 :150（F2）。
+- C6 复跑门禁：`npx vitest run src/components/Sheet.test.tsx src/integration/drawer-drag.test.tsx src/lib/layout.test.ts src/integration/layout.test.tsx` → 4 files / 57 tests passed，exit 0；`npx tsc --noEmit` exit 0；`npx vitest run src/lib/style-guard.test.ts src/lib/component-test-coverage.test.ts` → 2 passed。
+- C7 真机截图：有。after-3-low-drag-up40.png、after-4-low-drag-up150.png 底部由抽屉内容覆盖（复制的按钮在底部，无导入面板）；device-during-up40.png / device-during-up150.png（1080×2400）配合 device-probe-after.json：lowUp40 / lowUp150 各样本 sheet.bottom 恒为 867 = baseBottom、transform 空、stage 跟手，松手后 lowUp150 落回 562（2/3 档）。
+- D1 设计一致：分别打开 design.png 与 after-0-initial-high.png。差异为渲染顶栏（蓝底 vs 浅灰框）、取景区（真实缩略图与蓝框 vs 占位图）、抽屉顶边圆角、统计文案（2 段·14 行 2.85 s vs 14 行 1.82 s）、条目标题样式、正文条目数与底部按钮样式等 8 处既有差异；before40-0-initial-high.png 与 after-0 字节相同（sha256 11671a9b…1653），说明本支未引入新差异。设计件未覆盖拖动中间态。本支无新增外观决策。
+- C8 模块边界与抽象：无新增/删除导出或签名（Sheet.tsx 仍只导出 SheetProps 与 Sheet，App.tsx 唯一调用点 :837–:845）；无新 import / reach-in；未改 layout.ts；App.tsx 仅 +3 行有效代码（:620 一行 + :838 替换），仍在既有抽屉渲染职责内；无越界文件（改动仅任务文档 + 4 个 src 文件）。
+
+最重的一条：F1(P0) —— `src/App.tsx:620` 的 `drawerH > 0` 守卫没有任何测试钉住：去掉后全量 319 条仍绿，关闭首帧会把 height 抬回实时高。
+修完回看：补一条能在 touchEnd 当帧断言关闭路径 height / data-sheet-h 归 0（或 result-list 不再挂载）的用例并验证 M3 变红，重跑 Sheet.test + drawer-drag；另把 §2.5 #5 的 :150 改成 :157（P3，可顺手）。
 
 ---
 
@@ -300,6 +324,8 @@ F1(P0) <file:line> | repro: <命令/测试> | 期望: <…> | 实际: <…> | �
 
 | F | 改了什么 | 钉住它的测试 | 变异证据 |
 |---|---|---|---|
+| F1(P0) | 新增集成用例「关闭当帧（touchEnd 那一刻）抽屉渲染高立刻归 0，不把实时高带进选择器那一帧」（`src/integration/drawer-drag.test.tsx:268`）：手动派发 touchend + MutationObserver 记 `data-sheet-h` 每次变化，断言只写一次 `0`、result-list 不挂载；实现与守卫原样保留 | `src/integration/drawer-drag.test.tsx:268`「关闭当帧…」 | M3 去掉 `drawerH > 0` 守卫 → `AssertionError: expected [ '80', '0' ] to deeply equal [ '0' ]`（1 failed）；复原后 16/16 通过 |
+| F2(P3) | §2.5 #5 的行号 `:150` 改 `:157`；§2.9 记改后行号 :154 / :157 / :160 | —（仅文档） | — |
 
 ---
 
