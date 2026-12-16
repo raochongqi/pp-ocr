@@ -31,95 +31,116 @@ worktree：`F:/programing/ocr2_wt/drawer-lift-leak`
 
 ## §1 任务书与规划
 
-<!-- owner 写。这一节同时是任务书：需求带引用，闸门查的就是它。 -->
-
 ### 1.0 定级与目标
 
-定级：<T1 / T2 / T3> —— <一行理由>
+定级：T2 —— 修的是用户可见的拖动交互（竖屏结果抽屉从下档向上抬时的底边固定 / 高度增长），改 2 个源码文件 + 2 个测试文件；无选型、无新依赖。跳过：I0 调研者（自己读码 + Chrome 探针复现，见 1.2）；G1 外观变体（无新配色 / 字号 / 间距 / 控件决策，沿用已批 ui-design-spec）。
 
-目标：<一句话，用户视角：他能做什么 / 看到什么变了>
+目标：竖屏看识别结果时，把抽屉从下档向上抬，抽屉底边始终贴住应用底部、高度跟着手指长高，底部的文件选择区（导入面板）不再从应用底部露出来；其余拖动、吸附与关闭行为不变。
 
 ### 1.1 需求（每条带来源）
 
-<!-- 三段式来源：设计稿 / 用户原话 / 建议·待批。没来源的去「建议」区，不进执行范围。
-     用户说「那个按钮 / 那个图标」时，必须指认到具体控件（截图或 file:line）；指认不到就是阻塞，不许猜。 -->
+- 竖屏结果态把抽屉向上抬的过程中，抽屉底边固定在应用底部（bottom=0），不得整块上移把底部的文件选择区（导入面板）从应用底部露出来；抽屉高度随上抬实时变高，上沿仍跟手。 [→ 用户原话 2026-12-16T15:41]
+- 可上抬的路径是从下档（360×800、导入面板实测高 368.81 时为 368.81px）向上拖；2/3 档是上界（从 2/3 向上拖被夹住不动，见 1.2）。本支修的就是这条路径，不新增第三档。 [→ 用户原话 2026-12-16T15:41]
+- 向上抬的过程中取景区底边仍贴抽屉上沿，沿用 min(bodyH − 实时抽屉高, bodyH − 导入面板实测高) 的封顶。 [→ 设计稿 §2.9]
+- 向下拖（低于当前档位静止高）保持既有表现：抽屉只向下位移、高度不变；越过下档继续往底部拖时导入面板露出属既有已认可口径。 [→ 用户原话 2026-12-16T13:4x「批准9条」]
+- 向上抬松手后的落点不变：按既有两档（下档 / 2/3 档）就近吸附（并列取高档），实时高低于内容区高 × 15% 才关闭。 [→ 用户原话 2026-12-16T13:4x「批准9条」]
+- 其余既有已批口径不回退：默认 2/3 档、下档 = max(内容区高/3, 导入面板实测高)、转屏保留档位、导入面板不改样式 / 不隐藏 / 不加动画。 [→ 用户原话 2026-12-16T13:4x「批准9条」]
+- 横屏与桌面分栏形态不受影响（没有抽屉与下拉手势）。 [→ 设计稿 §1.2]
 
-- <一条要求> [→ 用户原话 2026-11-12T23:20]
-- <一条要求> [→ 设计稿 §3.2]
+外观：有 .docs/design/ui-design-spec/mock.html
 
-外观：<无 | 待批 | 有 .docs/design/drawer-lift-leak/mock.html>   <!-- 只认这三种写法；「有」后面只写路径，路径必须与锁块 design: 同一份。待批=还没给用户看样张，写码前必须改成「有」-->
+```
+design: .docs/design/ui-design-spec/mock.html
+sha256: 1fd9dd36a9ceff61a7a8358b6ddb16f4005278574dd350dd1855b5b5cb21a5c1
+viewport: 360x800 / 800x360 / 1280x800
+dpr: 1
+theme: light
+fixture: 演示文档 14 行、2 段
+approved_at: 2026-12-12T10:2x+08:00
+approved_by: 用户
+approved_quote: 「这太长了，我看不过来...我看设计图还行，初步定稿吧，补齐的八条暂定如此」
+coverage: mock.html 九个帧（竖屏选择器/识别中/结果、横屏结果、桌面导入/结果、设置浮层、相机取景、错误条）；spec.md 未通读，用户原话「这太长了，我看不过来」；错误条「重试」控件为用户 2026-12-12T23:1x「批准保留」的有意扩展（spec.md §2.12 补充条；实拍不二进制入仓，证据文件名与时间戳见任务文档 §2.9 ②）
+depends: 同目录 wire.css（线框样式，被 mock.html 引用但不单独锁；改它前须确认九帧渲染零变化）
+```
 
-<!-- 有外观时贴设计锁块，格式见 references/contracts.md。代批要加 delegated_quote（用户授权原话）。 -->
+设计件覆盖说明：mock.html 九帧只有静止态（竖屏结果 = 2/3 档），不含拖动中间态；本支是 bug 修复，不新增颜色 / 字体 / 间距 / 控件，沿用既有拖动口径（spec.md §2.9：拖动时抽屉上沿跟手、取景区底边贴住抽屉上沿；导入面板整个拖动过程中不动、被取景区盖住）。
 
 ### 1.2 事实核对
 
-<!-- 你跑过的命令 + 输出。每个「现在是这样」都要有出处，别用「我记得」。 -->
-
-- `grep -n "..." <file>` → <输出摘要>
+- **缺陷复现（改前基线，Chrome 360×800 Android UA / DPR1，dev server http://localhost:1420，脚本 `.dsh-tmp/drawer-lift-leak/probe.mjs`，读数 `.dsh-tmp/drawer-lift-leak/probe-before.json`，截图 `evidence/probe-3-low-drag-up40.png`、`evidence/probe-4-low-drag-up150.png`）**：
+  - 2/3 档静止：sheet top 266.67 / bottom 800 / height 533.33，stage 48..266.66（218.66），import-slot 431.19..800（368.81）。
+  - 2/3 档向上拖 40px、150px：读数完全不变（sheet top 266.67 / bottom 800，transform 为空，data-sheet-h 533）——上界 clamp 生效，此档无负向位移、无泄漏。
+  - 下档静止：data-sheet-h 369，sheet top 431 / bottom 800 / height 368.81；elementFromPoint(180,760) → foot，elementFromPoint(180,790) → foot。
+  - 下档向上拖 40px（实时高 408.81）：sheet top 381 / bottom 750 / height 369，transform translateY(-50px)；elementFromPoint(180,760) → import-hint、elementFromPoint(180,790) → import-hint —— 底部露出文件选择区，复现用户描述。
+  - 下档向上拖 150px（实时高 518.81）：sheet top 281 / bottom 650 / height 369，transform translateY(-150px)；stage 48..281（233）；elementFromPoint(180,760) → import-hint、elementFromPoint(180,700) → import-clipboard；import-slot 仍在 431.19..800 且无 transform（面板没动，是抽屉底边离开了应用底边）。
+  - 松手（实时高 ≥ 两档中点 451.07 → 2/3 档）：data-sheet-h 533、sheet top 266.67 / bottom 800、stage 219 —— 终态正常，泄漏只发生在拖动过程中。
+- **代码现状（改前 HEAD 9fae651）**：
+  - `src/components/Sheet.tsx:76` `const offset = startHRef.current - liveH;`，`:78` 写 translateY(offset px) —— 向上拖时 liveH 大于起点高，offset 为负，整块抽屉上移、高度不变（`:153` `height: props.height`）。
+  - `src/components/Sheet.tsx:15` `liveHeightAt` 夹在 [0, maxH]；maxH 来自 `SheetProps.maxHeight` = `layout.drawerMaxH`（`src/App.tsx:836`）= 内容区高 × 2/3 = 533.33（360×800）。所以从下档起拖可到 533.33，从 2/3 档起拖被夹在 533.33 不动。
+  - `src/App.tsx:615` drawerH（结果态取 layout.drawerH，静止档位高），`:834` 起 Sheet 的 `height={drawerH}`、`onDragHeight={setDragDrawerH}`；`src/App.tsx:87` dragDrawerH（拖动实时高 state）只喂给 computeLayout（`src/App.tsx:104`）算取景区与 handleSheetRelease（`src/App.tsx:304`）。
+  - `src/components/Sheet.tsx:147` 抽屉 position: absolute，`:150` bottom: 0，`:153` height: props.height；包裹盒 `src/App.tsx:783` 是 flex: 1; position: relative，应用根 `src/App.tsx:716` 是 height: 100vh; overflow: hidden。底边锚点本身是 bottom:0；泄漏来自负向 transform 把底边抬离了它。
+- **旧行为被测试钉住**：`src/components/Sheet.test.tsx:66` 「从下档（369）向上拖：实时高变大、位移为负…」断言 translateY(-150px) / translateY(-164px)；`src/integration/drawer-drag.test.tsx:192` 断言上拖中 sheet.style.transform 为 translateY(-150px)（同用例 `src/integration/drawer-drag.test.tsx:191` 的 stage 233 仍保留）。这两处按新口径改写。
+- **既有已批口径**：`.docs/tasks/drawer-snap.md` §1.7 #1–#9（用户 2026-12-16T13:4x「批准9条」）：默认 2/3 档、下档 = max(内容区高/3, 导入面板实测高)、吸附 / 15% 关闭阈值、转屏保留档位。设计稿 spec.md §2.9 第 178 行：拖动时抽屉上沿跟手、取景区底边贴住抽屉上沿；导入面板整个拖动过程中不动、被取景区盖住。
+- **受影响测试基线（改前）**：`npx vitest run src/components/Sheet.test.tsx src/integration/drawer-drag.test.tsx src/lib/layout.test.ts src/integration/layout.test.tsx` → `Test Files 4 passed (4)` / `Tests 57 passed (57)`，exit 0（2026-12-16T15:53 实测）。
+- **分支与设计锁**：HEAD `9fae651`（docs(drawer-lift-leak): 建档），`git merge-base main HEAD` = `debda42`；design mock `Get-FileHash -Algorithm SHA256` = 1fd9dd36…a5c1，与 DESIGN.lock 一致。
+- **设备**：`adb devices -l` → emulator-5554、emulator-5556 在线；按 lead §0 分配，本支只用 emulator-5554（1080×2400 物理屏 / density 420 → CSS 约 412×915；Android 8.0，WebView 69.0.3497.100）。
 
 ### 1.3 范围
 
-- 文件所有权：<文件级清单>
-- 禁止触碰：<具体路径>
-- 预计时长：<数字>
-- 影响面：新增/修改的接口 <…>；会变长的文件 <…>（触发重构条件？是/否；越过阈值 <无 / 按格式申报>）
+- 文件所有权（文件级）：`src/components/Sheet.tsx`、`src/App.tsx`、`src/components/Sheet.test.tsx`、`src/integration/drawer-drag.test.tsx`、`.docs/tasks/drawer-lift-leak.md`。
+- 禁止触碰：`src/lib/layout.ts`、`src/components/Stage.tsx`、`src/components/ImageZoom.tsx`、`src/theme.ts`、`src/components/TopBar.tsx`、`index.html`、`src-tauri/**`、`.docs/subagent-overlay.md`、`.docs/design/**`、`.docs/STATUS.md`、本任务以外的 `.docs/tasks/**`、`package.json` / `package-lock.json`。要动清单外文件时停下报 lead。
+- 预计时长：3 小时（含 Chrome 探针与 emulator-5554 验证）。
+- 影响面：公开导出无增删、无签名变化；SheetProps.height 的文档语义改为「本次渲染的抽屉高」——结果态静止 = 档位高，向上拖中 = max(档位静止高, 实时高)；data-sheet-h 在向上拖中改为 Math.round(实时高)。App.tsx 已 872 行、超过 600 行阈值，本次只在既有抽屉渲染处加一个 sheetH 表达式，不新增职责类型；Sheet.tsx 177 行。触发重构条件：否；越过阈值：无。
+- 历史已批：`src/components/Sheet.tsx`、`src/App.tsx` 的抽屉口径来自 ui-design-spec（spec.md §2.9：拖动时上沿跟手、取景区底边贴住抽屉上沿；导入面板不动、被盖住）与 drawer-snap（两档 + 15% 阈值，已合并）。**沿用**；设计稿 §2.9 与本支一致，无推翻。
 
 ### 1.4 结构动作（宏观）
 
-<!-- 不选类型，只回答一个问题：这次的变化由哪一层吸收？防的是看到报错就补一行，补到第 100 个也不抽一次。 -->
+选中：**已有接口吸收**，因为 Sheet 已有的 height / onDragHeight / onDragRelease 三个 prop 足以表达「向上拖时由高度增长跟手」（height 传当前渲染高），调用方只有 App.tsx 一处、签名不变。
 
 | 由谁吸收 | 什么时候 | 必须写出来 |
 |---|---|---|
-| **已有接口吸收** | 只改实现，调用方不变 | 改哪个接口的实现；为什么调用方可以不动 |
-| **扩接口** | 现有抽象接不住这个变化 | 旧签名 → 新签名、全部调用点、兼容策略 |
-| **建接口** | 没有这个抽象：新建模块，或把散落的收进来 | 职责一句话 + 对外签名 + 谁调用；收进来的旧实现清单 |
-| **迁接口** | 抽象存在，但位置或层次错了 | 从哪挪到哪、为什么不是就地改、数据流方向怎么变 |
-| **不建** | 一次性 / 即将删 / 止血且已排期替换 | 属于哪种；复发的代价（下次同类改动要碰几处） |
-
-选中：**<…>**，因为 <一句话>；不做更彻底那档的代价是 <一句话>。
+| **已有接口吸收** | 只改实现，调用方不变 | Sheet.applyDrag 的位移公式由 startH − liveH 改为 max(0, startH − liveH)（只向下位移）；App.tsx 把 Sheet 的 height 从 drawerH 改为结果态下 Math.max(drawerH, dragDrawerH ?? 0)；onDragRelease / maxHeight / computeLayout 签名与字段不变 |
 
 **三件必答**：
 
-1. **缝在哪**——下次同类改动落在哪个文件、哪个函数。指不出一个具体位置，说明这次只修了症状。
-2. **公开符号怎么变**——新增哪些导出、改了哪些签名、删掉哪些旧调用点。（审核者会去数）
-3. **选「不建」的**——写清属于哪种合法情形，以及复发时要花多少。
-
-**红线**：`references/modules.md` 的「何时该重构」命中任一，不许选「不建」；
-同一模式打到第 2 个补丁，必须至少「建接口」。
+1. **缝在哪** ——「拖动中抽屉怎么跟手」的几何规则只在两处：`src/components/Sheet.tsx:74` 的 applyDrag（位移只向下、上抬时位移为 0）与 `src/App.tsx:835` 的 Sheet height（结果态传 max(档位静止高, 实时拖动高)；底边 bottom: 0 已在 `src/components/Sheet.tsx:150`）。下次改拖动几何仍落在这两处；取景区 / 关闭阈值仍只在 layout.ts。
+2. **公开符号怎么变** —— 不新增、不删除导出，不改任何签名；仅 SheetProps.height 的文档语义从「当前档位的抽屉静止高」改为「本次渲染的抽屉高；结果态静止 = 档位高，向上拖动中 = max(档位高, 实时高)」，data-sheet-h 随之在向上拖时读实时高（Math.round）。
+3. **选「不建」的** —— 未选「不建」：没有新模块 / 新抽象；规则仍留在既有两处，不重复。
 
 ### 1.5 实现步骤（微观）
 
-<!-- 宏观定了之后，这里写具体单元：新增一个类还是一个函数、改哪几个文件、按什么顺序。测试不写在这（1.7）。 -->
-
 | # | 做什么（单元） | 动哪里 | 依赖 |
 |---|---|---|---|
-| 1 | <新增 `class X` / `function y()` / 改哪个文件> | `<file:line>` | — |
-| 2 | <…> | `<file:line>` | 1 |
+| 1 | Sheet：applyDrag 的位移改为 const offset = Math.max(0, startHRef.current - liveH)（向上拖不再写负向 translateY；仍用 offset === 0 ? "" : ...）；同步改 SheetProps.height / applyDrag 的文档 | `src/components/Sheet.tsx:20`–`src/components/Sheet.tsx:44`、`src/components/Sheet.tsx:73`–`src/components/Sheet.tsx:80` | — |
+| 2 | App：结果态（drawerH > 0）把 Sheet 的 height 传 Math.max(drawerH, dragDrawerH ?? 0)；非结果态仍传 drawerH（0），保持关闭补间不变；加一行说明 | `src/App.tsx:615` 附近、`src/App.tsx:834`–`src/App.tsx:839` | 1 |
 
-**拆的规矩**（三条）：
+（测试不列在这里：先改写并确认红，再改实现，口径见 1.7 判定方式。）
 
-1. **一步 = 一个改动单元**：加哪个类/函数、改哪个文件。写「优化一下」「搭好框架」不算。
-2. **每步做完代码要能编译**：接口不能改一半留给下一步。
-3. **依赖写出来**：谁必须在谁之后、哪几步能并行。
+### 1.6 容易错忘漏的地方
 
-步数只是信号：T1 通常 ≤3，T2 通常 ≤8；超过很多说明任务该拆，回 1.0 报用户。
-
-### 1.6 容易错忘漏的地方（≥3）
-
-- <从同类任务的历史 bug 里找的具体坑，不写「注意边界」这种空话>
+- **旧测试把缺陷钉成预期**：`src/components/Sheet.test.tsx:66`–`src/components/Sheet.test.tsx:79` 断言 translateY(-150px) / translateY(-164px)；`src/integration/drawer-drag.test.tsx:192` 断言 translateY(-150px)。不按新口径改写，改完实现会红或反过来钉住缺陷。
+- **height 参与关闭 / 吸附补间**：松手时 onDragRelease 先跑（setDrawerDetent 或 reset() → drawerH 变 0），位移与 dragDrawerH 要到下一帧 rAF 才清。若把 height 无条件写成 max(drawerH, dragDrawerH)，关闭回选择器那一瞬会把 height 从 0 改成实时高再回 0，破坏既有 220ms 关闭补间。只在 drawerH > 0（结果态）时取 max。
+- **向下拖仍要保留 translateY**：既有验收 #2/#3/#5 与「拖动中图片区底边跟着抽屉上沿走」都依赖它，只把负向部分去掉；不要顺手把向下拖改成高度收缩（会改变已批的拖动观感与内容重排）。
+- **取景区仍按 dragDrawerH（实时高）算**：`src/App.tsx:104` 的 dragDrawerH 传参不能丢，`src/lib/layout.ts:146` 的 min(bodyH − (dragH ?? drawerH), pickerStageH) 不改；拖到低于下档仍按既有封顶。
+- **夹取上界不放宽**：liveHeightAt 仍夹在 [0, maxHeight]（drawerMaxH），不要因去负向位移把上界放开；从 2/3 档向上仍应不动。
+- **拖动中的 data-sheet-h 语义变了**：上拖时 = Math.round(实时高)；证据 / 文档里别把它当档位静止高引用，静止档位读数仍是 369 / 533。
+- **拖动中 transition 要是 none**：靠 dragging state 的 transition: none 让高度贴手；不要改成用 CSS 补间驱动拖动高度（会慢半拍、与取景区不同步）。
 
 ### 1.7 验收指标
 
 | # | 指标 | 来源 | 判定方式 | 前提 | 拍板 |
 |---|---|---|---|---|---|
-| 1 | <一句话，可判真假> | [→ 用户原话 …] | `<命令>` / `<截图>` | <版本 / 网络 / 端口 / 硬件> | <用户 + 日期 / 未拍板> |
+| 1 | 竖屏结果态从下档向上拖（360×800、面板实测高 368.81 时下档 368.81px；上拖 40px → 实时高 408.81px、上拖 150px → 518.81px）的过程中，抽屉底边始终 = 应用底边 800px（误差 ≤1px）、抽屉高 = 实时高（408.81 / 518.81），不再出现负向 translateY | [→ 用户原话 2026-12-16T15:41] | `npx vitest run src/integration/drawer-drag.test.tsx src/components/Sheet.test.tsx`（断言上拖中 transform 为空、data-sheet-h 409 / 519）+ Chrome 360×800 Android UA 探针读 sheet.getBoundingClientRect()（bottom=800、height=408.81 / 518.81） | vitest + jsdom；Chrome；360×800 无系统栏、导入面板实测高 368.81 | 未拍板 |
+| 2 | 上述上拖过程中底部不再露出文件选择区：底部取点 elementFromPoint(180,760)、elementFromPoint(180,700) 命中抽屉内元素（非 import-hint / import-clipboard 等导入面板内元素）；导入面板保持原位（无 transform、top 431.19） | [→ 用户原话 2026-12-16T15:41] | Chrome 探针 `.dsh-tmp/drawer-lift-leak/probe.mjs` 读数（`.dsh-tmp/drawer-lift-leak/probe-after.json`）+ 截图 `.dsh-tmp/drawer-lift-leak/evidence/probe-4-low-drag-up150.png` | 同 #1 | 未拍板 |
+| 3 | 不回退：向下拖动（含从 2/3 档下拉）行为不变——拖动中取景区仍贴抽屉上沿，松手仍按两档就近吸附与 15% 阈值关闭；两档静止读数 533 / 369、默认 2/3 档、转屏保留档位不变 | [→ 用户原话 2026-12-16T13:4x「批准9条」] | `npx vitest run src/integration/drawer-drag.test.tsx src/integration/layout.test.tsx src/components/Sheet.test.tsx src/lib/layout.test.ts` → exit 0；Chrome 探针重跑：静止 533 / 369、下拉 300 吸下档、下档上拖松手回 533、低于阈值关闭回 picker | vitest + jsdom；Chrome 360×800 Android UA | 未拍板 |
+| 4 | emulator-5554 真触摸：从下档向上拖（该机 CSS 约 412×915，contentH 以实测为准）过程中，抽屉底边 = 应用内容区底边、底部不露导入面板；松手回到 2/3 档 | [→ 用户原话 2026-12-16T15:41] | `adb -s emulator-5554 shell input swipe` 真触摸 + 页面探针读 sheet rect / data-sheet-h + `adb exec-out screencap -p` 截图落 `.dsh-tmp/drawer-lift-leak/evidence/device-*.png` | emulator-5554 在线（Android 8.0 / WebView 69，1080×2400 / density 420），本支 debug APK 已安装 | 未拍板 |
 
-准入见 `references/contracts.md` §二。**未被拍板的不算验收**；删掉它不影响任何一行验收的功能，不许加。
+**口径说明**：本表 360×800 的数字是 360×800、无系统栏、导入面板实测高 368.81 下的取值；换视口按内容区高与面板实测高重算。
 
 ### 1.8 参考与交付
 
-- 参考文档：<路径 + 为什么读>
-- 交付物：<产物清单：代码 / 测试 / 文档；外观任务加截图>
+- 参考文档：`.docs/design/ui-design-spec/spec.md` §2.9（拖动上沿跟手、导入面板不动被盖住）；`.docs/tasks/drawer-snap.md` §1.7（9 条已批口径）与 §1.9 方案 1；`.docs/subagent-overlay.md`（门禁、设备、已知陷阱）；`.docs/tasks/mobile-fixes.md`（跟手口径）。
+- 交付物：代码 2 个源文件 + 2 个测试文件；任务文档 §1、§2；Chrome 探针读数和截图放 `.dsh-tmp/drawer-lift-leak/evidence/`（过程产物，不进 git）。
 
 ---
 
