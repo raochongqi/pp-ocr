@@ -63,6 +63,8 @@ export default function App() {
   const [layoutOn, setLayoutOn] = useState(() => window.localStorage.getItem("ppocr.layout") !== "off");
   /** 复制时去掉行间换行（用户 2026-12-13T23:56 第 4 条）：默认勾上，不持久化（用户 2026-12-14T00:1x「不用」） */
   const [stripLineBreaks, setStripLineBreaks] = useState(true);
+  /** 识别框用矢量渲染（用户 2026-12-16T15:41 第 2 条；2026-12-16T16:03 拍板：默认开、记住选择）；只存过 off 才关 */
+  const [vectorBoxes, setVectorBoxes] = useState(() => window.localStorage.getItem("ppocr.vectorBoxes") !== "off");
   const [layoutPhase, setLayoutPhase] = useState<"loading" | "ready" | "off">("loading");
   /** 识别引擎的准备阶段：idle / loading / ready / failed */
   const [ocrPhase, setOcrPhase] = useState<ipc.OcrPhase>("idle");
@@ -211,6 +213,10 @@ export default function App() {
     // 关掉版面锁行视图；重新打开不清结果，视图回段落（设计稿 §3.4）
     setView(layoutOn ? "para" : "line");
   }, [layoutOn]);
+
+  useEffect(() => {
+    window.localStorage.setItem("ppocr.vectorBoxes", vectorBoxes ? "on" : "off");
+  }, [vectorBoxes]);
 
   // 切档/挂载：先让后端按目标档开始加载，等这次请求落定之后才开始轮询。
   //
@@ -761,6 +767,7 @@ export default function App() {
                 view={view}
                 expanded={expanded}
                 selected={selected}
+                vectorBoxes={vectorBoxes}
                 android={/Android/i.test(navigator.userAgent)}
                 onPickRegion={pickRegion}
                 onPickBox={toggle}
@@ -806,6 +813,7 @@ export default function App() {
                       view={view}
                       expanded={expanded}
                       selected={selected}
+                      vectorBoxes={vectorBoxes}
                       android={/Android/i.test(navigator.userAgent)}
                       onPickRegion={pickRegion}
                       onPickBox={toggle}
@@ -850,9 +858,11 @@ export default function App() {
           model={model}
           layoutOn={layoutOn}
           stripLineBreaks={stripLineBreaks}
+          vectorBoxes={vectorBoxes}
           onModel={changeModel}
           onLayout={setLayoutOn}
           onStripLineBreaks={setStripLineBreaks}
+          onVectorBoxes={setVectorBoxes}
           onClose={() => setSettingsOpen(false)}
         />
         {cameraOpen && (

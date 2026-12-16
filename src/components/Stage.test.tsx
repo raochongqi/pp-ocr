@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { screen } from "@testing-library/react";
+import { fireEvent, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Stage } from "./Stage";
 import { renderWithTheme } from "../test/render";
@@ -24,6 +24,7 @@ const stage = (over: Partial<Parameters<typeof Stage>[0]> = {}) => ({
   expanded: new Set<number>(),
   selected: new Set<number>(),
   android: false,
+  vectorBoxes: false,
   onPickRegion: vi.fn(),
   onPickBox: vi.fn(),
   ...over,
@@ -156,5 +157,58 @@ describe("Stage 图片与框线", () => {
     renderWithTheme(<Stage {...stage({ screen: "result", image: "data:image/png;base64,AA", lines })} />);
     expect(screen.queryAllByTestId("box-region")).toHaveLength(0);
     expect(screen.getAllByTestId("box-line")).toHaveLength(2);
+  });
+});
+
+describe("Stage 矢量识别框（用户 2026-12-16T15:41 第 2 条；2026-12-16T16:03 默认开，管行框 + 区域框）", () => {
+  const vectorStage = (over: Partial<Parameters<typeof Stage>[0]> = {}) =>
+    stage({ screen: "result", image: "data:image/png;base64,AA", lines, regions, view: "inside", vectorBoxes: true, ...over });
+
+  it("开启后行框与区域框画在 SVG 里，1× 的线宽是 1", () => {
+    renderWithTheme(<Stage {...vectorStage()} />);
+    const svg = screen.getByTestId("vector-boxes");
+    expect(svg.tagName.toLowerCase()).toBe("svg");
+    for (const box of [...screen.getAllByTestId("box-region"), ...screen.getAllByTestId("box-line")]) {
+      expect(box.tagName.toLowerCase()).toBe("rect");
+      expect(box.closest("svg")).toBe(svg);
+      expect(box.getAttribute("stroke-width")).toBe("1");
+    }
+  });
+
+  it("放大到 4× 时线宽反向补偿到 1/4（屏幕上仍是 1px），行框与区域框一样", () => {
+    renderWithTheme(<Stage {...vectorStage()} />);
+    fireEvent.wheel(screen.getByTestId("zoom"), { deltaY: -1000, clientX: 50, clientY: 50 });
+    expect(screen.getByTestId("zoom-inner")).toHaveAttribute("data-zoom-scale", "4");
+    expect(screen.getAllByTestId("box-line")[0]).toHaveAttribute("stroke-width", "0.25");
+    expect(screen.getByTestId("box-region")).toHaveAttribute("stroke-width", "0.25");
+  });
+
+  it("开启后点 rect 仍走原回调：点区域框勾选整段、点行框勾选行", async () => {
+    const onPickRegion = vi.fn();
+    const onPickBox = vi.fn();
+    renderWithTheme(<Stage {...vectorStage({ view: "inside", onPickRegion, onPickBox })} />);
+    expect(screen.getByTestId("box-region").tagName.toLowerCase()).toBe("rect");
+    expect(screen.getAllByTestId("box-line")[1].tagName.toLowerCase()).toBe("rect");
+    await userEvent.click(screen.getByTestId("box-region"));
+    expect(onPickRegion).toHaveBeenCalledWith(regions[0]);
+    await userEvent.click(screen.getAllByTestId("box-line")[1]);
+    expect(onPickBox).toHaveBeenCalledWith(2);
+  });
+
+  it("颜色语义不变：选中行 stroke 红 + fill 浅底、未选行浅蓝；全选区域红；展开区域深蓝 + 浅底", () => {
+    const first = renderWithTheme(<Stage {...vectorStage({ view: "inside", selected: new Set([1]) })} />);
+    const [lineA, lineB] = screen.getAllByTestId("box-line");
+    expect(lineA).toHaveAttribute("stroke", "#d32f2f");
+    expect(lineA).toHaveAttribute("fill", "rgba(0, 0, 0, 0.08)");
+    expect(lineB).toHaveAttribute("stroke", "#42a5f5");
+    expect(lineB).toHaveAttribute("fill", "transparent");
+    expect(screen.getByTestId("box-region")).toHaveAttribute("stroke", "#42a5f5");
+    first.unmount();
+    const all = renderWithTheme(<Stage {...vectorStage({ selected: new Set([1, 2]) })} />);
+    expect(screen.getByTestId("box-region")).toHaveAttribute("stroke", "#d32f2f");
+    all.unmount();
+    renderWithTheme(<Stage {...vectorStage({ view: "para", expanded: new Set([1]) })} />);
+    expect(screen.getByTestId("box-region")).toHaveAttribute("stroke", "#1976d2");
+    expect(screen.getByTestId("box-region")).toHaveAttribute("fill", "rgba(0, 0, 0, 0.08)");
   });
 });

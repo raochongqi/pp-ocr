@@ -18,14 +18,17 @@ export type SettingsPopoverProps = {
   layoutOn: boolean;
   /** 复制时去掉行与行之间的换行（用户 2026-12-13T23:56 第 4 条），默认勾上 */
   stripLineBreaks: boolean;
+  /** 识别框用矢量渲染（放大后框线不变粗）；默认值由 App 决定（用户 2026-12-16T16:03：默认开） */
+  vectorBoxes: boolean;
   onModel: (model: ModelKind) => void;
   onLayout: (on: boolean) => void;
   onStripLineBreaks: (on: boolean) => void;
+  onVectorBoxes: (on: boolean) => void;
   onClose: () => void;
 };
 
 /**
- * 设置浮层：识别模型段控、版面识别开关、移除末尾换行符开关。
+ * 设置浮层：识别模型段控、版面识别开关、移除末尾换行符开关、矢量识别框开关。
  *
  * 打开期间底层可见但不接受点击（Modal 的遮罩负责），点遮罩 / 点「完成」/按 Esc
  * 都能关；与相机层互斥由 App 维持。
@@ -96,6 +99,17 @@ export function SettingsPopover(props: SettingsPopoverProps) {
             data-testid="settings-strip-breaks"
             checked={props.stripLineBreaks}
             onChange={(event) => props.onStripLineBreaks(event.target.checked)}
+          />
+        </Box>
+        <Box sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", px: 1.75, py: 1.375, borderTop: 1, borderColor: "divider", "& > *:not(:last-of-type)": { mr: 2 } }}>
+          <Box>
+            <Typography variant="body2">矢量识别框</Typography>
+          </Box>
+          <Switch
+            slotProps={{ input: { "aria-label": "矢量识别框" } }}
+            data-testid="settings-vector-boxes"
+            checked={props.vectorBoxes}
+            onChange={(event) => props.onVectorBoxes(event.target.checked)}
           />
         </Box>
       </Paper>
