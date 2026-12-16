@@ -36,30 +36,35 @@ worktree：`F:/programing/ocr2_wt/drawer-snap`
 
 定级：T2 —— 改的是用户可见的交互行为（竖屏结果抽屉的停靠档位、松手吸附与关闭条件），动 3 个源码文件 + 3 个测试文件；无新依赖、无选型。跳过：I0 调研者（自己读码 + 跑受影响测试，见 1.2）；G1 外观变体（视觉语言与组件沿用已批 ui-design-spec，档位高度来自用户原话，没有新的颜色 / 字体 / 间距决策，见 1.1 外观行）。
 
-目标：竖屏看识别结果时，抽屉能在 1/3 高、2/3 高两档停靠、两档间随时拖动切换；松手时实时抽屉高不低于阈值就吸附回最近一档，低于阈值（候选：内容区高 × 15%）才关闭回选择器。结果弹出后，导入面板延迟移出屏幕，1/3 档不再露出它；关闭结果后导入面板回来。
+目标：竖屏看识别结果时，抽屉能在「2/3 高」与「下档 = max(内容区高/3, 导入面板实测高)」两档停靠（360×800 时为 533px 与 369px），两档间可来回拖动切换；松手时实时抽屉高 ≥ 内容区高 × 15% 就吸附回最近一档，低于阈值才关闭回选择器。导入面板全程不动，两个停靠档位上都不露出来；越过下档继续往底部拖的那段按 12-13 既有口径会露出，属预期。
 
 追加用户原话（lead 逐字转达，2026-12-16）：
 
 - 2026-12-16T11:27：「只有实时抽屉高 < 内容高/6（360×800 时 <133px，即从 2/3 下拉超过 400px）松手才关闭：回选择器、清空结果与勾选、保留图片。这一点是不是改为固定屏幕百分比比较好？其它口径2.这是个问题！建议结果弹出后延迟把导入面板移出屏幕，结果弹窗关闭后把导入面板弹回来。3.保留。4.默认2/3。」
 - 2026-12-16T11:3x：「1.内容区，2.看owner怎么说，3.对」
+- 2026-12-16T11:4x：「让我想想...越改越麻烦了...有没有什么两全其美的设计呢」
+- 2026-12-16T12:52：「在方案2的情况下，你什么时候隐藏导入面板呢？你如果识别完立刻移除，图片区势必会抖动，结果区关闭的时候，图片区也会抖动」
+- 2026-12-16T13:33：「批准owner的建议」
 
-（11:27 的 1 = 关闭阈值改固定百分比；2 = 1/3 档露导入面板；3 = 转屏保留档位；4 = 默认 2/3。11:3x 的 1 = 百分比基准取内容区高；2 = 导入面板移出的细节由 owner 定；3 = 确认转屏保留。）
+（11:27 的 1 = 关闭阈值改固定百分比；2 = 1/3 档露导入面板；3 = 转屏保留档位；4 = 默认 2/3。11:3x 的 1 = 百分比基准取内容区高；2 = 导入面板移出的细节由 owner 定；3 = 确认转屏保留。11:4x / 12:52 = 要求替代方案并指出方案 2 的抖动。13:33 = 批准 owner 建议：采纳 §1.9 方案 1（下档自适应到导入面板顶边）+ 关闭阈值 15%。）
 
 ### 1.1 需求（每条带来源）
 
-- 竖屏结果态抽屉的停靠高度从固定一档改为两档：内容区高的 1/3 与 2/3；结果出现时默认仍为 2/3 档。 [→ 用户原话 2026-12-16T10:39]
+- 竖屏结果态抽屉的停靠高度从固定一档改为两档：2/3 档（默认）+ 下档 = max(内容区高/3, 导入面板实测高)（不超过 2/3 内容高）；结果出现时默认 2/3 档，360×800 时两档为 533px 与 369px。 [→ 用户原话 2026-12-16T10:39] [→ 用户原话 2026-12-16T13:33]
 - 松手不再以 60px 位移作为关闭条件：向下拖 60px 松手不得关闭结果窗口。 [→ 用户原话 2026-12-16T10:39]
-- 关闭条件改为固定百分比阈值，基准 = 内容区高（百分比数值见 1.7 待拍板候选）；比例随内容区高缩放，不写死 px。 [→ 用户原话 2026-12-16T11:27] [→ 用户原话 2026-12-16T11:3x]
-- 实时抽屉高低于该阈值松手才关闭：回选择器、清空结果与勾选、保留图片（同现行 T5）。 [→ 用户原话 2026-12-16T10:39] [→ 用户原话 2026-12-16T11:27]
-- 不关闭时松手：在 1/3 与 2/3 两档中取最近的一档吸附，并列时取更高档（中点在内容区高 × 1/2）。 [→ 用户原话 2026-12-16T11:27「其它口径」]
-- 两档之间可以互相拖动切换：从 2/3 档向下拖到 1/3 档附近松手停在 1/3 档；从 1/3 档向上拖回 2/3 档附近松手停在 2/3 档。 [→ 用户原话 2026-12-16T10:39]
-- 结果弹出后延迟把导入面板移出屏幕；结果窗口关闭后把导入面板弹回来；结果态（含 1/3 档、拖动中）不得在图片区与抽屉之间露出导入面板的任何内容。 [→ 用户原话 2026-12-16T11:27]
-- 拖动中抽屉上沿跟手（含从 1/3 档向上拖），取景区底边仍按已批公式 min(内容区高 − 实时抽屉高, 内容区高 − 导入面板实测高) 跟随与封顶；导入面板移出屏幕只做视觉位移，不改这个公式。 [→ 设计稿 §2.9]
-- 拖动只位移抽屉；取景区与导入面板在流里的静止位置、薄垫层结构不变（导入面板在结果态的移出 / 回位是额外的一层 transform）。 [→ 用户原话 2026-12-13T20:20 第 3 条]
-- 横屏与桌面（分栏形态）不受影响：没有抽屉、没有下拉手势，右栏「导入」页签照常可用（分栏的 import-slot 不移出）。 [→ 设计稿 §1.2]
+- 关闭条件改为固定百分比阈值：内容区高 × 15%（360×800 = 120px），比例随内容区高缩放，不写死 px。 [→ 用户原话 2026-12-16T11:27] [→ 用户原话 2026-12-16T11:3x] [→ 用户原话 2026-12-16T13:33]
+- 实时抽屉高低于该阈值松手才关闭：回选择器、清空结果与勾选、保留图片（同现行 T5）；从 2/3 档要下拉超过 413.33px 才会关。 [→ 用户原话 2026-12-16T10:39] [→ 用户原话 2026-12-16T13:33]
+- 不关闭时松手：在两档中取最近的一档吸附，并列时取更高档（中点 =（下档 + 2/3 档）/2，360×800 时 451.07px）。 [→ 用户原话 2026-12-16T11:27「其它口径」] [→ 用户原话 2026-12-16T13:33]
+- 两档之间可以互相拖动切换：从 2/3 档向下拖到下档附近松手停在下档；从下档向上拖回 2/3 档附近松手停在 2/3 档。 [→ 用户原话 2026-12-16T10:39] [→ 用户原话 2026-12-16T13:33]
+- 结果态两个停靠档位上不得露出导入面板（下档正好停在导入面板顶边，面板整块被抽屉盖住）；导入面板在结果态不做位移 / 隐藏 / 延迟动画。越过下档继续往底部拖（去关闭）的那段，按 12-13 已认可口径允许露出导入面板。 [→ 用户原话 2026-12-16T13:33] [→ 用户原话 2026-12-13T20:5x]
+- 拖动中抽屉上沿跟手（含从下档向上拖），取景区底边仍按已批公式 min(bodyH − 实时抽屉高, bodyH − 导入面板实测高) 跟随与封顶（bodyH = 内容区高 − 顶栏内容高 48；360×800 时 752）。 [→ 设计稿 §2.9]
+- 拖动只位移抽屉；取景区与导入面板在流里的位置、薄垫层结构不变。 [→ 用户原话 2026-12-13T20:20 第 3 条]
+- 横屏与桌面（分栏形态）不受影响：没有抽屉、没有下拉手势，右栏「导入」页签照常可用。 [→ 设计稿 §1.2]
 - 结果态的其余既有行为不变：把手命中区（抽屉顶部 5μ 内）、把手可视条 26px、结果头部 / 列表 / 复制全部、Esc / 返回键回选择器、离开结果态后再进结果态从 2/3 档开始。 [→ 设计稿 §2.9]
-- 在 1/3 档旋转到横屏再切回竖屏：保留 1/3 档。 [→ 用户原话 2026-12-16T11:3x「3.对」]
+- 在下档旋转到横屏再切回竖屏：保留下档。 [→ 用户原话 2026-12-16T11:3x「3.对」] [→ 用户原话 2026-12-16T13:33]
 - 改前设计稿里三处「60px」口径（§2.9 第 177 / 178 行、§5.9 第 447 行、§7.4 第 534 行）以用户 2026-12-16T10:39 的原话为准；本支不回写 spec.md。 [→ 用户原话 2026-12-16T10:39]
+
+未采纳：用户 11:27 建议的「结果弹出后延迟把导入面板移出屏幕、关闭后弹回来」在方案 1 下不采用（面板完全不动）；11:4x 的问法下给出的方案 2 / 方案 3 也未采纳，保留在 §1.9 作对照。 [→ 用户原话 2026-12-16T13:33「批准owner的建议」]
 
 外观：有 .docs/design/ui-design-spec/mock.html
 
@@ -77,7 +82,7 @@ coverage: mock.html 九个帧（竖屏选择器/识别中/结果、横屏结果�
 depends: 同目录 wire.css（线框样式，被 mock.html 引用但不单独锁；改它前须确认九帧渲染零变化）
 ```
 
-设计件覆盖说明（不是需求）：`mock.html` 的九帧只含静止态（竖屏结果 = 2/3 档），不含 1/3 档、拖动 / 松手瞬间、结果态导入面板移出与回位。1/3 档的高度由用户原话「1/3，2/3」给出，内容仍是同一份（把手 → 结果头部 → 结果列表 → 复制全部）；导入面板的移出 / 回位由用户 2026-12-16T11:27 原话指定；时长沿用已批的 220ms ease-out（spec §4.2 A4），没有新的颜色 / 字体 / 间距 / 控件决策。
+设计件覆盖说明（不是需求）：`mock.html` 的九帧只含静止态（竖屏结果 = 2/3 档），不含下档（下档由用户 2026-12-16T13:33 批准的方案 1 定为「导入面板顶边」，即 max(内容区高/3, 导入面板实测高)）、拖动 / 松手瞬间。下档内容仍是同一份（把手 → 结果头部 → 结果列表 → 复制全部），没有新的颜色 / 字体 / 间距 / 控件决策；导入面板在结果态不做位移 / 隐藏 / 动画。
 
 ### 1.2 事实核对
 
@@ -93,15 +98,18 @@ depends: 同目录 wire.css（线框样式，被 mock.html 引用但不单独锁
 - **分支基线**：HEAD `5740786`（docs(drawer-snap): 建档），`git merge-base main HEAD` = `31d0518`；main 现为 `6c13f93`（只在 STATUS.md 加了队列两条，未动代码）。
 - **设备**：`adb devices -l` → `emulator-5554`、`emulator-5556` 均在线；本支分配 `emulator-5556`，另一台是 zoom-rerender 的；两台 API 26 / WebView 69（lead 2026-12-16 转达）；`dumpsys package com.ppocr.shell` 两台都已装 `versionName=0.1.0 versionCode=1000`。
 - **竖屏底层结构（现状）**：`src/App.tsx:756`–`:805`：`base` 里依次 `stage-slot`（高 stageH，`src/App.tsx:769` 的 `height 220ms ease-out`，拖动时 none）→ `base-pad`（flex:1，`src/App.tsx:790`）→ `import-slot`（`src/App.tsx:791`，内容 = running 时 RunningBlock，其余 importPanel）。分栏形态另有一个 `import-slot`（`src/App.tsx:747`）在右栏里。竖屏这个 import-slot 现在没有 transform / transition。
-- **导入面板现在会露出**：360×800 无系统栏、导入面板实测高 368.81（`stage-geometry` §1.2）时：2/3 档取景区 218.67、抽屉顶 266.67、面板顶 431.19 → 被抽屉整块盖住；1/3 档取景区被封顶在 383.19（底边 431.19）、抽屉顶 533.33 → 431.19..533.33 的 102.14px 会露出导入面板（用户 2026-12-16T11:27「这是个问题！」）。
-- **现有 220ms 补间**：`.docs/design/ui-design-spec/spec.md` §4.2 A4 的抽屉两段升起 220ms ease-out；`src/components/Sheet.tsx:137` `transition: height 220ms ease-out, transform 220ms ease-out`；`src/App.tsx:769` `height 220ms ease-out`。移出导入面板的时长候选沿用 220ms。
+- **导入面板现在会露出**：360×800 无系统栏、导入面板实测高 368.81（`stage-geometry` §1.2）时：2/3 档取景区 218.67、抽屉顶 266.67、面板顶 431.19 → 被抽屉整块盖住；1/3 档取景区被封顶在 383.19（底边 431.19）、抽屉顶 533.33 → 431.19..533.33 的 102.14px 会露出导入面板（用户 2026-12-16T11:27「这是个问题！」）。（这是本支要消除的现状；方案 1 把下档撤到面板顶边后，2/3 与下档两个停靠点都不露。）
+- **现有 220ms 补间**：`.docs/design/ui-design-spec/spec.md` §4.2 A4 的抽屉两段升起 220ms ease-out；`src/components/Sheet.tsx:137` `transition: height 220ms ease-out, transform 220ms ease-out`；`src/App.tsx:769` `height 220ms ease-out`。方案 1 不新增动画，只沿用这些既有补间。
+- **导入面板高度上限与下档的边界**：`src/lib/layout.ts:131` `const importMaxH = (contentH * 2) / 3;`，导入面板 `maxHeight: layout.importMaxH`（`src/App.tsx:799`）⇒ 实测导入面板高 ≤ 2/3 内容高；因此下档 = min(2/3 内容高, max(内容区高/3, 实测高)) 不会高于上档，两者最多重合。
+- **jsdom 量不到导入面板高**：jsdom 里元素 `clientHeight` 恒 0 → `importPanelH = 0`（现有结果态 219 的断言因此成立）；要验下档 368.81 / 取景区 383.19 必须用 `src/integration/drawer-drag.test.tsx:29` 的 `stubPanelHeight(368.81)` 把实测高桩住。
+- **本次选型（2026-12-16T13:33）的算术**：360×800 无系统栏、实测导入面板 368.81 时——上档 533.33、下档 368.81（≈46% 内容高）、两档中点 451.07、关闭阈值 800 × 15% = 120（从 2/3 下拉 413.33px 才到阈值）；下档静止取景区 = min(752 − 368.81, 752 − 368.81) = 383.19。
 
 ### 1.3 范围
 
 - 文件所有权（文件级）：`src/lib/layout.ts`、`src/components/Sheet.tsx`、`src/App.tsx`、`src/lib/layout.test.ts`、`src/components/Sheet.test.tsx`、`src/integration/drawer-drag.test.tsx`、`.docs/tasks/drawer-snap.md`。
 - 禁止触碰：`src/components/Stage.tsx`、`src/components/ImageZoom.tsx`、`src/theme.ts`、`src/components/TopBar.tsx`、`index.html`、`src-tauri/**`、`.docs/subagent-overlay.md`、`.docs/design/**`、`.docs/STATUS.md`、本任务以外的 `.docs/tasks/**`、`package.json` / `package-lock.json`。要动清单外第 4 个源码文件时停下报 lead。
 - 预计时长：4 小时（含一次 Android debug 构建 / 安装到 emulator-5556 与真触摸探针、截图）。
-- 影响面：`Sheet` 导出删 `CLOSE_THRESHOLD`；`SheetProps.onDragClose` 删除，新增 `onDragRelease(liveHeight: number)` 与 `maxHeight: number`；`layout.ts` 新增 `DrawerDetent`（`1 | 2`）、`resolveDrawerRelease(liveHeight, contentH)`、`LayoutInput.drawerDetent?`、`Layout.drawerMaxH`，`Layout.drawerH` 语义改为「当前档位静止高」（缺省仍是 2/3，旧断言不变）。竖屏 `import-slot` 加 `transform` / `transition` 样式（只动样式：不改布局流、不改 importPanelH 测量；分栏那个 `import-slot` 不动）。`src/App.tsx` 839 行、已超 600 行阈值，本次只碰「抽屉档位」一类职责（加 1 个 state + 1 个回调 + 传参），不新增第二类职责，不触发拆分；其余文件不接近阈值。触发重构条件：否；越过阈值：无。
+- 影响面：`Sheet` 导出删 `CLOSE_THRESHOLD`；`SheetProps.onDragClose` 删除，新增 `onDragRelease(liveHeight: number)` 与 `maxHeight: number`；`layout.ts` 新增 `DrawerDetent`（`"low" | "high"`）、`resolveDrawerRelease(...)`、`DRAWER_CLOSE_RATIO = 0.15`、`LayoutInput.drawerDetent?`、`Layout.drawerMinH` / `Layout.drawerMaxH`，`Layout.drawerH` 语义改为「当前档位静止高」（缺省 `high` = 2/3，旧断言不变）。导入面板不加任何样式 / 位移。`src/App.tsx` 839 行、已超 600 行阈值，本次只碰「抽屉档位」一类职责（加 1 个 state + 1 个回调 + 传参），不新增第二类职责，不触发拆分；其余文件不接近阈值。触发重构条件：否；越过阈值：无。
 - 历史已批：`src/lib/layout.ts`、`src/components/Sheet.tsx`、`src/App.tsx` 的抽屉口径来自 `ui-design-spec`（2/3 默认高、把手命中 5μ、拖动跟手、取景区占顶区 1/3）与 `stage-geometry`（取景区 min 公式与封顶，已合并）。**沿用**：2/3 默认档、把手命中区、拖动跟手、min 封顶公式。**推翻**：`ui-design-spec` §2.9 / §5.9 / §7.4 的「>60 关闭」阈值——依据用户 2026-12-16T10:39 原话；不回写 spec。
 
 ### 1.4 结构动作（宏观）
@@ -110,79 +118,66 @@ depends: 同目录 wire.css（线框样式，被 mock.html 引用但不单独锁
 
 | 由谁吸收 | 什么时候 | 必须写出来 |
 |---|---|---|
-| **扩接口** | `Sheet` 的 `onDragClose` 无法表达「松手时落在哪一档」；`computeLayout` 的 `drawerH` 只有 2/3 一档 | 旧 → 新：`SheetProps.onDragClose: () => void` → `onDragRelease(liveHeight: number)`；新增 `maxHeight: number`（向上拖动上限，= `layout.drawerMaxH`）。`LayoutInput` 加 `drawerDetent?: 1 | 2`（缺省 2）；`Layout` 加 `drawerMaxH: number`。`Layout.drawerH` 仍存在，值随档位：`contentH × drawerDetent / 3`。全部调用点：`src/App.tsx:807`（唯一）；无兼容别名（仓库内无其它调用者，grep 见 1.2）|
+| **扩接口** | `Sheet` 的 `onDragClose` 无法表达「松手时落在哪一档」；`computeLayout` 的 `drawerH` 只有 2/3 一档 | 旧 → 新：`SheetProps.onDragClose: () => void` → `onDragRelease(liveHeight: number)`；新增 `maxHeight: number`（向上拖动上限，= `layout.drawerMaxH`）。`LayoutInput` 加 `drawerDetent?: "low" | "high"`（缺省 `"high"`）；`Layout` 加 `drawerMinH = min(drawerMaxH, max(contentH/3, importPanelH))` 与 `drawerMaxH = contentH × 2/3`；`Layout.drawerH` 仍存在，值随档位。`DRAWER_CLOSE_RATIO = 0.15`。全部调用点：`src/App.tsx:807`（唯一）；无兼容别名（仓库内无其它调用者，grep 见 1.2）|
 
 **三件必答**：
 
-1. **缝在哪**——下次改档位比例 / 吸附规则落在 `src/lib/layout.ts` 的 `computeLayout()` 与新增的 `resolveDrawerRelease()`；`Sheet` 只做手势与位移，不再带业务阈值。 导入面板在结果态的移出 / 回位只挂在 `src/App.tsx:791` 竖屏 `import-slot` 的 `transform` + `transition` 上，不改布局结构；取景区 min 公式不动（见 1.7 owner 提案）。
-2. **公开符号怎么变**——删 `src/components/Sheet.tsx` 的 `CLOSE_THRESHOLD`、`SheetProps.onDragClose`；加 `SheetProps.onDragRelease`、`SheetProps.maxHeight`；加 `src/lib/layout.ts` 的 `DrawerDetent`、`resolveDrawerRelease()`、`LayoutInput.drawerDetent`、`Layout.drawerMaxH`；不改 `computeLayout()` 的返回字段名（`drawerH` / `stageH` 保留）。
+1. **缝在哪**——下次改档位比例 / 下档口径 / 吸附与关闭阈值都落在 `src/lib/layout.ts`（`computeLayout()`、`drawerMinH`、`DRAWER_CLOSE_RATIO`、`resolveDrawerRelease()`）；`Sheet` 只做手势与位移，不再带业务阈值。导入面板不动，本次没有「面板移出 / 回位」这层。
+2. **公开符号怎么变**——删 `src/components/Sheet.tsx` 的 `CLOSE_THRESHOLD`、`SheetProps.onDragClose`；加 `SheetProps.onDragRelease`、`SheetProps.maxHeight`；加 `src/lib/layout.ts` 的 `DrawerDetent`、`resolveDrawerRelease()`、`DRAWER_CLOSE_RATIO`、`LayoutInput.drawerDetent`、`Layout.drawerMinH`、`Layout.drawerMaxH`；不改 `computeLayout()` 的返回字段名（`drawerH` / `stageH` 保留）。
 3. **选「不建」的**——本支不选「不建」：新建独立模块 / hook 没有收益（规则只有一条，调用方两处：App 与 `resolveDrawerRelease`）。不做更彻底那档（把抽屉档位状态抽成 hook）的代价是 App 多一个 `useState` 与一个 `useCallback`，约 15 行。
 
 ### 1.5 实现步骤（微观）
 
 | # | 做什么（单元） | 动哪里 | 依赖 |
 |---|---|---|---|
-| 1 | `layout.ts`：加 `DrawerDetent` / `LayoutInput.drawerDetent?` / `Layout.drawerMaxH` / `resolveDrawerRelease()`；`drawerH = contentH × drawerDetent / 3`（缺省 2） | `src/lib/layout.ts:41`、`:79`、`:124`、`:130` | — |
+| 1 | `layout.ts`：加 `DrawerDetent = "low" | "high"`、`DRAWER_CLOSE_RATIO = 0.15`、`LayoutInput.drawerDetent?`、`Layout.drawerMinH` / `Layout.drawerMaxH`、`resolveDrawerRelease(liveHeight, low, high, closeBelow)`；`drawerMaxH = contentH × 2/3`、`drawerMinH = min(drawerMaxH, max(contentH/3, importPanelH))`、`drawerH = high ? drawerMaxH : drawerMinH`（非抽屉 0） | `src/lib/layout.ts:41`、`:79`、`:124`、`:131`、`:130` | — |
 | 2 | `Sheet.tsx`：删 `CLOSE_THRESHOLD` 与 `onDragClose`；加 `maxHeight`、`onDragRelease`；`applyDrag` 双向夹在 [0, maxHeight] 并写 `translateY(startH − liveH)`；`onEnd` 上报夹后的 liveH，保留 rAF 清位移 / 报 null | `src/components/Sheet.tsx:5`、`:11`、`:51`、`:70`、`:77` | — |
-| 3 | `App.tsx`：加 `drawerDetent` state（默认 2）传给 `computeLayout`；离开结果态复位为 2；`handleSheetRelease(liveH)`：`resolveDrawerRelease` → `"close"` 走 `reset()`，否则 `setDrawerDetent`；`<Sheet>` 改传 `maxHeight={layout.drawerMaxH}` 与 `onDragRelease` | `src/App.tsx:52`、`:87`、`:98`、`:109`、`:588`、`:807` | 1、2 |
-| 4 | `App.tsx`：竖屏 `import-slot` 在 `screen === "result"` 时 `transform: translateY(100%)`、`transition: transform 220ms ease-out 220ms`；非结果态 `translateY(0)`、`transition: transform 220ms ease-out`（分栏的 `import-slot` 与 running 不动） | `src/App.tsx:791`–`:805` | 3 |
+| 3 | `App.tsx`：加 `drawerDetent` state（默认 `"high"`）传给 `computeLayout`；离开结果态复位为 `"high"`；`handleSheetRelease(liveH)`：`resolveDrawerRelease(liveH, layout.drawerMinH, layout.drawerMaxH, layout.contentH × DRAWER_CLOSE_RATIO)` → `"close"` 走 `reset()`，否则 `setDrawerDetent`；`<Sheet>` 改传 `maxHeight={layout.drawerMaxH}` 与 `onDragRelease` | `src/App.tsx:52`、`:87`、`:98`、`:109`、`:588`、`:807` | 1、2 |
 
 ### 1.6 容易错忘漏的地方
 
 - **旧口径的测试要改写**：`src/components/Sheet.test.tsx:31` 断言 `CLOSE_THRESHOLD === 60`、`:35`「下拉超过 60 收起」、`src/integration/drawer-drag.test.tsx:65` 的注释「松手 ≤ 60」都钉的是被用户推翻的旧口径；留着不改成新语义，会一边绿一边错。
-- **只改关闭阈值、不放开向上拖**：`src/components/Sheet.tsx:75` 的 `Math.max(0, …)` 把向上位移夹成 0；不放开则到了 1/3 档回不去 2/3 档（3 档不闭环）。
+- **只改关闭阈值、不放开向上拖**：`src/components/Sheet.tsx:75` 的 `Math.max(0, …)` 把向上位移夹成 0；不放开则到了下档回不去 2/3 档（两档不闭环）。
 - **拖动要同时夹上下限**：实时高夹在 `[0, drawerMaxH]`（不夹上限会把抽屉拖到高于 2/3；不夹下限会把抽屉拖出屏幕外，`transform` 与 `stageH` 对不上）。`src/lib/layout.ts:126` 只夹了送给 `stageH` 的 `dragH`，不夹 `Sheet` 的 `transform`。
 - **松手清位移仍要等 rAF**：`src/components/Sheet.tsx:83`–`:90` 的注释说明同步清会撞在 `transition: none` 上（抽屉瞬回、取景区按 220ms 走，图片缩一下）；改 `onEnd` 时不能顺手把 `requestAnimationFrame` 去掉。
-- **档位是内容高的比例，不是 px**：写死 266/533 会在 412×915 / 带 insets 的真机错；也会撞 `src/lib/style-guard.test.ts:10` 的 px 白名单。旋转 / insets 变化后要按新的 `contentH` 重算。
-- **关闭后要复位档位**：`reset()` 回选择器后若不复位，下次识别的新结果会以 1/3 档出现；复位挂到 `src/App.tsx:109` 的 `screen !== "result"` effect 里，覆盖 Esc / 返回 / 下拉关闭 / 重跑所有离开路径。
-- **导入面板移出只给竖屏那个 import-slot 加**：`src/App.tsx:747` 的 import-slot 是分栏右栏「导入」页签的内容，横屏 / 桌面不能把它移走；running 态（内容为 RunningBlock）也不动。
-- **用 transform 不用 display:none / 卸载**：`translateY(100%)` 不改 clientHeight，`ResizeObserver` 仍量到 368.81 → `pickerStageH` 不变 → 已批的 min 公式与「永远到不了整屏」都保持。改成 display:none / 卸载会让 `importPanelH` 变 0、取景区一路长到整屏（owner 在 1.7 明确不选）。
-- **延迟只挂在结果态**：`transition: transform 220ms ease-out 220ms` 只在 `screen === "result"` 时带 delay；进入结果前（picker / running）与回选择器后用无延迟的 220ms；初始挂载与旋转不能触发滑出。
-- **位移后的可点性**：面板移出后整块在屏外，不得接点击；回选择器后必须恢复 `translateY(0)`、可见可点（验收 #8）。
-- **1/3 档的 102px 是页面底色，不是导入面板**：360×800、导入面板 368.81 时 1/3 档取景区封顶 383.19、抽屉顶 533.33 → 中间 102.14px 只露 base 的底色；像素 / elementFromPoint 探针按这个判。
-- **1/3 档内容是否仍可用要实测**：360×800 下 1/3 档高 266.67px，把手 26 + 结果头部 + 页脚后列表还剩多少、会不会挤坏，G2 用浏览器 / 模拟器探针确认；不预判、不预改布局。
+- **下档 = max(内容区高/3, 导入面板实测高)，要 clamp 到 ≤ 2/3 内容高**：面板被 `maxHeight`（2/3 内容高）截住时下档与上档重合，别让下档跑到上档上面。jsdom 面板实测高是 0，不桩 `stubPanelHeight(368.81)` 的话下档会算成 266.67，断言 369 会红。
+- **下档「刚好盖住」靠两个浮点相等**：图片区底边 = 48 + 383.19 = 431.19、抽屉顶 = 48 + 752 − 368.81 = 431.19；两处必须由同一组 `importPanelH` 算出，不能一处 round 一处不 round，否则会露出 1px 导入面板。
+- **档位不是固定 px**：上档 2/3 内容高、下档含面板实测高，都会随视口 / insets / 面板内容变化；写死 266/533/369 会在 412×915 或面板更高的机型错，也会撞 `src/lib/style-guard.test.ts:10` 的 px 白名单。
+- **关闭后要复位档位**：`reset()` 回选择器后若不复位，下次识别的新结果会以下档出现；复位挂到 `src/App.tsx:109` 的 `screen !== "result"` effect 里，覆盖 Esc / 返回 / 下拉关闭 / 重跑所有离开路径。
+- **越过下档往底部拖会露导入面板**：方案 1 不动面板，按 12-13 口径露出是预期；不要为「不露」给面板加 transform / 隐藏（那是已撤回的方案 2）。
+- **下档内容是否仍可用要实测**：360×800 下档 368.81px（比 1/3 的 266.67 高），把手 26 + 结果头部 + 页脚后列表仍应可用；G2 用浏览器 / 模拟器探针确认，不预判、不预改布局。
 
 ### 1.7 验收指标
 
 | # | 指标 | 来源 | 判定方式 | 前提 | 拍板 |
 |---|---|---|---|---|---|
 | 1 | 竖屏结果态默认抽屉高 = 内容区高 × 2/3（360×800 无系统栏 = 533px，误差 ≤1px），取景区 = 219px，与现状一致 | [→ 用户原话 2026-12-16T10:39] | `npx vitest run src/integration/layout.test.tsx` 断言 `data-sheet-h=533`、`data-stage-h=219`，exit 0 | vitest + jsdom；node_modules 已挂 | 用户 2026-12-16T11:27「4.默认2/3」 |
-| 2 | 竖屏结果态从把手向下拖 60px 松手：结果窗口不关闭（`data-screen=result`），抽屉吸附回 2/3 档（`data-sheet-h=533`） | [→ 用户原话 2026-12-16T10:39] | `npx vitest run src/integration/drawer-drag.test.tsx` 中断言；emulator-5556 上真触摸同操作后 `data-screen=result` | vitest；模拟器 API 26 / WebView 69 在线、debug 包为本次提交 | 用户 2026-12-16T11:27「其它口径」 |
-| 3 | 从 2/3 档向下拖到实时高 233px（360×800）松手：抽屉停在 1/3 档（`data-sheet-h=267`），仍为结果态 | [→ 用户原话 2026-12-16T10:39] | 同上；`npx vitest run src/integration/drawer-drag.test.tsx` | 同上 | 用户 2026-12-16T11:27「其它口径」 |
-| 4 | 在 1/3 档从把手向上拖 150px 松手：抽屉回到 2/3 档（`data-sheet-h=533`），结果仍在 | [→ 用户原话 2026-12-16T10:39] | `npx vitest run src/integration/drawer-drag.test.tsx` | 同上 | 用户 2026-12-16T11:27「其它口径」 |
-| 5 | 关闭阈值 = 内容区高 × 15%（待拍的候选值，基准内容区高已定）：360×800 时 < 120px；实时高 < 120px 松手（从 2/3 档下拉超过 413.33px）→ 回选择器 `data-screen=picker`，结果与勾选清空、图片保留；实时高 ≥ 120px 松手不关闭，按 #3 / #4 的最近档吸附（并列取高档） | [→ 用户原话 2026-12-16T11:27] [→ 用户原话 2026-12-16T11:3x] | `npx vitest run src/integration/drawer-drag.test.tsx`；emulator-5556 真触摸后读 `data-screen` | 同 #2；百分比取值按用户拍板代入 | 未拍板（数值见下） |
-| 6 | 拖动中（含从 1/3 档向上拖）取景区按 `min(内容区高 − 实时抽屉高, 内容区高 − 导入面板实测高)` 跟随与封顶，误差 ≤1px；1/3 档静止时 360×800、导入面板 368.81 高 → 取景区 383.19px（`data-stage-h=383`），不因面板移出而变高 | [→ 设计稿 §2.9] | `npx vitest run src/integration/drawer-drag.test.tsx` + 浏览器探针（360×800，Android UA）读 `stage-slot` / `sheet` rect | vitest；Chrome；360×800 Android UA | owner 定·随本表批准（用户 2026-12-16T11:3x「2.看owner怎么说」授权） |
-| 7 | 横屏 / 桌面（分栏形态）没有抽屉与下拉手势，布局读数不变；右栏「导入」页签照常可用、不被移出 | [→ 设计稿 §1.2] | `npx vitest run src/integration/layout.test.tsx` 通过 | vitest + jsdom | 用户 2026-12-16T11:27「其它口径」 |
-| 8 | 竖屏进入结果态后延迟 220ms，导入面板以 220ms ease-out 向下移出屏幕（`translateY(100%)`）；结果态期间（1/3、2/3 档与拖动中）导入面板整块在屏外，1/3 档图片区下沿 431.19px 到抽屉上沿 533.33px 的 102.14px 只露页面底色（无导入面板文字 / 控件）；关闭结果回选择器后导入面板以 220ms ease-out 回到原位、可见可点 | [→ 用户原话 2026-12-16T11:27] | `npx vitest run src/integration/drawer-drag.test.tsx` 断言语义与样式；Chrome / emulator-5556 探针读 1/3 档时 `elementFromPoint` 在 431.19..533.33 区间命中底色不是导入面板，并各拍一张截图 | 同 #2；Chrome；360×800 Android UA | owner 定·随本表批准（用户 2026-12-16T11:3x「2.看owner怎么说」授权） |
-| 9 | 1/3 档旋转到横屏再切回竖屏：仍停在 1/3 档（不跳回 2/3） | [→ 用户原话 2026-12-16T11:3x「3.对」] | `npx vitest run src/integration/drawer-drag.test.tsx`：setEnv 竖→横→竖后 `data-sheet-h=267` | vitest + jsdom | 用户 2026-12-16T11:3x「3.对」 |
+| 2 | 从把手向下拖 60px 松手：结果窗口不关闭（`data-screen=result`），抽屉吸附回 2/3 档（`data-sheet-h=533`） | [→ 用户原话 2026-12-16T10:39] | `npx vitest run src/integration/drawer-drag.test.tsx` 断言；emulator-5556 真触摸同操作后 `data-screen=result` | vitest；模拟器 API 26 / WebView 69 在线、debug 包为本次提交 | 用户 2026-12-16T11:27「其它口径」+ 2026-12-16T13:33 |
+| 3 | 从 2/3 档向下拖到实时高 233px 松手：抽屉停在下档 368.81px（`data-sheet-h=369`；下档 = max(内容区高/3, 导入面板实测高)），仍为结果态；取景区 383.19px（`data-stage-h=383`） | [→ 用户原话 2026-12-16T13:33] | `npx vitest run src/integration/drawer-drag.test.tsx`（jsdom 里 `stubPanelHeight(368.81)`） | 同 #2；jsdom 量不到真实面板高 | 用户 2026-12-16T11:27「其它口径」+ 2026-12-16T13:33 |
+| 4 | 在下档从把手向上拖 150px（实时高 518.81px，≥ 两档中点 451.07px）松手：回到 2/3 档（`data-sheet-h=533`），结果仍在 | [→ 用户原话 2026-12-16T13:33] | `npx vitest run src/integration/drawer-drag.test.tsx`（面板桩 368.81） | 同 #2 | 用户 2026-12-16T11:27「其它口径」+ 2026-12-16T13:33 |
+| 5 | 关闭阈值 = 内容区高 × 15%（360×800 = 120px）：实时抽屉高 < 120px 松手（从 2/3 档下拉超过 413.33px）→ 回选择器 `data-screen=picker`，结果与勾选清空、图片保留；实时高 ≥ 120px 松手不关闭，按 #3 / #4 取最近档（并列取高档） | [→ 用户原话 2026-12-16T11:27] [→ 用户原话 2026-12-16T13:33] | `npx vitest run src/integration/drawer-drag.test.tsx`；emulator-5556 真触摸后读 `data-screen` | 同 #2 | 用户 2026-12-16T13:33（15%） |
+| 6 | 拖动中（含从下档向上拖）取景区按 `min(bodyH − 实时抽屉高, bodyH − 导入面板实测高)` 跟随与封顶，误差 ≤1px（bodyH = 内容区高 − 顶栏 48 = 752）：下档静止 383.19px；从下档向上拖 150px（实时高 518.81）→ 233.19px；2/3 档 218.67px | [→ 设计稿 §2.9] | `npx vitest run src/integration/drawer-drag.test.tsx` + 浏览器探针（360×800，Android UA）读 `stage-slot` / `sheet` rect | vitest；Chrome；360×800 Android UA | 用户 2026-12-16T13:33 |
+| 7 | 横屏 / 桌面（分栏形态）没有抽屉与下拉手势，布局读数不变；右栏「导入」页签照常可用 | [→ 设计稿 §1.2] | `npx vitest run src/integration/layout.test.tsx` 通过 | vitest + jsdom | 用户 2026-12-16T11:27「其它口径」 |
+| 8 | 两个停靠档位上都不露导入面板：下档时抽屉顶 = 图片区底边 = 导入面板顶边 431.19px（360×800、面板 368.81），面板整块被抽屉盖住；导入面板在结果态不做位移 / 隐藏 / 延迟动画；越过下档往底部拖的那段允许按既有口径露出（不算缺陷） | [→ 用户原话 2026-12-16T13:33] | `npx vitest run src/integration/drawer-drag.test.tsx` 断言下档 `stage-slot` 底边 == 抽屉顶边（383.19 + 48 vs 752 − 368.81 + 48）；Chrome 探针拖到下档后 `elementFromPoint(350, 430)` 命中 `stage-slot`、`elementFromPoint(350, 433)` 命中 `sheet` | 同 #2；Chrome 360×800 Android UA | 用户 2026-12-16T13:33 |
+| 9 | 在下档旋转到横屏再切回竖屏：仍停在下档（`data-sheet-h=369`），不跳回 2/3 | [→ 用户原话 2026-12-16T11:3x「3.对」] [→ 用户原话 2026-12-16T13:33] | `npx vitest run src/integration/drawer-drag.test.tsx`：`setEnv` 竖→横→竖后断言 369（面板桩 368.81） | vitest + jsdom | 用户 2026-12-16T13:33（3.保留） |
 
-**待用户拍板——#5 的百分比数值（基准已定：内容区高）**：
+**采纳结论（2026-12-16T13:33）**：用户「批准owner的建议」→ 采纳 §1.9 方案 1（下档 = max(内容区高/3, 导入面板实测高)，导入面板完全不动）＋ 关闭阈值 15%（内容区高 × 15%）。方案 2、方案 3 未采纳；本表此前那份百分比三选一（15% / 1/6 / 10%）与「导入面板延迟移出」的方案随之作废，只保留本节这一版。
 
-| 候选 | 阈值公式 | 360×800 阈值 | 从 2/3 档（533.33）要拖过多少才关闭 | 备注 |
-|---|---|---|---|---|
-| A（owner 推荐） | 内容区高 × 15% | 120px | 413.33px | 整数百分比好记，比原 1/6 稍严（更难误关） |
-| B | 内容区高 × 1/6（16.67%） | 133.33px | 400px | 与上一轮「0 / 1/3 / 2/3 三档取最近」的分界完全一致 |
-| C | 内容区高 × 10% | 80px | 453.33px | 更严，要拖得更靠底才关 |
-
-不管选哪个值，其余口径不变：实时高 < 阈值 → 关闭；否则在 1/3、2/3 两档中取最近的一档，并列（实时高 = 内容区高 × 1/2）取更高的 2/3 档。
-
-**owner 对「导入面板移出屏幕」的决定（用户 2026-12-16T11:3x「2.看owner怎么说」授权 owner 定；随本表请用户确认）**：
-
-- 时机与动作（#8）：进入结果态后延迟 220ms，用 220ms ease-out 把导入面板向下平移自身高度（`translateY(100%)`）移出屏幕；结果态期间一直保持；关闭结果回选择器后用 220ms ease-out 回到 `translateY(0)`（无延迟）。220ms 与现有抽屉升起 / 取景区高度补间同拍（spec §4.2 A4、`src/App.tsx:769`、`src/components/Sheet.tsx:137`），不引入新时长常量。
-- 取景区的高度口径**不改**（#6）：用户 2026-12-13T20:5x 已批「下拉时图片区封顶在内容区高 − 导入面板实测高，永远到不了整屏」。面板移出屏幕只是 transform，布局高度仍被测量（importPanelH = 368.81），所以 1/3 档取景区仍是 383.19px，图片区下沿到抽屉上沿之间 102.14px 是页面底色、不是导入面板。若让图片区继续长到贴住抽屉上沿（485.33px，把导入面板从 min 的第一个加数里拿掉），会推翻已批的「永远到不了整屏」，owner 不建议，需用户另行改口径。
-- 只动竖屏 `import-slot`（`src/App.tsx:791`）；分栏的 `import-slot`（`src/App.tsx:747`）与 running 态不动。
+**口径说明**：本表的 120 / 233 / 368.81 / 451.07 / 533.33 等数字都是 360×800、无系统栏、导入面板实测高 368.81 下的取值；换视口按内容区高与面板实测高重算，判定里断言的仍是这些算式的结论，不是常量。
 
 ### 1.8 参考与交付
 
-- 参考文档：`.docs/design/ui-design-spec/spec.md` §1.1 / §1.2 / §2.9 / §5.4 / §5.9 / §7.4（现行口径 + 被本次推翻的 60px）；`.docs/tasks/stage-geometry.md` §1.1 / §1.2（取景区 min 公式与封顶的由来）；`.docs/tasks/mobile-fixes.md`（抽屉跟手口径）；`.docs/subagent-overlay.md`（门禁、设备、已知陷阱）。
+- 参考文档：`.docs/design/ui-design-spec/spec.md` §1.1 / §1.2 / §2.9 / §5.4 / §5.9 / §7.4（现行口径 + 被本次推翻的 60px）；`.docs/tasks/stage-geometry.md` §1.1 / §1.2（取景区 min 公式与封顶的由来）；`.docs/tasks/mobile-fixes.md`（抽屉跟手口径）；`.docs/subagent-overlay.md`（门禁、设备、已知陷阱）。 另见 §1.9（方案选型记录：方案 1 被采纳，方案 2 / 3 未采纳）。
 - 交付物：代码 3 个源文件 + 3 个测试文件（见 1.3）；任务文档 §2（改动清单 / 测试 / 门禁输出 / 自审 / 验收对照）；截图与探针记录放 `.dsh-tmp/drawer-snap/evidence/`（过程产物，不进 git）。
 
 
-### 1.9 替代设计候选（2026-12-16T11:4x 起，等用户选；未选前 1.7 的对应条款暂缓）
+### 1.9 替代设计候选（2026-12-16T11:4x 起；2026-12-16T13:33 已选方案 1，方案 2 / 3 未采纳）
 
 用户 2026-12-16T11:4x 原话：「让我想想...越改越麻烦了...有没有什么两全其美的设计呢」
 
-上一版任务书（延迟 220ms 移出导入面板 + 1/3 档留 102px 页面底色 + 保留 min 封顶）是用户觉得麻烦的那版；下面三个替代方向各自少拐一个弯。三案共同的动作：关闭阈值仍按用户 11:27 / 11:3x 的方向，从 60px 改成「内容区高 × 百分比」（具体数值仍见 1.7 的三选一）；默认 2/3 档、把手命中区、横屏 / 桌面不变、`ui-design-spec` 布局锁（mock.html sha、图标、配色）都不动。
+上一版任务书（延迟 220ms 移出导入面板 + 1/3 档留 102px 页面底色 + 保留 min 封顶）是用户觉得麻烦的那版；下面三个替代方向各自少拐一个弯。三案共同的动作：关闭阈值从 60px 改成「内容区高 × 百分比」（13:33 拍板 15%）；默认 2/3 档、把手命中区、横屏 / 桌面不变、`ui-design-spec` 布局锁（mock.html sha、图标、配色）都不动。
+
+**采纳结论（2026-12-16T13:33）**：用户「批准owner的建议」→ **采纳方案 1（下档自适应到导入面板顶边）+ 关闭阈值 15%**；方案 2、方案 3 未采纳，下面只作对照保留。
 
 **一眼对比（360×800 无系统栏：内容高 800、顶栏 48、body 752、导入面板实测高 368.81、选择器态图片区封顶 383.19）**
 
@@ -195,15 +190,15 @@ depends: 同目录 wire.css（线框样式，被 mock.html 引用但不单独锁
 | 动到的已批口径 | 「1/3」这个数（变 ≈46% 自适应） | 12-13 min 公式的结果态一项 + 「永远到不了整屏」 | 「3 档」→ 2 档 |
 | 改代码量 | 小 | 小 | 最小 |
 
-#### 方案 1「自适应下档：抽屉退到导入面板顶边」
+#### 方案 1「自适应下档：抽屉退到导入面板顶边」（已采纳 2026-12-16T13:33）
 
-- **抽屉**：两档停靠 —— 默认 2/3（533.33px）；下档高 = max(内容区高/3, 导入面板实测高)。360×800 时 = max(266.67, 368.81) = 368.81px（≈46% 内容高；导入面板实测高本身被 maxHeight 截在 2/3 内容高内）。松手吸附照 1.7 口径（最近一档、并列取高）；关闭阈值照 1.7 的百分比候选。
+- **抽屉**：两档停靠 —— 默认 2/3（533.33px）；下档高 = max(内容区高/3, 导入面板实测高)。360×800 时 = max(266.67, 368.81) = 368.81px（≈46% 内容高；导入面板实测高本身被 maxHeight 截在 2/3 内容高内）。松手吸附照 1.7 口径（最近一档、并列取高）；关闭阈值 15%（13:33 拍板）。
 - **导入面板**：原地不动，不延迟、不动画。下档时抽屉上沿 = 图片区下沿 = 导入面板顶边 431.19px → 面板整块被抽屉盖住，不露。
 - **图片区**：min 公式原样不动 —— 上档 218.67px；下档 = min(752 − 368.81, 383.19) = 383.19px（就是既有公式允许的最大值），底边贴抽屉上沿，无空带。
 - **动到的已批口径**：只动「1/3」这个字面数值（下档不是 1/3，是随导入面板实测高变的自适应高度，360×800 约 46%）。12-13 的 min 公式不动、「永远到不了整屏」不动（最大 383.19）、默认 2/3 不动、布局锁不动、无新动画。
 - **代价**：下档比 1/3 高，图片区最大 383.19px，比 1/3 设想值的 485.33px 少约 102px；下档高度随导入面板实测高变（换机型 / 文案会变）；**拖动越过下档继续往最底部拖（去关闭的那一段）时，抽屉已比导入面板矮，按 12-13 已认可的口径导入面板会重新露出来**（直到松手关闭）——如果连这一段也不想看到，选方案 2 或 3。
 
-#### 方案 2「结果态收起导入面板，图片区一路贴到抽屉上沿」
+#### 方案 2「结果态收起导入面板，图片区一路贴到抽屉上沿」（未采纳）
 
 - **抽屉**：1/3（266.67px）、2/3（533.33px）、底部关闭 —— 按已批三档；吸附 / 阈值照 1.7。
 - **导入面板**：结果态不显示（不渲染 / 不占位），没有延迟、没有动画；松手关闭或 Esc / 返回回选择器后立刻回来。（把上一版的「延迟 220ms 移出 + 220ms 弹回」简化成「结果态就当你没有导入面板」。）
@@ -211,7 +206,7 @@ depends: 同目录 wire.css（线框样式，被 mock.html 引用但不单独锁
 - **动到的已批口径**：结果态的 min 公式去掉「内容区高 − 导入面板实测高」这一项（面板不在了，按实测高 0 算，min 只剩 body − 实时抽屉高）；随之「永远到不了整屏」失效 —— 拖到底时图片区 752px = 顶栏以下整屏，12-13 修过的「图片被放大到全屏」会回来（区别是这次底下没有导入面板）。3 档、默认 2/3、布局锁不动。
 - **代价**：要用户明确撤回「永远到不了整屏」这条已批口径；好消息是 102px 空带与所有新动画都没有，1/3 的字面口径保留。
 
-#### 方案 3「不加 1/3 档，只改关闭阈值（改动最小）」
+#### 方案 3「不加 1/3 档，只改关闭阈值（改动最小）」（未采纳）
 
 - **抽屉**：仍只有 2/3 一档（默认、唯一）。下拉不到阈值松手回弹 2/3；低于阈值（内容区高 × 15% 候选）松手才关闭（回选择器、清结果与勾选、保留图片）。
 - **导入面板**：原地不动、不隐藏、无动画 —— 2/3 档时抽屉顶 266.67px，导入面板顶 431.19px，整块被抽屉盖住，不会露。
@@ -219,7 +214,7 @@ depends: 同目录 wire.css（线框样式，被 mock.html 引用但不单独锁
 - **动到的已批口径**：撤掉「3 档」里的 1/3 档（变 2 档：2/3 + 关闭）；12-13 的 min 公式与「永远到不了整屏」都不动，默认 2/3 不动，布局锁不动；转屏保留 1/3 档的问题消失。
 - **代价**：没有「把抽屉缩到 1/3 看更大图片」这一档，用户 10:39 的「3 档」要缩成 2 档；换来的是改动最小（只换关闭阈值这一处 + 对应测试）、零新状态、零新动画、零新布局口径 —— 最初「60px 就关、难用」的痛点照样解决。
 
-**选型建议**：要字面三档又要图区贴边、不露面板 → 方案 2（代价是重开「整屏」口径）；三档里下档可以不是 1/3 → 方案 1（代价是越过下档拖到底那一段仍会露面板）；最想要省事、不改任何旧口径 → 方案 3（代价是去掉 1/3 档）。三案都能同时满足「60px 不再关 / 关得更难误触」，且在停靠档位上不露导入面板（方案 1 拖到底那一段除外）。
+**选型建议**：要字面三档又要图区贴边、不露面板 → 方案 2（代价是重开「整屏」口径）；三档里下档可以不是 1/3 → 方案 1（代价是越过下档拖到底那一段仍会露面板）；最想要省事、不改任何旧口径 → 方案 3（代价是去掉 1/3 档）。三案都能同时满足「60px 不再关 / 关得更难误触」，且在停靠档位上不露导入面板（方案 1 拖到底那一段除外）。（2026-12-16T13:33 用户选方案 1；方案 2 / 3 未采纳。）
 
 **暂缓说明**：1.7 表里 #5 的百分比数值、#6 / #8 的 owner 决定都等用户选定方向后再按所选方案重写 §1.1 / §1.7；§1.0–§1.8 暂不删除，留作对照。
 
