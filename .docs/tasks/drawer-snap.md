@@ -267,7 +267,7 @@ depends: 同目录 wire.css（线框样式，被 mock.html 引用但不单独锁
 | `src/App.tsx:304`–`:318` | `handleSheetRelease`：`resolveDrawerRelease` → "close" 走 `reset()`，否则 `setDrawerDetent` |
 | `src/App.tsx:834`–`:839` | `<Sheet maxHeight={layout.drawerMaxH} onDragRelease={handleSheetRelease}>` |
 
-代码：3 个源文件 +33/−6（App）、+26/−18（Sheet）、+35/−4（layout）＝ +94/−28；测试：3 个测试文件 +225/−54（layout.test +48/−1、Sheet.test +48/−48、drawer-drag +128/−5）。合计 6 文件 +347/−82（含本文件前次修改不重计，见 §2.5 第 8 条越界申报）。
+代码：3 个源文件，新增/删除 = App +39/−6、Sheet +44/−18（净增 +26）、layout +39/−4（净增 +35）＝ +94/−28（净增 +94）；测试：3 个测试文件 +225/−54（layout.test +48/−1、Sheet.test +48/−48、drawer-drag +128/−5）。合计 6 文件 +347/−82（净增 +265；见 §2.5 第 8 条越界申报）。〔F1 更正：先前把净增写成了新增行数〕
 
 ### 2.2 新增/修改的测试及其守住的行为
 
@@ -327,6 +327,7 @@ job completed（exit 0；装上 emulator-5556 的方式见 §2.8）
 - 设计件渲染：`.dsh-tmp/drawer-snap/evidence/design.png`（mock.html?view=v-result，360×800）
 - 实现 Chrome 360×800：`.dsh-tmp/drawer-snap/evidence/after-default.png`、`after-low.png`、`after-closed.png`；探针读数 `probe-after.json`、`probe-drag-up.json`
 - 实现 emulator-5556（800×1280 CSS，DPR 2）：`device-after-default.png`、`device-after-low.png`、`device-after-up-220.png`、`device-after-closed.png`、`device-picker.png`；读数 `device-probe2.json`
+  - 注（F2）：`device-after-up-220.png` 的 screencap 紧接读数之后拍，画面停在松手补间中段（阴影起点≈600 CSS），不用于证明终态；该 run 的终态读数是 `device-probe2.json` → `afterDragUp220`（sheet top 426.67 / sheetH 805 / stageH 355），审核者 reviewer-drawer 同手势 800ms 后复测 top=426.67 / sheetH=805 / stageH=355（`.dsh-tmp/drawer-snap/reviewer/reviewer-up-final.png`、`reviewer-up.json`）。
 
 ### 2.5 自审（T2/T3 八条）
 
@@ -390,7 +391,29 @@ $ git status --porcelain   # 提交后
 F1(P0) <file:line> | repro: <命令/测试> | 期望: <…> | 实际: <…> | 影响: <用户会怎样>
 ```
 
-没有 finding 就写「无」。判定：<可合并 / 需修>（不要预填一个结论；预填的 finding 和结论会被当成真的读）
+### 3.2 第 1 轮审查（reviewer-drawer，2026-12-16T14:44+08:00）
+
+```
+判定：可合并
+P0：0   P1：0   P2：0   P3：2（不打回）
+
+已测：
+  C1 验收对账    §0 有完成判据；§1.7 9 条均含来源/判定方式/前提/拍板（用户 13:4x「批准9条」）；9 条逐条有测试或同视口探针钉住；无验收外的功能/测试
+  C2 变异抽查    3 条全红并复原：① DRAWER_CLOSE_RATIO 0.15→0.25 → 4 failed（layout 2 / drawer-drag 2）② drawerMinH 去掉 importPanelH 项 → 7 failed（layout 2 / drawer-drag 5）③ App 的 setDrawerDetent(next)→"high" → drawer-drag 5 failed；每次 git checkout -- … 后 git status --porcelain -- <文件> 为空
+  C3 接线        src/App.tsx:104 去掉传入的 drawerDetent → 「从 2/3 档拖到实时高 233px…」1 failed / 7 skipped；复原后 status 空
+  C4 静默路径    无新增失败/拒绝/跳过分支；Sheet 的 liveHeight 已夹在 0..maxHeight（有限数），resolveDrawerRelease 只返回 close / low / high
+  C5 话术核对    src 下 grep CLOSE_THRESHOLD|onDragClose = 0 命中；mock.html sha256=1fd9dd36…a5c1 与 DESIGN.lock/任务书一致；check-alignment.ps1 --verify-refs exit 0；owner 门禁范围复跑 12 files / 131 tests，与其 §2.3 一致
+  C6 复跑门禁    npx vitest run src/lib/layout.test.ts src/components/Sheet.test.tsx src/integration/drawer-drag.test.tsx src/integration/layout.test.tsx → 4 files / 57 tests passed，exit 0；npx tsc --noEmit exit 0（另复跑 owner 的 12 files / 131 tests 全过，exit 0）
+  C7 真机截图    看过 design.png、after-default/-low/-closed、device-after-default/-low/-closed；那几张能证明默认 2/3、下档、关闭与上拖终态值；device-after-up-220.png 的像素是松手补间中段（阴影起点≈600 CSS），与其同 run JSON 的终态不一致，见 F2；我另在 emulator-5556 同一手势独立复测：100ms top=609.34，800ms 后 top=426.67 / sheetH=805 / stageH=355，终态正确（.dsh-tmp/drawer-snap/reviewer/reviewer-up-final.png、reviewer-up.json）
+  D1 设计一致    分别打开 design.png 与 after-default.png（360×800、light）：顶栏高度、抽屉圆角、头部「段数·行数」、条目「展开」4 处既有差异，与 §2.4 一致，漏报 0；本支未改 TopBar/ResultHead/ResultList/圆角，下档/拖动为设计件未覆盖的新静止态
+  C8 模块边界与抽象  本项目无层级规则；无新跨模块 import / reach-in；「扩接口」旧 CLOSE_THRESHOLD/onDragClose 已删、唯一调用点 App 已更新；阈值只在 resolveDrawerRelease、live 高夹取只在 liveHeightAt 各 1 处；无 any / 位置参数堆叠
+
+F1(P3) .docs/tasks/drawer-snap.md:270 | repro: git diff --numstat 31d0518..HEAD -- src | 期望: 源文件写作 新增/删除（App +39/−6、Sheet +44/−18、layout +39/−4） | 实际: §2.1 写成 +33/−6、+26/−18、+35/−4（把各文件净增当成了新增行）；净增 +94、合计 +347/−82 本身正确 | 影响: 仅文档 diff 读数误导，不影响用户行为，不打回
+F2(P3) .dsh-tmp/drawer-snap/evidence/device-after-up-220.png | repro: 字节探针读 x=20 的阴影起点 y=1200px（≈600 CSS）对 device-probe2.json「afterDragUp220.sheet.top=426.67」 | 期望: 终态截图与终态读数一致，或文件名/正文注明截于补间中 | 实际: 该图拍到松手补间中段（top≈609），与同 run 读数矛盾 | 影响: 仅证据可读性；产品终态经本审核者在 emulator-5556 复测正确，不打回
+
+最重的一条：P0–P2 全为 0；两个 P3 均是文档/证据表述而非产品行为
+修完回看：无阻断项；P3 只需改 §2.1 计数写法、替换或标注 device-after-up-220.png，不需复审
+```
 
 ---
 
@@ -400,6 +423,8 @@ F1(P0) <file:line> | repro: <命令/测试> | 期望: <…> | 实际: <…> | �
 
 | F | 改了什么 | 钉住它的测试 | 变异证据 |
 |---|---|---|---|
+| F1(P3) | §2.1 的源码 diff 计数改成「新增/删除」写法：App +39/−6、Sheet +44/−18、layout +39/−4（净增 +94；合计 +347/−82 不变） | —（仅文档） | — |
+| F2(P3) | §2.4 截图清单下加注：device-after-up-220.png 截于松手补间中段（top≈609），不用于证明终态；终态以 device-probe2.json 的 afterDragUp220（426.67 / 805 / 355）与审核者同手势复测 reviewer-up-final.png / reviewer-up.json 为准 | —（仅证据说明） | — |
 
 ---
 
