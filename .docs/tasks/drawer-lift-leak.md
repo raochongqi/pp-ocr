@@ -278,7 +278,7 @@ $ git status --porcelain   # 提交后
 
 ### 2.9 F1 / F2 修复后的补充（2026-12-16T16:48）
 
-- 新增用例 `src/integration/drawer-drag.test.tsx:268`「关闭当帧（touchEnd 那一刻）抽屉渲染高立刻归 0，不把实时高带进选择器那一帧」：从 2/3 档向下拖到实时高 80.33（< 120）后，不用 fireEvent（act 会把 screen 变化后的 effect 一起 flush 掉，看不到关闭那一帧），而是手动派发 touchend + MutationObserver 记 `data-sheet-h` 的每次变化（值 = 下一条 mutation 的 oldValue，最后一条取当前值）：断言只写一次 `0`（不许出现被实时高垫出来的 `80`）；结束时 data-screen=picker、result-list 不挂载。
+- 新增用例 `src/integration/drawer-drag.test.tsx:267`「关闭当帧（touchEnd 那一刻）抽屉渲染高立刻归 0，不把实时高带进选择器那一帧」：从 2/3 档向下拖到实时高 80.33（< 120）后，不用 fireEvent（act 会把 screen 变化后的 effect 一起 flush 掉，看不到关闭那一帧），而是手动派发 touchend + MutationObserver 记 `data-sheet-h` 的每次变化（值 = 下一条 mutation 的 oldValue，最后一条取当前值）：断言只写一次 `0`（不许出现被实时高垫出来的 `80`）；结束时 data-screen=picker、result-list 不挂载。
 - M3：删掉 `src/App.tsx:620` 的 `drawerH > 0` 守卫（改成 `Math.max(drawerH, dragDrawerH ?? 0)`）→ `npx vitest run src/integration/drawer-drag.test.tsx -t "关闭当帧"` → `AssertionError: expected [ '80', '0' ] to deeply equal [ '0' ]`（1 failed）；复原后 16/16 通过。
 - 试过三种观测方式都被 React 的一次 flush 洗掉、不能作判据：fireEvent 后读、flushSync（react-dom）包住 dispatch 后读、`await Promise.resolve()` 后读 DOM——它们都早在读之前跑完 effect，守卫在不在都读 0；最终用 MutationObserver 记录属性变化才分得出守卫。
 - 新增 import：`src/integration/drawer-drag.test.tsx:2` 加 `createEvent`（@testing-library/react）。第 2 轮 `git diff --numstat`：`src/integration/drawer-drag.test.tsx` +41/−1；本任务文档另计（§2.5 三处文字 + §2.9 + §4）。
@@ -305,7 +305,7 @@ F2(P3) .docs/tasks/drawer-lift-leak.md:239 | repro: `grep -n "bottom: 0" src/com
 已测：
 - C1 验收对账：过。§0 有完成判据；§1.7 #1–#4 都有来源 / 判定方式 / 前提 / 用户 2026-12-16T16:03 拍板；#1/#2/#3 被改写后的 vitest 与 Chrome 探针钉住，#4 被 emulator-5554 的 adb 真触摸探针与 device-during-*.png 钉住；无多余功能，测试只改写 2 条。
 - C2 变异抽查：不过（见 F1）。M1 把 `src/components/Sheet.tsx:83` 的 `Math.max(0, …)` 还原为 `startHRef.current - liveH` → `Tests 2 failed | 13 passed (15)`（Sheet.test:74 expected 'translateY(-150px)' to be ''；drawer-drag:194 expected 'translateY(-40px)' to be ''）；M2 把 `src/App.tsx:620` 的 sheetH 改回 `drawerH` → `Tests 1 failed | 14 passed (15)`（drawer-drag:192 expect data-sheet-h "409" received "369"）；M3 去掉 `drawerH > 0` 守卫 → 全量 39 files / 319 tests 全绿。三次都 `git checkout --` 复原，`git status --porcelain -- <文件>` 为空，最终 `git status --porcelain` 为空。
-- C3 接线：`src/App.tsx:838` `height={sheetH}`（M2 证明改回 drawerH 集成红）；`sheetH`（:620）读 `dragDrawerH`，由 `Sheet.tsx:86` `onDragHeightRef.current?.(liveH)` → App.tsx:842 `onDragHeight={setDragDrawerH}` 写入（M1 证明改坏 Sheet 侧集成红）。
+- C3 接线：`src/App.tsx:838` `height={sheetH}`（M2 证明改回 drawerH 集成红）；`sheetH`（:620）读 `dragDrawerH`，由 `src/components/Sheet.tsx:86` `onDragHeightRef.current?.(liveH)` → `src/App.tsx:842` `onDragHeight={setDragDrawerH}` 写入（M1 证明改坏 Sheet 侧集成红）。
 - C4 静默路径：无新增失败 / 拒绝 / 跳过分支；上拖时 height 没接上实时高会由 data-sheet-h 409 断言拦住，不静默。
 - C5 话术核对：`git diff --numstat` = App +4/−1、Sheet +15/−8、Sheet.test +4/−3、drawer-drag +12/−3，与 §2.1 合计 +35/−15 一致；before40/after 两张静止态截图的 sha256 成对相同（11671a9b… / 2d57e47f…）；diff 无新增 import；`bottom: 0` 确实未改但行号是 :157 不是 §2.5 #5 写的 :150（F2）。
 - C6 复跑门禁：`npx vitest run src/components/Sheet.test.tsx src/integration/drawer-drag.test.tsx src/lib/layout.test.ts src/integration/layout.test.tsx` → 4 files / 57 tests passed，exit 0；`npx tsc --noEmit` exit 0；`npx vitest run src/lib/style-guard.test.ts src/lib/component-test-coverage.test.ts` → 2 passed。
@@ -316,6 +316,25 @@ F2(P3) .docs/tasks/drawer-lift-leak.md:239 | repro: `grep -n "bottom: 0" src/com
 最重的一条：F1(P0) —— `src/App.tsx:620` 的 `drawerH > 0` 守卫没有任何测试钉住：去掉后全量 319 条仍绿，关闭首帧会把 height 抬回实时高。
 修完回看：补一条能在 touchEnd 当帧断言关闭路径 height / data-sheet-h 归 0（或 result-list 不再挂载）的用例并验证 M3 变红，重跑 Sheet.test + drawer-drag；另把 §2.5 #5 的 :150 改成 :157（P3，可顺手）。
 
+### 3.2 第 2 轮（审核者 lift-reviewer，2026-12-16T16:54+08:00）
+
+判定：可合并
+P0：0   P1：0   P2：0   P3：1（不打回）
+
+F1 已修：`src/integration/drawer-drag.test.tsx:267` 新增「关闭当帧…」用例。复跑 M3：把 `src/App.tsx:620` 的 `drawerH > 0` 守卫去掉（改成 `Math.max(drawerH, dragDrawerH ?? 0)`）→ `npx vitest run src/integration/drawer-drag.test.tsx -t '关闭当帧'` → `Tests 1 failed | 8 skipped (9)`，`AssertionError: expected [ '80', '0' ] to deeply equal [ '0' ]`（`src/integration/drawer-drag.test.tsx:300`）；`git checkout -- src/App.tsx` 后 `git status --porcelain -- src/App.tsx` 为空、`git diff --stat HEAD -- src` 为空。新用例用 MutationObserver 断言 `data-sheet-h` 只写一次 `0`、结束 `result-list` 不挂载——守的是关闭当帧的渲染高，不是私有函数 / 常量，未扩范围。
+F2 已修：`grep -n "bottom: 0" src/components/Sheet.tsx` → 157；§2.5 #5 已写 `src/components/Sheet.tsx:157`，§2.9 的 :154 / :157 / :160 与当前文件一致。
+
+F3(P3) §2.9 / §4 的新用例引用 | repro: 读 `src/integration/drawer-drag.test.tsx:267` | 期望: 行号指 `it(` 行 | 实际: §2.9 / §4 写 `src/integration/drawer-drag.test.tsx:268`，:268 是 `const click = user();`（差 1 行） | 影响: 仅文档引用，不打回。
+
+已测（第 2 轮）：
+- C2 新变异：去掉 `src/App.tsx:620` 的 `drawerH > 0` 守卫 → 新用例红（见上），复原干净。
+- C6 复跑：`npx vitest run src/components/Sheet.test.tsx src/integration/drawer-drag.test.tsx src/lib/layout.test.ts src/integration/layout.test.tsx` → 4 files / 58 tests passed，exit 0；`npx tsc --noEmit` exit 0；`npx vitest run src/lib/style-guard.test.ts src/lib/component-test-coverage.test.ts` → 2 passed。
+- 增量核对：`git diff --name-status cb859b9..HEAD` 只有 `src/integration/drawer-drag.test.tsx` 与任务文档；`src/App.tsx`、`src/components/Sheet.tsx` 未变（`git diff cb859b9..HEAD -- src/App.tsx src/components/Sheet.tsx` 为空），C1 / C3 / C4 / C5 / C7 / D1 / C8 沿用第 1 轮；新 import `createEvent` 来自既有 `@testing-library/react`，仅测试文件。
+- 路径修正：§3.1 C3 行两处裸文件名补前缀为 `src/components/Sheet.tsx:86` / `src/App.tsx:842`（只补前缀）；`check-alignment.ps1 .docs/tasks/drawer-lift-leak.md -VerifyRefs` → exit 0。
+
+最重的一条：无 P0/P1/P2 未决（F1 已由 M3 变红钉住，F2 已改；F3 为行号小差，不打回）。
+修完回看：无；可合并。
+
 ---
 
 ## §4 修复记录
@@ -324,8 +343,9 @@ F2(P3) .docs/tasks/drawer-lift-leak.md:239 | repro: `grep -n "bottom: 0" src/com
 
 | F | 改了什么 | 钉住它的测试 | 变异证据 |
 |---|---|---|---|
-| F1(P0) | 新增集成用例「关闭当帧（touchEnd 那一刻）抽屉渲染高立刻归 0，不把实时高带进选择器那一帧」（`src/integration/drawer-drag.test.tsx:268`）：手动派发 touchend + MutationObserver 记 `data-sheet-h` 每次变化，断言只写一次 `0`、result-list 不挂载；实现与守卫原样保留 | `src/integration/drawer-drag.test.tsx:268`「关闭当帧…」 | M3 去掉 `drawerH > 0` 守卫 → `AssertionError: expected [ '80', '0' ] to deeply equal [ '0' ]`（1 failed）；复原后 16/16 通过 |
+| F1(P0) | 新增集成用例「关闭当帧（touchEnd 那一刻）抽屉渲染高立刻归 0，不把实时高带进选择器那一帧」（`src/integration/drawer-drag.test.tsx:267`）：手动派发 touchend + MutationObserver 记 `data-sheet-h` 每次变化，断言只写一次 `0`、result-list 不挂载；实现与守卫原样保留 | `src/integration/drawer-drag.test.tsx:268`「关闭当帧…」 | M3 去掉 `drawerH > 0` 守卫 → `AssertionError: expected [ '80', '0' ] to deeply equal [ '0' ]`（1 failed）；复原后 16/16 通过 |
 | F2(P3) | §2.5 #5 的行号 `:150` 改 `:157`；§2.9 记改后行号 :154 / :157 / :160 | —（仅文档） | — |
+| F3(P3) | §2.9 / §4 里新用例的行号 `:268` 改 `:267`（`it(` 所在行；审核者 §3.2 的 F3 记录原文不动） | —（仅文档） | — |
 
 ---
 
