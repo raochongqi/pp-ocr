@@ -621,6 +621,9 @@ export default function App() {
   const drawerH = layout.mode === "drawer" && screen === "result" ? layout.drawerH : 0;
   const stageH =
     layout.mode === "panes" ? layout.bodyH : screen === "result" ? layout.stageH : layout.pickerStageH;
+  // 抽屉底边钉在底部（Sheet 的 bottom: 0）。向上抬时不再负向位移：结果态把实时高当成渲染高，
+  // 由高度从底部长高跟手；非结果态保持 0（关闭回选择器时维持既有 220ms 补间）。
+  const sheetH = drawerH > 0 ? Math.max(drawerH, dragDrawerH ?? 0) : drawerH;
   const showViews = layoutOn && regions.length > 0;
   const allSelected = lines.length > 0 && selected.size === lines.length;
   const importPanel = (
@@ -840,7 +843,7 @@ export default function App() {
                   </Box>
                 </Box>
                 <Sheet
-                  height={drawerH}
+                  height={sheetH}
                   maxHeight={layout.drawerMaxH}
                   handle={drawerH > 0}
                   onDragRelease={handleSheetRelease}

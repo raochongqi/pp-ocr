@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { createEvent, fireEvent, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { ANDROID_UA, renderApp, resetBackend, setEnv } from "./helpers";
 
@@ -174,7 +174,7 @@ describe("竖屏结果态下拉抽屉", () => {
     }
   });
 
-  it("下档向上拖 150px（实时高 518.81 ≥ 中点 451.07）松手：回到 2/3 档", async () => {
+  it("下档向上拖：抽屉底边钉在底部、高度随实时高长高（不是负向位移），松手 150px 回到 2/3 档", async () => {
     const click = user();
     const restore = stubPanelHeight(368.81);
     setEnv(360, 800, ANDROID_UA);
@@ -187,9 +187,18 @@ describe("竖屏结果态下拉抽屉", () => {
       await waitFor(() => expect(screen.getByTestId("sheet")).toHaveAttribute("data-sheet-h", "369"));
 
       fireEvent.touchStart(document, { touches: [{ clientY: 10 }] });
-      fireEvent.touchMove(document, { touches: [{ clientY: -140 }] }); // 向上 150 → 368.81 + 150 = 518.81
+      // 向上 40 → 实时高 368.81 + 40 = 408.81：底边留在容器底（bottom: 0），高度从 368.81 长到 408.81
+      fireEvent.touchMove(document, { touches: [{ clientY: -30 }] });
+      expect(screen.getByTestId("sheet")).toHaveAttribute("data-sheet-h", "409");
+      expect(screen.getByTestId("sheet")).toHaveStyle({ bottom: "0px", height: "408.81px" });
+      expect(screen.getByTestId("sheet").style.transform).toBe("");
+      expect(screen.getByTestId("stage-slot")).toHaveAttribute("data-stage-h", "343");
+      // 向上 150 → 实时高 518.81
+      fireEvent.touchMove(document, { touches: [{ clientY: -140 }] });
       expect(screen.getByTestId("stage-slot")).toHaveAttribute("data-stage-h", "233");
-      expect(screen.getByTestId("sheet").style.transform).toBe("translateY(-150px)");
+      expect(screen.getByTestId("sheet")).toHaveAttribute("data-sheet-h", "519");
+      expect(screen.getByTestId("sheet")).toHaveStyle({ bottom: "0px", height: "518.81px" });
+      expect(screen.getByTestId("sheet").style.transform).toBe("");
       fireEvent.touchEnd(document, { changedTouches: [{ clientY: -140 }] });
       await waitFor(() => expect(screen.getByTestId("sheet")).toHaveAttribute("data-sheet-h", "533"));
       expect(screen.getByTestId("app")).toHaveAttribute("data-screen", "result");
@@ -250,6 +259,46 @@ describe("竖屏结果态下拉抽屉", () => {
       await waitFor(() => expect(screen.getByTestId("app")).toHaveAttribute("data-mode", "drawer"));
       expect(screen.getByTestId("app")).toHaveAttribute("data-screen", "result");
       expect(screen.getByTestId("sheet")).toHaveAttribute("data-sheet-h", "369");
+    } finally {
+      restore();
+    }
+  });
+
+  it("关闭当帧（touchEnd 那一刻）抽屉渲染高立刻归 0，不把实时高带进选择器那一帧", async () => {
+    const click = user();
+    const restore = stubPanelHeight(368.81);
+    setEnv(360, 800, ANDROID_UA);
+    try {
+      renderApp();
+      await waitFor(() => expect(screen.getByTestId("stage-slot")).toHaveAttribute("data-stage-h", "383"));
+      await openResult(click);
+
+      fireEvent.touchStart(document, { touches: [{ clientY: 10 }] });
+      fireEvent.touchMove(document, { touches: [{ clientY: 463 }] }); // 实时高 533.33 − 453 = 80.33 < 关闭阈值 120
+      expect(screen.getByTestId("sheet")).toHaveAttribute("data-sheet-h", "533");
+
+      // 不用 fireEvent：它会用 act 把 screen 变化后的 effect 一起 flush 掉，看不到关闭那一帧。
+      // 手动派发 touchend，并用 MutationObserver 记下 data-sheet-h 的每一次变化（值 = 下一条 mutation 的旧值，最后一条取当前值）。
+      // 关闭首帧 dragDrawerH 还是 80.33（rAF 的 onDragHeight(null) / effect 才会清），渲染高必须立刻是 0——
+      // 否则会出现一帧 data-sheet-h=80、result-list 多留一帧，220ms 关闭补间被改道。
+      const sheetEl = screen.getByTestId("sheet");
+      const seen: string[] = [];
+      const mo = new MutationObserver((records) => {
+        for (let i = 0; i < records.length; i++) {
+          const next = i + 1 < records.length ? records[i + 1].oldValue : sheetEl.getAttribute("data-sheet-h");
+          seen.push(next ?? "");
+        }
+      });
+      mo.observe(sheetEl, { attributes: true, attributeFilter: ["data-sheet-h"], attributeOldValue: true });
+
+      document.dispatchEvent(createEvent.touchEnd(document, { changedTouches: [{ clientY: 463 }] }));
+      await waitFor(() => expect(screen.getByTestId("app")).toHaveAttribute("data-screen", "picker"));
+      await waitFor(() => expect(screen.getByTestId("sheet")).toHaveAttribute("data-sheet-h", "0"));
+      await Promise.resolve();
+      mo.disconnect();
+      // 关闭过程中 data-sheet-h 只允许写一次 0，不许出现被实时高垫出来的 80
+      expect(seen).toEqual(["0"]);
+      expect(screen.queryByTestId("result-list")).toBeNull();
     } finally {
       restore();
     }
