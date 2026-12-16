@@ -18,7 +18,7 @@ function liveHeightAt(startH: number, dy: number, maxH: number): number {
 
 /** 结果抽屉（设计稿 §2.9；停靠档位见用户 2026-12-16T13:4x 批准的 9 条验收） */
 export type SheetProps = {
-  /** 当前档位的抽屉静止高；0 表示不在结果态 */
+  /** 本次渲染的抽屉高：结果态静止 = 档位静止高，向上拖动中 = max(档位静止高, 实时高)；0 表示不在结果态 */
   height: number;
   /** 向上拖动上限（2/3 档的高）；向上拖不会高过它 */
   maxHeight: number;
@@ -35,7 +35,8 @@ export type SheetProps = {
   /**
    * 拖动中上报抽屉当前高度，松手报 null。
    *
-   * 抽屉自己不动尺寸（仍只位移），上层拿这个数重算取景区高，于是取景区底边跟着抽屉上沿走。
+   * 上层拿这个数重算取景区高（取景区底边跟着抽屉上沿走），并在结果态把它当成渲染高：
+   * 向上抬时 height 从档位静止高长到实时高（底边仍在底部），向下拖时只位移不改高度。
    *
    * @param height 当前高度 = 起点档位高 − 本次拖动的总位移（夹在 0..maxHeight）；null 表示拖动结束
    */
@@ -47,11 +48,12 @@ export type SheetProps = {
  * 竖屏结果抽屉：当前档位静止高（2/3 档或下档），把手可上下拖动。
  *
  * 触摸监听挂在 document 上：Android WebView 里元素级手势收不到，这是现状实现
- * 踩过的坑。拖动只位移抽屉，抽屉自己的高度不变；位移折算成当前高度报给上层，
- * 由上层让取景区跟着抽屉上沿走。松手把实时高交给上层，由上层按关闭阈值与档位吸附决定落点；
- * 位移在下一帧清掉、走现有 220ms 补间。
+ * 踩过的坑。向下拖时只把抽屉往下位移（高度不变）；向上抬时不做位移，由上层把 height
+ * 传成实时高，抽屉从底部长高——底边始终贴住应用底部，不会把下面的导入面板露出来。
+ * 位移折算成当前高度报给上层，由上层让取景区跟着抽屉上沿走。松手把实时高交给上层，
+ * 由上层按关闭阈值与档位吸附决定落点；位移在下一帧清掉、走现有 220ms 补间。
  *
- * @param props 高度、拖动上限、把手、松手回调和拖动高度回调
+ * @param props 当前渲染高、拖动上限、把手、松手回调和拖动高度回调
  */
 export function Sheet(props: SheetProps) {
   const sheetRef = useRef<HTMLDivElement | null>(null);
@@ -70,10 +72,15 @@ export function Sheet(props: SheetProps) {
   // 本次拖动的起点高度：位移是从起点算的总量，不能拿上一次上报的结果再减一遍
   const startHRef = useRef(0);
 
-  /** 位移既写到抽屉上（跟手），也折算成当前高度报给上层；上下都夹在 0..maxHeight */
+  /**
+   * 位移既写到抽屉上（跟手），也折算成当前高度报给上层；上下都夹在 0..maxHeight。
+   *
+   * 位移只向下（offset ≥ 0）：向上抬时位移为 0，底边固定在底部，由上层用实时高把高度长高，
+   * 所以底边不会离开应用底部、把下面的导入面板露出来。
+   */
   const applyDrag = useCallback((dy: number) => {
     const liveH = liveHeightAt(startHRef.current, dy, maxHRef.current);
-    const offset = startHRef.current - liveH;
+    const offset = Math.max(0, startHRef.current - liveH);
     const el = sheetRef.current;
     if (el) el.style.transform = offset === 0 ? "" : `translateY(${offset}px)`;
     onDragHeightRef.current?.(liveH);

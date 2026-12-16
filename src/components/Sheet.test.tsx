@@ -63,17 +63,18 @@ describe("Sheet", () => {
     expect(onDragRelease).toHaveBeenCalledWith(473);
   });
 
-  it("从下档（369）向上拖：实时高变大、位移为负，最大夹在 maxHeight（533）", () => {
+  it("从下档（369）向上拖：上报实时高、不做负向位移，最大夹在 maxHeight（533）", () => {
     const onDragRelease = vi.fn();
     const onDragHeight = vi.fn();
     renderWithTheme(<Sheet {...sheet({ height: 369, maxHeight: 533, onDragRelease, onDragHeight })} />);
     fireEvent.touchStart(document, { touches: [{ clientY: 10 }] });
     fireEvent.touchMove(document, { touches: [{ clientY: -140 }] }); // 上拖 150
     expect(onDragHeight).toHaveBeenLastCalledWith(519);
-    expect(screen.getByTestId("sheet").style.transform).toBe("translateY(-150px)");
+    // 向上抬不写负向 translateY：整块上移会把底边抬离应用底部、露出下面的导入面板（高度由上层拿实时高长高）
+    expect(screen.getByTestId("sheet").style.transform).toBe("");
     fireEvent.touchMove(document, { touches: [{ clientY: -400 }] }); // 上拖 410 → 夹在 533
     expect(onDragHeight).toHaveBeenLastCalledWith(533);
-    expect(screen.getByTestId("sheet").style.transform).toBe("translateY(-164px)");
+    expect(screen.getByTestId("sheet").style.transform).toBe("");
     fireEvent.touchEnd(document, { changedTouches: [{ clientY: -400 }] });
     expect(onDragRelease).toHaveBeenCalledWith(533);
   });

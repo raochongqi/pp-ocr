@@ -174,7 +174,7 @@ describe("竖屏结果态下拉抽屉", () => {
     }
   });
 
-  it("下档向上拖 150px（实时高 518.81 ≥ 中点 451.07）松手：回到 2/3 档", async () => {
+  it("下档向上拖：抽屉底边钉在底部、高度随实时高长高（不是负向位移），松手 150px 回到 2/3 档", async () => {
     const click = user();
     const restore = stubPanelHeight(368.81);
     setEnv(360, 800, ANDROID_UA);
@@ -187,9 +187,18 @@ describe("竖屏结果态下拉抽屉", () => {
       await waitFor(() => expect(screen.getByTestId("sheet")).toHaveAttribute("data-sheet-h", "369"));
 
       fireEvent.touchStart(document, { touches: [{ clientY: 10 }] });
-      fireEvent.touchMove(document, { touches: [{ clientY: -140 }] }); // 向上 150 → 368.81 + 150 = 518.81
+      // 向上 40 → 实时高 368.81 + 40 = 408.81：底边留在容器底（bottom: 0），高度从 368.81 长到 408.81
+      fireEvent.touchMove(document, { touches: [{ clientY: -30 }] });
+      expect(screen.getByTestId("sheet")).toHaveAttribute("data-sheet-h", "409");
+      expect(screen.getByTestId("sheet")).toHaveStyle({ bottom: "0px", height: "408.81px" });
+      expect(screen.getByTestId("sheet").style.transform).toBe("");
+      expect(screen.getByTestId("stage-slot")).toHaveAttribute("data-stage-h", "343");
+      // 向上 150 → 实时高 518.81
+      fireEvent.touchMove(document, { touches: [{ clientY: -140 }] });
       expect(screen.getByTestId("stage-slot")).toHaveAttribute("data-stage-h", "233");
-      expect(screen.getByTestId("sheet").style.transform).toBe("translateY(-150px)");
+      expect(screen.getByTestId("sheet")).toHaveAttribute("data-sheet-h", "519");
+      expect(screen.getByTestId("sheet")).toHaveStyle({ bottom: "0px", height: "518.81px" });
+      expect(screen.getByTestId("sheet").style.transform).toBe("");
       fireEvent.touchEnd(document, { changedTouches: [{ clientY: -140 }] });
       await waitFor(() => expect(screen.getByTestId("sheet")).toHaveAttribute("data-sheet-h", "533"));
       expect(screen.getByTestId("app")).toHaveAttribute("data-screen", "result");
