@@ -43,7 +43,7 @@ describe("取景区手势缩放", () => {
     const inner = setup();
     pinch(screen.getByTestId("zoom"));
     expect(scaleOf(inner)).toBe(2.5);
-    // will-change: transform 会把内层锁成按 1× 光栅化的合成层，放大只是拉伸旧位图（放大后发糊）
+    // 旧 WebView 上 will-change: transform 会把内层锁成按 1× 光栅化的合成层，放大只是拉伸旧位图（放大后发糊）
     expect(getComputedStyle(inner).willChange).not.toBe("transform");
   });
 

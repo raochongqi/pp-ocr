@@ -198,19 +198,34 @@ $ (Get-CimInstance Win32_Process -Filter "Name='java.exe'" | Measure-Object).Cou
 ---
 
 
-## §3 审查意见
+## §3 审查意见（审核者 zoom-owner/zoom-reviewer）
 
 <!-- owner 写标题：`## §3 审查意见（审核者 <标识>）`（T1 写 `## 审查（审核者 <标识>）`）——
      合并提交的 `Review:` 从这里抄，是审核者的会话 id，不是审核提交号。
      审核者写下面各轮，逐条编号，四要素：位置 / repro / 期望 / 实际（+影响）。 -->
 
-### 3.1 第 1 轮
+### 3.1 第 1 轮（审核者 zoom-owner/zoom-reviewer，2026-12-16）
 
 ```
-F1(P0) <file:line> | repro: <命令/测试> | 期望: <…> | 实际: <…> | 影响: <用户会怎样>
+判定：可合并
+P0：0   P1：0   P2：0   P3：1（不打回）
 ```
 
-没有 finding 就写「无」。判定：<可合并 / 需修>（不要预填一个结论；预填的 finding 和结论会被当成真的读）
+已测：
+- **C1 验收对账：过**。§0 有用户原话；§1.7 两条均有来源 / 判定方式 / 前提 / 用户 2026-12-16T11:27 拍板。新增的一条测试对准验收 #1 的 will-change 回归；未增加功能或静默扩范围。
+- **C2 变异抽查：过（3/3 都红）**。逐次改坏 `src/components/ImageZoom.tsx` → 跑 `npx vitest run src/components/ImageZoom.test.tsx` → `git checkout -- src/components/ImageZoom.tsx` → `git status --porcelain -- src/components/ImageZoom.tsx` 为空：① 加回 `willChange: "transform"` → 新增用例红（1 failed / 10 passed，`src/components/ImageZoom.test.tsx:47`）；② 反转 `onWheel` 的缩放方向 → 4 failed / 7 passed；③ `onMouseUp` 将 `swallowRef.current` 置 `false` → 「鼠标拖动过的松手不再当作点击，原地点击仍然生效」红（1 failed / 10 passed）。
+- **C3 接线：过**。改动落到 `src/components/ImageZoom.tsx:220` 的缩放层 `sx`；加回 `willChange: "transform"` 新增用例即红；设备证据 `after-4x-state.json` 的 `wc:auto` 同一路径。
+- **C4 静默路径：过**。只删一条样式，无新增失败 / 拒绝 / 跳过分支或用户文案。
+- **C5 话术核对：过**。`git diff --name-status 31d0518..HEAD` 只有任务文档、`ImageZoom.tsx`、`ImageZoom.test.tsx`；`git grep -n -E "willChange|will-change|translateZ|backface-visibility|image-rendering" -- src` 命中与 §2 一致；测试数、指标、对齐数据、截图哈希可复核。P3 见下。
+- **C6 复跑门禁：过**。`npx vitest run src/components/ImageZoom.test.tsx src/components/Stage.test.tsx src/lib/zoom.test.ts` → 3 files / 31 tests passed，exit 0；`npx tsc --noEmit` → exit 0；`check-alignment.ps1 .docs/tasks/zoom-rerender.md --verify-refs` → 3 条可追溯、目标存在，exit 0。
+- **C7 设备截图：过**。分别打开 `baseline-4x.png`、`after-4x.png`、`after-4x-bottom.png`、`after-4x-clicked.png`、`after-1x.png`：修前棋盘格糊，修后细纹清晰，4× 下锚点红框与勾选可见，1× 居中适配。`emulator-5554` 在线，`com.ppocr.shell` 的 `lastUpdateTime=2026-12-16 11:32:05`、WebView 69.0.3497.100 与前提一致。自行用 `sharpx.py` 重算 x330–750 / y192–798：修前 std 20.7 / p99 38 / 中灰 99.3%，修后 113.6 / 255 / 17.8%，三项阈值全过；状态数据复核 4× 图与框线同步放大、相对位置最大差约 0.00017～0.00022。
+- **D1 设计一致：N/A**。§1.1 声明「外观：无」，仅修渲染 bug，无设计件；未改布局、配色、控件或静止态。
+- **C8 模块边界与抽象：过**。无新增 import / export / 接口 / 依赖；仅一条 `sx` 改动和一条测试；缝位与 §1.4 一致，调用点零变化，无 reach-in、无重复补丁。
+
+F1(P3) `src/components/ImageZoom.tsx:218-219` | repro: 对照 §1.2 的现代 Chromium 探针（有 `will-change: transform` 时 4× std 109.5，仍清晰） | 期望: 注释限定在目标 WebView 69 的语境 | 实际: 注释写成 `will-change: transform` 普遍会把图层锁成 1× 光栅化、会糊 | 影响: 后续维护者可能把旧 WebView 的机制误读为浏览器普遍行为；不影响本次用户可见结果，不打回。
+
+最重的一条：无阻塞项；仅 F1(P3) 注释限定语境。
+修完回看：无（可进 G5）。
 
 ---
 
@@ -220,6 +235,7 @@ F1(P0) <file:line> | repro: <命令/测试> | 期望: <…> | 实际: <…> | �
 
 | F | 改了什么 | 钉住它的测试 | 变异证据 |
 |---|---|---|---|
+| F1(P3) | `src/components/ImageZoom.tsx:218-219` 的注释收紧语境：写成「旧 WebView 69 上」会锁成 1× 光栅化合成层，并注明现代 Chromium 本就会自行重光栅化、这一层不需要合成提示；同时把 `src/components/ImageZoom.test.tsx:46` 的同类注释也加上「旧 WebView 上」限定。仅注释，不改代码与行为 | 无新增测试（仅注释，无逻辑改动）；受影响 3 个测试文件仍全绿、tsc exit 0 | 不适用（仅注释；原新增用例的变异证据不变，见 §2.2） |
 
 ---
 
