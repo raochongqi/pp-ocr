@@ -215,7 +215,9 @@ export function ImageZoom(props: ImageZoomProps) {
         data-zoom-x={view.x}
         data-zoom-y={view.y}
         style={{ transform: `translate(${view.x}px, ${view.y}px) scale(${view.scale})` }}
-        sx={{ flex: "0 0 auto", willChange: "transform" }}
+        // 这一层不要加 will-change: transform（或 translateZ(0) 等合成提示）：旧 WebView 69 上它会把图层
+        // 锁成按 1× 光栅化的合成层，放大只拉伸旧位图而发糊；去掉后浏览器按当前倍数从原图重光栅化（现代 Chromium 本就会自行重光栅化，但这一层不需要合成提示）
+        sx={{ flex: "0 0 auto" }}
       >
         {props.children}
       </Box>
