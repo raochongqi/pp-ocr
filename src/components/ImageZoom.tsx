@@ -215,7 +215,9 @@ export function ImageZoom(props: ImageZoomProps) {
         data-zoom-x={view.x}
         data-zoom-y={view.y}
         style={{ transform: `translate(${view.x}px, ${view.y}px) scale(${view.scale})` }}
-        sx={{ flex: "0 0 auto", willChange: "transform" }}
+        // 不要给这一层加 will-change: transform（或 translateZ(0) 等强制合成）：它会把图层锁成按 1× 光栅化的合成层，
+        // 放大只是拉伸那层旧位图，会糊；不锁之后浏览器才按当前倍数重新光栅化、从原图取样（用户 2026-12-16 报的放大失真）
+        sx={{ flex: "0 0 auto" }}
       >
         {props.children}
       </Box>

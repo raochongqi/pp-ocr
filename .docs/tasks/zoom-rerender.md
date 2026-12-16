@@ -41,7 +41,7 @@ worktree：`F:/programing/ocr2_wt/zoom-rerender`
 ### 1.1 需求
 
 - 放大取景区的图片时，必须按放大后的目标尺寸从原图重新渲染（重新光栅化/取样）；不得把 1× 适配时那张低位图拉伸放大导致失真。 [→ 用户原话 2026-12-16T10:39]
-- 只修「放大后失真」这一件事：既有缩放交互不变——倍数 1×–4×、双指/滚轮以锚点缩放、放大后拖动平移、框线与图片同一坐标系、放大后单击框线仍勾选。 [→ 用户原话 2026-12-16T10:39]
+- 只修「放大后失真」这一件事：既有缩放交互不变——倍数 1×–4×、双指/滚轮以锚点缩放、放大后拖动平移、框线与图片同一坐标系、放大后单击框线仍勾选。 [→ 设计稿 §2.2 + 已批 zoom-input §1.7 第 1–3、6–7 条]
 - 静止的 1× 图片态仍按设计稿等比适配：缩放比 = min(可用宽/图宽, 可用高/图高, 1)，不放大，居中，四周 16 内边距；框线坐标与图片同一坐标系。 [→ 设计稿 §2.2]
 
 外观：无
@@ -99,8 +99,8 @@ worktree：`F:/programing/ocr2_wt/zoom-rerender`
 
 | # | 指标 | 来源 | 判定方式 | 前提 | 拍板 |
 |---|---|---|---|---|---|
-| 1 | 取景区放大后按放大后的目标尺寸重新渲染原图、不再是把 1× 图拉伸：4× 时 6px 棋盘格细纹清晰可辨——截图棋盘格区域 亮度标准差 ≥ 80、相邻像素梯度 p99 ≥ 150、中间灰度像素占比 ≤ 40%（修前实测 20.7 / 38 / 99.3%） | [→ 用户原话 2026-12-16T10:39] | emulator-5554 装本支 debug 包 → 识别 3000×4000 棋盘格测试图 → 在取景区以 120 ms 间隔派发滚轮事件放大到 `data-zoom-scale=4` → `adb exec-out screencap -p` 截屏 → 脚本量截图区域 x 330–750、y 192–798 的 std / 梯度 p99 / 中间灰度占比，并贴出修前、修后两张原图 | emulator-5554（Android 8.0 / WebView 69，1080×2400，dpr 2.625）竖屏结果态；测试图 `.dsh-tmp/zoom-rerender/exp/test.png`；探针脚本 `.dsh-tmp/zoom-rerender/exp/*`（过程产物） | 未拍板 |
-| 2 | 既有缩放交互与适配不回归：1×–4× 的滚轮/捏合缩放、放大后拖动平移、框线与图片同缩放同对齐、放大后单击框线仍勾选；静止 1× 仍按设计稿等比适配 | [→ 用户原话 2026-12-16T10:39] | `npx vitest run src/components/ImageZoom.test.tsx src/components/Stage.test.tsx src/lib/zoom.test.ts` 全绿、`npx tsc --noEmit` exit 0；emulator-5554 4× 截图里框线仍贴图片同边、放大后点一条行框变红（截图） | 同 1 | 未拍板 |
+| 1 | 取景区放大后按放大后的目标尺寸重新渲染原图、不再是把 1× 图拉伸：4× 时 6px 棋盘格细纹清晰可辨——截图棋盘格区域 亮度标准差 ≥ 80、相邻像素梯度 p99 ≥ 150、中间灰度像素占比 ≤ 40%（修前实测 20.7 / 38 / 99.3%） | [→ 用户原话 2026-12-16T10:39] | emulator-5554 装本支 debug 包 → 识别 3000×4000 棋盘格测试图 → 在取景区以 120 ms 间隔派发滚轮事件放大到 `data-zoom-scale=4` → `adb exec-out screencap -p` 截屏 → 脚本量截图区域 x 330–750、y 192–798 的 std / 梯度 p99 / 中间灰度占比，并贴出修前、修后两张原图 | emulator-5554（Android 8.0 / WebView 69，1080×2400，dpr 2.625）竖屏结果态；测试图 `.dsh-tmp/zoom-rerender/exp/test.png`；探针脚本 `.dsh-tmp/zoom-rerender/exp/*`（过程产物） | 用户 2026-12-16T11:27（「zoom-render批准，算验收」） |
+| 2 | 既有缩放交互与适配不回归：1×–4× 的滚轮/捏合缩放、放大后拖动平移、框线与图片同缩放同对齐、放大后单击框线仍勾选；静止 1× 仍按设计稿等比适配 | [→ 设计稿 §2.2 + 已批 zoom-input §1.7 第 1–3、6–7 条] | `npx vitest run src/components/ImageZoom.test.tsx src/components/Stage.test.tsx src/lib/zoom.test.ts` 全绿、`npx tsc --noEmit` exit 0；emulator-5554 4× 截图里框线仍贴图片同边、放大后点一条行框变红（截图） | 同 1 | 用户 2026-12-16T11:27（「zoom-render批准，算验收」） |
 
 ### 1.8 参考与交付
 
@@ -114,71 +114,89 @@ worktree：`F:/programing/ocr2_wt/zoom-rerender`
 
 | 文件:行 | 为什么 |
 |---|---|
+| `src/components/ImageZoom.tsx:218-220` | zoom-inner 的 `sx` 删掉 `willChange: "transform"`（并在原地留下不能加回来的注释）：不再把缩放层锁成按 1× 光栅化的合成层，放大时浏览器按当前倍数重新光栅化、从原图取样。唯一一处实现改动。 |
+| `src/components/ImageZoom.test.tsx:42-48` | 新增 1 条回归测试「放大后内层不带 will-change: transform，不把缩放层锁成 1× 光栅」。 |
+| `.docs/tasks/zoom-rerender.md` | §1 任务书与规划（含用户 2026-12-16T11:27 的批准）、§2 编写结果、§4。 |
+
+（代码改动只有 `src/components/ImageZoom.tsx` 与 `src/components/ImageZoom.test.tsx` 两个文件；另一个 tracked 变动是本任务文档。）
 
 ### 2.2 新增/修改的测试及其守住的行为
 
 | 测试 | 守住什么 | 变异证据（改坏后红在哪条） |
 |---|---|---|
+| `src/components/ImageZoom.test.tsx:42`「放大后内层不带 will-change: transform，不把缩放层锁成 1× 光栅」 | 放大后 zoom-inner 的 computed `willChange` 不得是 `transform`——即不许把缩放层锁成按 1× 光栅化的合成层。jsdom 不做光栅化，清晰度本身由 §2.8 #1 的设备截图量；这条只守住「代码层不要再次引入」 | **修前（红）**：`npx vitest run src/components/ImageZoom.test.tsx` → `Tests  1 failed | 10 passed (11)`，`AssertionError: expected 'transform' not to be 'transform' // Object.is equality`，失败在 `src/components/ImageZoom.test.tsx:47`。**修后（绿）**：同一命令 `Tests  11 passed (11)`。**再加回变异**：把 `src/components/ImageZoom.tsx:220` 的 `sx` 临时改回 `{ flex: "0 0 auto", willChange: "transform" }` → 同一用例红（`1 failed`，同一断言），删回后 `11 passed` |
 
 ### 2.3 门禁输出
 
 ```
-$ <命令>
-<最后一行>
-exit <code>
+$ npx vitest run src/components/ImageZoom.test.tsx src/components/Stage.test.tsx src/lib/zoom.test.ts
+ ✓ src/lib/zoom.test.ts (8 tests)
+ ✓ src/components/Stage.test.tsx (12 tests)
+ ✓ src/components/ImageZoom.test.tsx (11 tests)
+ Test Files  3 passed (3)
+      Tests  31 passed (31)
+VITEST_EXIT=0
+
+$ npx tsc --noEmit
+（无输出）
+TSC_EXIT=0
+
+$ pwsh -NoProfile -File C:/Users/1/.agents/skills/subagent-driven-dev/scripts/check-alignment.ps1 .docs/tasks/zoom-rerender.md --verify-refs
+✓ 引用完整：3 条要求全部可追溯
+✓ 引用目标都存在
+EXIT=0
 ```
+
+只跑了受影响的 3 个测试文件（T2 owner 规矩：全量 `npm test` 留给 lead 在合并后跑）。
 
 ### 2.4 设计一致性（有设计稿时）
 
-<!-- 这张表来自 §五 的看图助手（≤10 行那张）；图片不进 owner 上下文。
-     不一致的项自己先修，修完重拍受影响的状态、再问一次。不拼并排图。 -->
+不适用：§1.1 声明「外观：无」，本次不改布局、配色、控件或静止态设计，没有设计稿/DESIGN.lock，也不派看图助手。设备截图（同一张图、同一视口、同一取景区）供审核者直接打开看：
+- 修前 4×：`F:/programing/ocr2_wt/zoom-rerender/.dsh-tmp/zoom-rerender/evidence/baseline-4x.png`（截取段 `baseline-4x-crop.png`）
+- 修后 4×：`F:/programing/ocr2_wt/zoom-rerender/.dsh-tmp/zoom-rerender/evidence/after-4x.png`（截取段 `after-4x-crop.png`）
+- 修后 4×（下锚点，含红条、文字与区框；点击前）：`.../evidence/after-4x-bottom.png`；点击后区框变红：`.../evidence/after-4x-clicked.png`
 
-| 项 | 设计件 | 实现 | 状态 |
-|---|---|---|---|
+### 2.5 自审（T2）
 
-截图（各自一张，供审核者分别看）：
-- 设计件渲染：`F:/programing/ocr2_wt/zoom-rerender/.dsh-tmp/zoom-rerender/evidence/design.png`
-- 实现：`F:/programing/ocr2_wt/zoom-rerender/.dsh-tmp/zoom-rerender/evidence/after-<state>.png`
+> 级别：T2　跳过：I0 调研者（owner 自己读代码 + 探针实验，§1.2）、G1 外观变体/设计锁（外观：无）。未跳任何审核项。
 
-### 2.5 自审（T2/T3 八条；T1 只做 1/5/6）
-
-> 级别：<T1 / T2 / T3>　跳过：<I0、规划批准、C3–C6…，附理由；外观批准不在可跳项里>
-
-1. 变异：<变异 / 期望红 / 实际红在哪条>
-2. 接线：<哪一行，删掉哪条测试红>
-3. 用例名 vs 断言：<…>
-4. 注释 vs 事实：<grep 了什么>
-5. 静默路径：<失败时用户看到什么>
-6. 最薄弱的一处：<如实写>
-7. 边界：<reach-in / 重构触发 / 格式三件 / 越界申报>
+1. **变异**：新增用例先写、先跑 → 红在 `src/components/ImageZoom.test.tsx:47`：`AssertionError: expected 'transform' not to be 'transform' // Object.is equality`（`1 failed | 10 passed`）；实现改好后同一文件 `11 passed`。再把 `willChange: "transform"` 放回 `src/components/ImageZoom.tsx:220` → 同一条用例同一断言红（`1 failed`），删回后 `11 passed`。
+2. **接线**：新断言读的是 `ImageZoom` 真实渲染出的 `[data-testid="zoom-inner"]` 的 computed `willChange`（不是常量、不是 mock）；它的值只由 `src/components/ImageZoom.tsx:220` 的 `sx` 决定。把 `willChange` 放回这一行，新用例红（上条实证）；设备侧 `after-4x-state.json` 的 `wc: auto` 是同一路径在真实 WebView 的输出。
+3. **用例名 vs 断言**：用例名是「放大后内层不带 will-change: transform，不把缩放层锁成 1× 光栅」——断言 ① `pinch` 后 `data-zoom-scale` 为 2.5（确实处在放大态）② computed `willChange` ≠ `transform`。名字里的每一项都有断言对应；不声称 jsdom 里量了清晰度（那在 §2.8 #1）。
+4. **测试的价值**：若有人把 `will-change`（或等价的强制合成）加回缩放层，用户会看到放大后棋盘格/文字糊成一片灰（修前 §2.8 #1：20.7 / 38 / 99.3%）；这条测试在单测层钉住这个回归。没有加夹具数据（沿用原 `setup()` 的 200×100 内容 / 100×100 取景区）。
+5. **注释 vs 事实**：`grep -n "willChange\|will-change" src` → `src/components/ImageZoom.tsx:218-219`（新注释）、`src/components/ImageZoom.test.tsx:46-47`（注释 + 断言）、`src/components/Sheet.tsx:136`、`src/App.css:36`（其它文件的既有用法，不属本支）。数字逐项对过：`4×` 来自 `data-zoom-scale=4`（`after-4x-state.json`）、`1×` 来自 `after-1x-state.json`、`6px 棋盘格` 是 `exp/gen.py` 画的测试图；`std 113.6 / p99 255 / 17.8%` 与 `20.7 / 38 / 99.3%` 来自 `evidence/metrics.txt` 的实测输出。
+6. **静默路径**：本次没有新增失败/拒绝/跳过分支，也没有新增用户文案。若某个引擎在去掉 `will-change` 后仍不重光栅化，用户只会看到仍然糊的图、没有任何提示——这正由 §2.8 #1 的指标（同一路径修前/修后）抓住；无错误可上报，故没有加提示。
+7. **最薄弱的一处**：只在 emulator-5554（Android 8.0 / WebView 69）上做了修前/修后实测，桌面现代 Chrome 只做了探针页对照（修前就清晰），**没有真机、也没有其它 WebView 版本**（真机未连接）；另外只量了放大静止后的清晰度，没有量连续捏合/滚轮过程中去掉合成层后的帧率（可能每帧重光栅化更耗 CPU，未测）。
+8. **边界**：没有把别的模块内部当自己的用（只用了 `Stage`/`zoom.ts` 的公开行为）；未触发重构条件；无落盘格式变化；代码只改 `src/components/ImageZoom.tsx` 与 `src/components/ImageZoom.test.tsx` 两文件，全在 §1.3 文件所有权内，无越界申报；构建把 `src-tauri/gen/android/gradlew` 改脏，已 `git checkout --` 还原。
 
 ### 2.6 顺带发现（不在本支修）
 
-- <…>
+- `src/components/Sheet.tsx:136` 的抽屉层也带 `willChange: "transform"`（以及 `src/App.css:36` 的 `will-change: filter`）：本支没动、也没验证它们是否造成同类清晰度问题；按文件所有权只记在这里。
+- 去掉 `will-change` 后 1× 适配态在 WebView 69 的探针页上也比修前清楚（修前 std 51.3 / p99 150 → 修后 58.6 / 255，同探针页同一区域）——顺带改善，不是独立验收项。
+- 现代桌面 Chrome（Playwright 系统 Chrome，2026 当前版本）上 `will-change: transform` 的 4× 也基本清晰（std 109.5 vs 去掉后 106.5），所以这个 bug 主要在旧 WebView 上暴露；本支的验收只压在 emulator-5554 的 WebView 69 实测上。
 
 ### 2.7 收尾证据
 
 ```
-# POSIX
-$ ps -eo pid,ppid,args | grep -E '<测试/构建/浏览器进程名>'
-# PowerShell
-$ Get-CimInstance Win32_Process | Where-Object CommandLine -match '<同上>'
-<输出：应只有这条命令自己>
+$ Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -match 'vitest|vite|tauri|playwright|gradlew|http.server|cdp\.mjs|ocr-tauri' -and $_.Name -notin 'pwsh.exe','DeepSeek Harness.exe' }
+（无输出）
+$ (Get-CimInstance Win32_Process -Filter "Name='java.exe'" | Measure-Object).Count
+0
 ```
+
+收尾前已 `gradlew --stop`（1 Daemon stopped）、杀掉实验用的 `python -m http.server 8765`（pid 27992）、移除 `adb reverse tcp:8765` 与 `adb forward tcp:9333`；后台 job 均结束。`.dsh-tmp/` 被 git 忽略，截图/探针脚本全在 `.dsh-tmp/zoom-rerender/` 下。
 
 ### 2.8 验收对照
 
-<!-- owner 写，G2 报告前必须填完。§1.7 有几条这里就有几行；编号与指标原文照抄，不重新措辞。 -->
-
 | # | 指标（抄 §1.7） | 判定方式实测 | 结果 |
 |---|---|---|---|
-| 1 | <同 §1.7 原文> | `<命令>` → `<最后一行>`，exit <code> | 达成 |
+| 1 | 取景区放大后按放大后的目标尺寸重新渲染原图、不再是把 1× 图拉伸：4× 时 6px 棋盘格细纹清晰可辨——截图棋盘格区域 亮度标准差 ≥ 80、相邻像素梯度 p99 ≥ 150、中间灰度像素占比 ≤ 40%（修前实测 20.7 / 38 / 99.3%） | emulator-5554（WebView 69.0.3497.100）装本支 debug 包（`lastUpdateTime=2026-12-16 11:32:05`）→ 识别 `exp/test.png`（3000×4000）→ 在取景区以 120ms 间隔派发滚轮事件×12 到 `data-zoom-scale=4`（状态：`wc=auto`、transform `translate(0px, 1.5px) scale(4)`、img `[-96,-212,604,804]`，`evidence/after-4x-state.json`）→ `adb exec-out screencap -p` 截图 `evidence/after-4x.png` → 同区域 x330–750 / y192–798 实测 **std 113.6、梯度 p99 255、中间灰 17.8%**；修前同条件为 **std 20.7、p99 38、中间灰 99.3%**（`evidence/baseline-4x.png`、`baseline-4x-state.json`）。三项阈值全部满足，`evidence/metrics.txt` 留档，裁切图 `after-4x-crop.png` / `baseline-4x-crop.png` | 达成 |
+| 2 | 既有缩放交互与适配不回归：1×–4× 的滚轮/捏合缩放、放大后拖动平移、框线与图片同缩放同对齐、放大后单击框线仍勾选；静止 1× 仍按设计稿等比适配 | `npx vitest run src/components/ImageZoom.test.tsx src/components/Stage.test.tsx src/lib/zoom.test.ts` → `Test Files 3 passed (3)` / `Tests 31 passed (31)`，exit 0；`npx tsc --noEmit` → exit 0（无输出）。设备：1× 时 stage `[0,72,412,233]`、img `[130.5,88,151,201]` 居中（左右各 130.5，上下各 16）；下锚点 4× 时 img `[-96,-478.4648,604,804]`、box-region `[127.25,134.16,128.44,107.31]`，相对位置与 1× 的四项最大差 0.000218，img 与 box 都放大 4.00 倍（`evidence/alignment.json`）；4× 时 `adb shell input tap 503 493` 命中区框中心 → borderTopColor `rgb(66, 165, 245)` → `rgb(211, 47, 47)`（`evidence/after-4x-clicked-state.json`，截图 `evidence/after-4x-clicked.png`） | 达成 |
 
 结果只许四种：**达成 / 未达成 / 没法验 / 不适用**。
-没法验写清缺什么前提（网络、端口、设备、系统时间）；不适用写清哪条需求被用户撤了。
-「跑过了」「应该没问题」不算实测——要命令、要最后一行输出、要截图路径。
 
 ---
+
 
 ## §3 审查意见
 

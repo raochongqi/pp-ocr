@@ -39,6 +39,14 @@ describe("取景区手势缩放", () => {
     expect(offsetOf(inner)).toEqual({ x: -30, y: 0 });
   });
 
+  it("放大后内层不带 will-change: transform，不把缩放层锁成 1× 光栅", () => {
+    const inner = setup();
+    pinch(screen.getByTestId("zoom"));
+    expect(scaleOf(inner)).toBe(2.5);
+    // will-change: transform 会把内层锁成按 1× 光栅化的合成层，放大只是拉伸旧位图（放大后发糊）
+    expect(getComputedStyle(inner).willChange).not.toBe("transform");
+  });
+
   it("滚轮向上放大、向下缩小，且不超过 4× / 不低于 1×", () => {
     const inner = setup();
     const root = screen.getByTestId("zoom");
