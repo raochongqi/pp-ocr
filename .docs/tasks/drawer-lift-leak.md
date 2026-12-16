@@ -130,12 +130,14 @@ depends: 同目录 wire.css（线框样式，被 mock.html 引用但不单独锁
 
 | # | 指标 | 来源 | 判定方式 | 前提 | 拍板 |
 |---|---|---|---|---|---|
-| 1 | 竖屏结果态从下档向上拖（360×800、面板实测高 368.81 时下档 368.81px；上拖 40px → 实时高 408.81px、上拖 150px → 518.81px）的过程中，抽屉底边始终 = 应用底边 800px（误差 ≤1px）、抽屉高 = 实时高（408.81 / 518.81），不再出现负向 translateY | [→ 用户原话 2026-12-16T15:41] | `npx vitest run src/integration/drawer-drag.test.tsx src/components/Sheet.test.tsx`（断言上拖中 transform 为空、data-sheet-h 409 / 519）+ Chrome 360×800 Android UA 探针读 sheet.getBoundingClientRect()（bottom=800、height=408.81 / 518.81） | vitest + jsdom；Chrome；360×800 无系统栏、导入面板实测高 368.81 | 未拍板 |
-| 2 | 上述上拖过程中底部不再露出文件选择区：底部取点 elementFromPoint(180,760)、elementFromPoint(180,700) 命中抽屉内元素（非 import-hint / import-clipboard 等导入面板内元素）；导入面板保持原位（无 transform、top 431.19） | [→ 用户原话 2026-12-16T15:41] | Chrome 探针 `.dsh-tmp/drawer-lift-leak/probe.mjs` 读数（`.dsh-tmp/drawer-lift-leak/probe-after.json`）+ 截图 `.dsh-tmp/drawer-lift-leak/evidence/probe-4-low-drag-up150.png` | 同 #1 | 未拍板 |
-| 3 | 不回退：向下拖动（含从 2/3 档下拉）行为不变——拖动中取景区仍贴抽屉上沿，松手仍按两档就近吸附与 15% 阈值关闭；两档静止读数 533 / 369、默认 2/3 档、转屏保留档位不变 | [→ 用户原话 2026-12-16T13:4x「批准9条」] | `npx vitest run src/integration/drawer-drag.test.tsx src/integration/layout.test.tsx src/components/Sheet.test.tsx src/lib/layout.test.ts` → exit 0；Chrome 探针重跑：静止 533 / 369、下拉 300 吸下档、下档上拖松手回 533、低于阈值关闭回 picker | vitest + jsdom；Chrome 360×800 Android UA | 未拍板 |
-| 4 | emulator-5554 真触摸：从下档向上拖（该机 CSS 约 412×915，contentH 以实测为准）过程中，抽屉底边 = 应用内容区底边、底部不露导入面板；松手回到 2/3 档 | [→ 用户原话 2026-12-16T15:41] | `adb -s emulator-5554 shell input swipe` 真触摸 + 页面探针读 sheet rect / data-sheet-h + `adb exec-out screencap -p` 截图落 `.dsh-tmp/drawer-lift-leak/evidence/device-*.png` | emulator-5554 在线（Android 8.0 / WebView 69，1080×2400 / density 420），本支 debug APK 已安装 | 未拍板 |
+| 1 | 竖屏结果态从下档向上拖（360×800、面板实测高 368.81 时下档 368.81px；上拖 40px → 实时高 408.81px、上拖 150px → 518.81px）的过程中，抽屉底边始终 = 应用底边 800px（误差 ≤1px）、抽屉高 = 实时高（408.81 / 518.81），不再出现负向 translateY | [→ 用户原话 2026-12-16T15:41] | `npx vitest run src/integration/drawer-drag.test.tsx src/components/Sheet.test.tsx`（断言上拖中 transform 为空、data-sheet-h 409 / 519）+ Chrome 360×800 Android UA 探针读 sheet.getBoundingClientRect()（bottom=800、height=408.81 / 518.81） | vitest + jsdom；Chrome；360×800 无系统栏、导入面板实测高 368.81 | 用户 2026-12-16T16:03 暂定批准 |
+| 2 | 上述上拖过程中底部不再露出文件选择区：底部取点 elementFromPoint(180,760)、elementFromPoint(180,700) 命中抽屉内元素（非 import-hint / import-clipboard 等导入面板内元素）；导入面板保持原位（无 transform、top 431.19） | [→ 用户原话 2026-12-16T15:41] | Chrome 探针 `.dsh-tmp/drawer-lift-leak/probe.mjs` 读数（`.dsh-tmp/drawer-lift-leak/probe-after.json`）+ 截图 `.dsh-tmp/drawer-lift-leak/evidence/probe-4-low-drag-up150.png` | 同 #1 | 用户 2026-12-16T16:03 暂定批准 |
+| 3 | 不回退：向下拖动（含从 2/3 档下拉）行为不变——拖动中取景区仍贴抽屉上沿，松手仍按两档就近吸附与 15% 阈值关闭；两档静止读数 533 / 369、默认 2/3 档、转屏保留档位不变 | [→ 用户原话 2026-12-16T13:4x「批准9条」] | `npx vitest run src/integration/drawer-drag.test.tsx src/integration/layout.test.tsx src/components/Sheet.test.tsx src/lib/layout.test.ts` → exit 0；Chrome 探针重跑：静止 533 / 369、下拉 300 吸下档、下档上拖松手回 533、低于阈值关闭回 picker | vitest + jsdom；Chrome 360×800 Android UA | 用户 2026-12-16T16:03 暂定批准 |
+| 4 | emulator-5554 真触摸：从下档向上拖（该机 CSS 约 412×915，contentH 以实测为准）过程中，抽屉底边 = 应用内容区底边、底部不露导入面板；松手回到 2/3 档 | [→ 用户原话 2026-12-16T15:41] | `adb -s emulator-5554 shell input swipe` 真触摸 + 页面探针读 sheet rect / data-sheet-h + `adb exec-out screencap -p` 截图落 `.dsh-tmp/drawer-lift-leak/evidence/device-*.png` | emulator-5554 在线（Android 8.0 / WebView 69，1080×2400 / density 420），本支 debug APK 已安装 | 用户 2026-12-16T16:03 暂定批准 |
 
 **口径说明**：本表 360×800 的数字是 360×800、无系统栏、导入面板实测高 368.81 下的取值；换视口按内容区高与面板实测高重算。
+
+**拍板（2026-12-16T16:03，lead 逐字转达）**：用户原话「drawer-lift-leak：是这一档；暂定批准4条验收标准」——确认本支说的「中间档」是下档（不是 2/3 档）；4 条验收暂定批准，G2 开始编写。
 
 ### 1.8 参考与交付
 
