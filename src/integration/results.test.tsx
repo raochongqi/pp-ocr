@@ -150,11 +150,12 @@ describe("结果区（§2.5 / §2.6 / §2.15）", () => {
     const click = user();
     await openResult(click);
     const rows = () => screen.getAllByRole("checkbox", { name: "勾选这一行" }) as HTMLInputElement[];
-    const red = "rgb(211, 47, 47)";
+    // 默认开「矢量识别框」后区域框是 SVG rect，选中态看 stroke 属性而不是 CSS border
+    const red = "#d32f2f";
     await click.click(screen.getAllByTestId("box-region")[0]);
-    expect(getComputedStyle(screen.getAllByTestId("box-region")[0]).borderTopColor).toBe(red);
+    expect(screen.getAllByTestId("box-region")[0].getAttribute("stroke")).toBe(red);
     await click.click(screen.getAllByTestId("box-region")[0]);
-    expect(getComputedStyle(screen.getAllByTestId("box-region")[0]).borderTopColor).not.toBe(red);
+    expect(screen.getAllByTestId("box-region")[0].getAttribute("stroke")).not.toBe(red);
     await click.click(screen.getByTestId("view-line"));
     expect(rows().some((box) => box.checked)).toBe(false);
   });
@@ -165,14 +166,15 @@ describe("结果区（§2.5 / §2.6 / §2.15）", () => {
     await openResult(click);
     expect(screen.getByTestId("app")).toHaveAttribute("data-mode", "drawer");
     const rows = () => screen.getAllByRole("checkbox", { name: "勾选这一行" }) as HTMLInputElement[];
-    const red = "rgb(211, 47, 47)";
+    // 默认开「矢量识别框」后区域框是 SVG rect，选中态看 stroke 属性而不是 CSS border
+    const red = "#d32f2f";
     await click.click(screen.getAllByTestId("box-region")[0]);
-    expect(getComputedStyle(screen.getAllByTestId("box-region")[0]).borderTopColor).toBe(red);
+    expect(screen.getAllByTestId("box-region")[0].getAttribute("stroke")).toBe(red);
     await click.click(screen.getByTestId("view-line"));
     expect(rows().slice(0, 2).every((box) => box.checked)).toBe(true);
     await click.click(screen.getByTestId("view-para"));
     await click.click(screen.getAllByTestId("box-region")[0]);
-    expect(getComputedStyle(screen.getAllByTestId("box-region")[0]).borderTopColor).not.toBe(red);
+    expect(screen.getAllByTestId("box-region")[0].getAttribute("stroke")).not.toBe(red);
     await click.click(screen.getByTestId("view-line"));
     expect(rows().some((box) => box.checked)).toBe(false);
   });

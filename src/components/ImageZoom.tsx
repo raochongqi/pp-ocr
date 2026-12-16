@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import Box from "@mui/material/Box";
 import { ZOOM_MIN, clampView, panBy, zoomAround, type Size, type ZoomView } from "../lib/zoom";
 
@@ -6,6 +6,21 @@ import { ZOOM_MIN, clampView, panBy, zoomAround, type Size, type ZoomView } from
 const CLICK_SLOP = 6;
 /** 滚轮的放大速率：一格（deltaY≈100）约 16%，指数映射让放大与缩小手感对称 */
 const WHEEL_RATE = 0.0015;
+
+/** 取景区当前的放大倍数；Provider 之外按 1×（适配态）算 */
+const ZoomScaleContext = createContext(1);
+
+/**
+ * 读取所在 ImageZoom 的当前放大倍数（1×–4×）。
+ *
+ * 供需要随缩放换算法的内容使用：例如矢量识别框把描边按 1 / 倍数 反向补偿，
+ * 整层被 CSS scale() 放大后屏幕上仍恒为 1 CSS px。
+ *
+ * @returns 当前放大倍数
+ */
+export function useZoomScale(): number {
+  return useContext(ZoomScaleContext);
+}
 
 /** 取景区的手势缩放层（用户 2026-12-13T20:20 第 6 条） */
 export type ImageZoomProps = {
@@ -219,7 +234,7 @@ export function ImageZoom(props: ImageZoomProps) {
         // 锁成按 1× 光栅化的合成层，放大只拉伸旧位图而发糊；去掉后浏览器按当前倍数从原图重光栅化（现代 Chromium 本就会自行重光栅化，但这一层不需要合成提示）
         sx={{ flex: "0 0 auto" }}
       >
-        {props.children}
+        <ZoomScaleContext.Provider value={view.scale}>{props.children}</ZoomScaleContext.Provider>
       </Box>
     </Box>
   );

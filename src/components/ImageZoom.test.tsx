@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { ImageZoom } from "./ImageZoom";
+import { ImageZoom, useZoomScale } from "./ImageZoom";
 
 /** 读倍数（jsdom 会把 transform 里的 translate 解析坏，断言读 data-*） */
 const scaleOf = (el: HTMLElement) => Number(el.getAttribute("data-zoom-scale"));
@@ -179,5 +179,21 @@ describe("桌面鼠标拖动平移", () => {
 
     await userEvent.click(content);
     expect(onClick).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("缩放倍数可被内容读取（useZoomScale）", () => {
+  it("子内容读到的倍数跟着缩放变：1× 时为 1，捏合放大到 2.5× 后为 2.5", () => {
+    function Probe() {
+      return <span data-testid="scale-probe">{useZoomScale()}</span>;
+    }
+    render(
+      <ImageZoom contentW={200} contentH={100} viewportW={100} viewportH={100}>
+        <Probe />
+      </ImageZoom>,
+    );
+    expect(screen.getByTestId("scale-probe")).toHaveTextContent("1");
+    pinch(screen.getByTestId("zoom"));
+    expect(screen.getByTestId("scale-probe")).toHaveTextContent("2.5");
   });
 });
