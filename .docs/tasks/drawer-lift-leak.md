@@ -351,22 +351,27 @@ F3(P3) §2.9 / §4 的新用例引用 | repro: 读 `src/integration/drawer-drag.
 
 ## §5 收尾
 
-<!-- lead 写。 -->
+- 闸口记录：G1 通过（用户 2026-12-16T16:03 确认「中间档」= 下档并暂定批准 4 条验收）；G3 第 1 轮需修（F1 P0：`drawerH > 0` 守卫无测试；F2 P3 行号），第 2 轮可合并（审核者 lift-reviewer@2026-12-16T16:31+08:00；P0=0 / P1=0 / P2=0，F3 P3 行号已改）。
+- 裁定：无偏离；用户确认「中间档」= 下档（未新增第三档）。
+- 合并：`d02572b62e8a8fbdbb4d540d951481c075caf8da`，`Review: lift-reviewer@2026-12-16T16:31+08:00`
+- 合并后门禁（2026-12-16 主干）：`npm test` → Test Files 40 passed (40) / Tests 331 passed (331)，exit 0；`npx tsc --noEmit` → exit 0；`npx playwright test` → 2 passed，exit 0；`cargo test --manifest-path src-tauri/Cargo.toml`（默认并行，全 target）→ exit 0。
+- 验收：4/4 达成。
+- 清理：worktree `git status --porcelain` 为空 → `git worktree remove F:\programing\ocr2_wt\drawer-lift-leak` → `git branch -d task/drawer-lift-leak`（`Deleted branch task/drawer-lift-leak (was 1ad0e41)`）；list 输出：
 
-- 闸口记录：<G1 通过 … G3 第 n 轮可合并>
-- 裁定：<偏离申报 / 越界 / 无>
-- 合并：`<commit>`，`Review: <审核者标识，从 §3 标题抄：优先会话 id，否则 名字@时间>`
-- 合并后门禁：<绿 / 红 + 处置>
-- 验收：<n>/<n> 达成（未达成的照抄 §2.8；用户接受了的写「用户接受第 k 条未达成」）
-- 清理：worktree 的 `git status --porcelain` 为空 → `git worktree remove` → `git branch -d`，附 list 输出
-- 遗留：<进队列的编号 + 去向>
+```
+worktree F:/programing/ocr2
+HEAD d02572b62e8a8fbdbb4d540d951481c075caf8da
+branch refs/heads/main
+```
+
+- 遗留：设备只在 emulator-5554（Android 8.0 / WebView 69，412×915，DPR 2.625）验证，未上真机；拖动中间态是约 60ms 轮询 + CDP 往返的少量快照，不是逐帧。不阻塞验收。
 
 ### 交接块（lead 换人/上下文耗尽时接这五行）
 
 ```
-停在：<G2 第 3 步 / G3 待复审>
-已批：<设计锁 hash 与批准时间>
-未做：<下一步动作，一条命令>
-勿动：<本任务禁区>
+停在：G5 已完成（合并 + 全量门禁 + 清理 + §5）
+已批：外观：无（设计锁沿用 ui-design-spec，sha256 未变）；4 条验收用户 2026-12-16T16:03 暂定批准
+未做：无
+勿动：无
 文档：.docs/tasks/drawer-lift-leak.md §0–§5
 ```
