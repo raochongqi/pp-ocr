@@ -252,73 +252,133 @@ depends: 同目录 wire.css（线框样式，被 mock.html 引用但不单独锁
 
 | 文件:行 | 为什么 |
 |---|---|
+| `src/lib/layout.ts:67`–`:69` | 新增 `DrawerDetent = "low" \| "high"` 与 `DRAWER_CLOSE_RATIO = 0.15`（用户 13:4x 批准的 15%） |
+| `src/lib/layout.ts:44`–`:46` | `Layout` 增 `drawerMinH` / `drawerMaxH`（下档 / 2/3 档静止高） |
+| `src/lib/layout.ts:92` | `LayoutInput.drawerDetent?`（缺省 high） |
+| `src/lib/layout.ts:138`–`:140` | 算两档静止高与当前档位：`drawerMinH = min(drawerMaxH, max(contentH/3, importPanelH))`，`drawerH = low ? drawerMinH : drawerMaxH` |
+| `src/lib/layout.ts:180`–`:183` | 纯函数 `resolveDrawerRelease`：低于阈值关闭，否则最近一档、并列取高 |
+| `src/components/Sheet.tsx:8`–`:16` | `liveHeightAt`：实时抽屉高 = 起点高 − 位移，夹在 [0, maxHeight]（唯一定义处） |
+| `src/components/Sheet.tsx:24`–`:34` | `SheetProps.maxHeight` / `onDragRelease`；删旧 `CLOSE_THRESHOLD` 与 `onDragClose` |
+| `src/components/Sheet.tsx:74`–`:79` | `applyDrag` 双向位移（`translateY(startH − liveH)`）并上报 liveH |
+| `src/components/Sheet.tsx:100`–`:117` | `onMove` 不再把向上位移夹 0；`onEnd` 把夹后的 liveH 交给上层，rAF 清位移逻辑保留 |
+| `src/App.tsx:89` | `drawerDetent` state（默认 high） |
+| `src/App.tsx:104`–`:106` | 把 `drawerDetent` 传进 `computeLayout` |
+| `src/App.tsx:112`–`:117` | 离开结果态时复位 dragDrawerH 与档位到 high |
+| `src/App.tsx:304`–`:318` | `handleSheetRelease`：`resolveDrawerRelease` → "close" 走 `reset()`，否则 `setDrawerDetent` |
+| `src/App.tsx:834`–`:839` | `<Sheet maxHeight={layout.drawerMaxH} onDragRelease={handleSheetRelease}>` |
+
+代码：3 个源文件 +33/−6（App）、+26/−18（Sheet）、+35/−4（layout）＝ +94/−28；测试：3 个测试文件 +225/−54（layout.test +48/−1、Sheet.test +48/−48、drawer-drag +128/−5）。合计 6 文件 +347/−82（含本文件前次修改不重计，见 §2.5 第 8 条越界申报）。
 
 ### 2.2 新增/修改的测试及其守住的行为
 
 | 测试 | 守住什么 | 变异证据（改坏后红在哪条） |
 |---|---|---|
+| `src/lib/layout.test.ts` 「关闭阈值 = 内容区高的 15%…」「阈值跟着内容区高缩放…」 | 阈值 0.15 与随 contentH 缩放（800→120、400→60） | M1 `DRAWER_CLOSE_RATIO 0.15→0.25` → `AssertionError: expected 0.25 to be 0.15`、`expected 'close' not to be 'close'`（4 failed） |
+| `src/lib/layout.test.ts` 「不关闭时取最近一档；并列（两档中点 451.07）取更高的 2/3 档」 | 最近档 + 并列取高 | M2 `resolveDrawerRelease` 的 low/high 对调 → `expected 'high' to be 'low'`（8 failed） |
+| `src/lib/layout.test.ts` 「下档退到刚好盖住导入面板…」「面板矮于 1/3 内容高时下档就是 1/3 内容高…」 | 下档 = max(contentH/3, importPanelH)，clamp 到 ≤2/3；下档 stage+drawer＝bodyH | M3 `drawerMinH = drawerMaxH` → `expected 533.333… to be close to 368.81…`、`expected 533.33… to be close to 266.66…`（7 failed） |
+| `src/components/Sheet.test.tsx` 「拖动中把实时高度报给上层…松手把实时高度交给上层」「向下拖 60px 松手…」 | onDragHeight/onDragRelease 上报 liveH（333 / 473）；松手当帧不清位移 | M7 `onDragRelease` 改报起点高 → `expected "vi.fn()" to be called with arguments: [ 333 ]`、`[ 473 ]`（9 failed） |
+| `src/components/Sheet.test.tsx` 「从下档（369）向上拖：…最大夹在 maxHeight（533）」 | 上界 clamp，位移为负 | M4 去掉上界 clamp → `expected last "vi.fn()" call to have been called with [ 533 ]` |
+| `src/components/Sheet.test.tsx` 「向下拖过底：实时高夹在 0，位移最多到当前档位高」 | 下界 clamp 0 | M5 去掉下界 clamp → `expected last "vi.fn()" call to have been called with [ +0 ]` |
+| `src/integration/drawer-drag.test.tsx` 「拖动中图片区底边跟着抽屉上沿走，抽屉自己不动」 | 拖动中 stage=body−liveH 跟手（30/50/60）；松手 60 回 2/3 | M8 删 `computeLayout` 输入里的 `dragDrawerH` → 该条与另 4 条集成红（5 failed） |
+| `src/integration/drawer-drag.test.tsx` 「拖到比导入面板还矮时封顶…」 | 既有 min 封顶；面板 367 时下档 = 367 | M1 / M3 均红 |
+| `src/integration/drawer-drag.test.tsx` 「拖动中被 Esc 打断…」 | Esc 回选择器清位移、重进回 2/3 | M8 → 该条红 |
+| `src/integration/drawer-drag.test.tsx` 「从 2/3 档拖到实时高 233px 松手…」 | 停在下档 369、取景区 383；面板无 transform | M2 / M3 → 红 |
+| `src/integration/drawer-drag.test.tsx` 「下档向上拖 150px…」 | 上拖回 533、中途 stage 233 | M2 / M3 → 红 |
+| `src/integration/drawer-drag.test.tsx` 「关闭阈值 120px…」 | 120 边界（413px 不关、吸下档）；再从下档 <120 关闭回 picker、结果清空；重进结果回 2/3 | M1 → 红；M6 删复位 effect → 该条红；M7 → 红 |
+| `src/integration/drawer-drag.test.tsx` 「在下档转屏到横屏再切回竖屏…」 | 转屏保留下档 369 | M2 / M3 → 红 |
+
+（「结果态选图区不再绝对定位…」为既有测试、未改断言，保留作回归护栏。/ `Sheet.test` 的两条既有渲染用例、`layout.test` 既有断言未改。）
 
 ### 2.3 门禁输出
 
 ```
-$ <命令>
-<最后一行>
-exit <code>
+$ npx vitest run src/integration src/components/Sheet.test.tsx src/lib/layout.test.ts src/lib/style-guard.test.ts src/lib/component-test-coverage.test.ts src/main.test.tsx
+ Test Files  12 passed (12)
+      Tests  131 passed (131)
+exit 0
+
+$ npx tsc --noEmit
+（无输出）
+exit 0
+
+$ npx tauri android build --target x86_64 --apk --debug
+    Finished 1 APK at:
+        F:\programing\ocr2_wt\drawer-snap\src-tauri\gen/android\app/build/outputs/apk/universal/debug/app-universal-debug.apk
+job completed（exit 0；装上 emulator-5556 的方式见 §2.8）
 ```
+
+只跑了受影响范围（所有渲染 App 的集成测试 + 受影响的单测/守卫，共 12 个文件 131 条）；全量留给 lead 合并后在主干跑。
 
 ### 2.4 设计一致性（有设计稿时）
 
-<!-- 这张表来自 §五 的看图助手（≤10 行那张）；图片不进 owner 上下文。
-     不一致的项自己先修，修完重拍受影响的状态、再问一次。不拼并排图。 -->
-
 | 项 | 设计件 | 实现 | 状态 |
 |---|---|---|---|
+| 顶栏位置与高度 | 高约 54px | 高约 48px | 不一致（既有：spec §5.9 顶栏定 48，本支未改 TopBar） |
+| 取景区 | 四角括号 + 居中占位框 | 四角括号 + 居中缩略图 | 一致 |
+| 抽屉顶边与圆角 | 顶边 y≈267，直角 | 顶边 y≈267，圆角≈12px | 不一致（既有：spec §2.9 圆角交给 MUI；本支未改） |
+| 抽屉内容顺序 | 把手→头部→列表→「复制全部」 | 相同 | 一致 |
+| 结果头部字段 | 行数、时间、三段视图切换、全选 | 段数·行数、时间、视图切换、全选 | 不一致（既有：有版面时显示段数·行数，本支未改 ResultHead） |
+| 结果条目控件 | 每条都有「展开」+ 复选框 | 第一条只有复选框、无「展开」 | 不一致（既有：单行块不展开，本支未改 ResultList） |
+| 重叠 / 缺失 / 错位 | 无 | 无 | 一致 |
+
+看图助手（一次性只读 subagent `drawer-owner/drawer-visual`）比的是 design.png ↔ after-default.png（360×800、light、默认 2/3 档）。4 处不一致都是既有实现与线框样张的差异（spec 已把顶栏 / 圆角交给 MUI / 表头段数等口径定下），都落在本支没碰的 TopBar / ResultHead / ResultList / Sheet 圆角；本支 diff 未引入。下档是新静止态，设计件覆盖说明已写在 §1.1。
 
 截图（各自一张，供审核者分别看）：
-- 设计件渲染：`F:/programing/ocr2_wt/drawer-snap/.dsh-tmp/drawer-snap/evidence/design.png`
-- 实现：`F:/programing/ocr2_wt/drawer-snap/.dsh-tmp/drawer-snap/evidence/after-<state>.png`
+- 设计件渲染：`.dsh-tmp/drawer-snap/evidence/design.png`（mock.html?view=v-result，360×800）
+- 实现 Chrome 360×800：`.dsh-tmp/drawer-snap/evidence/after-default.png`、`after-low.png`、`after-closed.png`；探针读数 `probe-after.json`、`probe-drag-up.json`
+- 实现 emulator-5556（800×1280 CSS，DPR 2）：`device-after-default.png`、`device-after-low.png`、`device-after-up-220.png`、`device-after-closed.png`、`device-picker.png`；读数 `device-probe2.json`
 
-### 2.5 自审（T2/T3 八条；T1 只做 1/5/6）
+### 2.5 自审（T2/T3 八条）
 
-> 级别：<T1 / T2 / T3>　跳过：<I0、规划批准、C3–C6…，附理由；外观批准不在可跳项里>
+> 级别：T2　跳过：I0 调研者（自己读码 + 实测，§1.2）、G1 外观变体（沿用已批 ui-design-spec，无新配色 / 字体 / 间距决策）。
 
-1. 变异：<变异 / 期望红 / 实际红在哪条>
-2. 接线：<哪一行，删掉哪条测试红>
-3. 用例名 vs 断言：<…>
-4. 注释 vs 事实：<grep 了什么>
-5. 静默路径：<失败时用户看到什么>
-6. 最薄弱的一处：<如实写>
-7. 边界：<reach-in / 重构触发 / 格式三件 / 越界申报>
+1. **变异**：共 8 处（命令均为 `npx vitest run src/lib/layout.test.ts src/components/Sheet.test.tsx src/integration/drawer-drag.test.tsx`，每处跑完用原文件内容复原）：M1 `DRAWER_CLOSE_RATIO 0.15→0.25`（4 红：`expected 0.25 to be 0.15`、`expected 'close' not to be 'close'`）；M2 `resolveDrawerRelease` 的 low/high 对调（8 红：`expected 'high' to be 'low'`）；M3 `drawerMinH = drawerMaxH`（7 红：`expected 533.333… to be close to 368.81…`）；M4 去上界 clamp（1 红：`expected last "vi.fn()" call to have been called with [ 533 ]`）；M5 去下界 clamp（1 红：`… called with [ +0 ]`）；M6 删 App 复位档位的 `setDrawerDetent("high")`（1 红：「关闭阈值 120px…」）；M7 `onDragRelease` 改报起点高（9 红：[333]/[473]/[533]/[0]）；M8 删 `computeLayout` 输入里的 `dragDrawerH`（5 红：集成跟手/封顶/Esc/下档/上拖）。复原后 44/44 通过，最终 12 files / 131 tests 通过。
+2. **接线**：`src/App.tsx:104` 把 `dragDrawerH` 传进 computeLayout（删→5 条红，M8）；`src/App.tsx:838` `onDragRelease={handleSheetRelease}`（改错→9 条红，M7）；`src/App.tsx:112`–`:117` 离开结果态复位（删→1 红，M6）；`src/lib/layout.ts:140` `drawerDetent`→`drawerH`（改坏→7 红，M3）。
+3. **用例名 vs 断言**：逐条核过——「停在下档 368.81」断言 `data-sheet-h=369` + `data-stage-h=383`；「向上拖 150px」断言中途 stage 233、transform −150px、松手后 533；「关闭阈值 120px」断言 413px 后 369、再拖 290px 后 `data-screen=picker` 且结果列表为空、再进 533；Sheet 4 条都断言了 onDragRelease 的具体参数。**修了一条测试竞态**：「下档向上拖 150px」初版在 `waitFor(sheet=533)` 的同一 tick 断言 stage=219，偶尔读到 rAF 还没清 dragDrawerH 的 233；已把 stage 断言也改成 `waitFor`（实现无改动，重跑 3 次全绿）。
+4. **测试的价值**：每条新测试都咬住 §1.7 的某条验收（#1 默认值、#2 60px、#3 下档、#4 上拖、#5 阈值与关闭、#6 stage 公式、#8 不露面板、#9 转屏）；没有为私有函数/常量/日志文案写的测试。`resolveDrawerRelease` 的单元测试直接对应 #5 的三条边界（阈值、中点、缩放）。
+5. **注释 vs 事实**：`check-alignment.ps1 --verify-refs --design-lock` exit 0（引用目标、设计锁 sha 都过）；`grep -n` 确认 `CLOSE_THRESHOLD|onDragClose` 在 src 下 0 命中、残留引用为 0；数字核过：Chrome 360×800 实测 533.33 / 218.66、369 / 383、中段 233；emulator-5556 实测 contentH=1208（=`base.height` 1160 + 顶栏 48）、2/3=805.33、下档 402.66（=1208/3，该机面板 348 更矮）、阈值 181.2；`layout.ts` 的 `drawerMinH`/`resolveDrawerRelease` 文档串与实现一字对得上。
+6. **静默路径**：无新增失败/拒绝/跳过分支——Sheet 对所有松手都给 `resolveDrawerRelease` 一个有限数（liveHeight 已夹在 0..maxHeight），后者只返回 close/low/high 三值之一，不存在「没落点」的情况；importPanelH 量不到时按 0 算（下档 = contentH/3），不崩不报错（既有边界）。
+7. **最薄弱的一处**：360×800 + 非 0 系统栏的组合视口没有真机实测（Chrome 探针无系统栏；emulator 是 800×1280 + insets 24/48），中间组合是按算式推的；另只在 Chrome（桌面内核）与 Android 8.0 / WebView 69 上实测，没有其它 WebView 版本。
+8. **边界**：没 reach-in（只改 App / Sheet / layout 三处所有权内文件，没碰 Stage / ImageZoom / theme / TopBar / tauri）；没有落盘格式变化，无版本/双读/回退。**越界申报（更正 §1.3）**：源码净行 +94 在 +150 预算内，但含测试改写的全量净行 +265（+347/−82）超过默认 +150——多出的全是 #3–#9 的测试与旧阈值用例的改写，没有夹带功能；文件数 6 ≤ 8；App.tsx 839→872 仍在「只碰抽屉档位一类职责」内，未触发拆分。
 
 ### 2.6 顺带发现（不在本支修）
 
-- <…>
+- 设计件（线框）与既有实现的 4 处差异见 §2.4（顶栏高度、圆角、表头段数、条目「展开」按钮）——全是既有、本支未碰。
+- 设备 800×1280（contentH 1208、insets 24/48）：导入面板只有 348 < 1/3 内容高 402.67，下档就取 1/3 内容高（max 的另一支）；上拖回 2/3 需要 ≥202px（中点 604），验收 #4 的「150px」是 360×800 的数，设备上改用 220px 实测回到 805。
+- Android debug 构建前需从主仓补 gitignored 资源（models / icons / mipmap-* / jniLibs/x86_64/libonnxruntime.so，按 overlay），已补；`gradlew` 被构建改动的 tracked 改动已 checkout 还原、未提交。
 
 ### 2.7 收尾证据
 
 ```
-# POSIX
-$ ps -eo pid,ppid,args | grep -E '<测试/构建/浏览器进程名>'
-# PowerShell
-$ Get-CimInstance Win32_Process | Where-Object CommandLine -match '<同上>'
-<输出：应只有这条命令自己>
+$ Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -match 'drawer-snap' -and $_.Name -match 'node|java|gradle|cargo|chrome' }
+（无输出）
+$ Test-NetConnection / Get-NetTCPConnection -LocalPort 1420 -State Listen
+（无输出；1420 closed）
+$ adb -s emulator-5556 forward --list
+（无输出；tcp:9333 已撤）
+$ git status --porcelain   # 提交后
+（空）
 ```
 
 ### 2.8 验收对照
 
-<!-- owner 写，G2 报告前必须填完。§1.7 有几条这里就有几行；编号与指标原文照抄，不重新措辞。 -->
-
 | # | 指标（抄 §1.7） | 判定方式实测 | 结果 |
 |---|---|---|---|
-| 1 | <同 §1.7 原文> | `<命令>` → `<最后一行>`，exit <code> | 达成 |
+| 1 | 竖屏结果态默认抽屉高 = 内容区高 × 2/3（360×800 无系统栏 = 533px，误差 ≤1px），取景区 = 219px，与现状一致 | `npx vitest run src/integration/layout.test.tsx` → 13 passed（其中断言 `data-sheet-h=533`、`data-stage-h=219`）；Chrome 360×800 探针 → sheet height 533.33 / top 266.67、stage 218.66；emulator-5556（800×1280、contentH 1208）→ data-sheet-h=805、data-stage-h=355（sheet 805.33 / stage 354.66） | 达成 |
+| 2 | 从把手向下拖 60px 松手：结果窗口不关闭（`data-screen=result`），抽屉吸附回 2/3 档（`data-sheet-h=533`） | `drawer-drag` 该条通过（松手 60px 后 `data-screen=result`、`data-sheet-h=533`、`data-stage-h=219`）；Chrome 探针 afterDrag60 → screen=result、sheetH=533；emulator-5556 afterDrag60 → screen=result、sheetH=805 | 达成 |
+| 3 | 从 2/3 档向下拖到实时高 233px 松手：抽屉停在下档 368.81px（`data-sheet-h=369`；下档 = max(内容区高/3, 导入面板实测高)），仍为结果态；取景区 383.19px（`data-stage-h=383`） | `drawer-drag` 该条通过（`stubPanelHeight(368.81)`）：`data-sheet-h=369`、`data-stage-h=383`；Chrome afterDrag300 → sheetH=369（top 431 / height 369）、stageH=383；emulator-5556 afterDrag300 → sheetH=403、stageH=757（=1160−402.67） | 达成 |
+| 4 | 在下档从把手向上拖 150px（实时高 518.81px，≥ 两档中点 451.07px）松手：回到 2/3 档（`data-sheet-h=533`），结果仍在 | `drawer-drag` 该条通过 → 533；Chrome duringUp150 → stageH=233（stage bottom 281 == sheet top 281）、afterUp150 → sheetH=533；emulator-5556（中点 604，150 不够）上拖 220 → sheetH=805 | 达成 |
+| 5 | 关闭阈值 = 内容区高 × 15%（360×800 = 120px）：实时抽屉高 < 120px 松手（从 2/3 档下拉超过 413.33px）→ 回选择器 `data-screen=picker`，结果与勾选清空、图片保留；实时高 ≥ 120px 松手不关闭，按 #3 / #4 取最近档（并列取高档） | 单元测阈值 120 边界（119.99 close / 120.01 low）与内容高 400→60；`drawer-drag` 该条通过：下拉 413px（live 120.33）→ 369、再拖 290px（live 78.81）→ picker / 结果列表空 / 重进 533；Chrome afterClose → picker；emulator-5556（阈值 181.2）从 2/3 拖 600（live 205.33）→ result 403，再拖 240（live 162.67）→ picker | 达成 |
+| 6 | 拖动中（含从下档向上拖）取景区按 `min(bodyH − 实时抽屉高, bodyH − 导入面板实测高)` 跟随与封顶，误差 ≤1px（bodyH = 内容区高 − 顶栏 48 = 752）：下档静止 383.19px；从下档向上拖 150px（实时高 518.81）→ 233.19px；2/3 档 218.67px | `drawer-drag` 默认 219 / 中途 233 断言通过；Chrome 探针：default 218.66、low 383、duringUp150 233（stage bottom 281 == sheet top 281）；emulator-5556：start stage 354.66、low 757.33、回上档 354.66；与 min 公式差 ≤0.01px | 达成 |
+| 7 | 横屏 / 桌面（分栏形态）没有抽屉与下拉手势，布局读数不变；右栏「导入」页签照常可用 | `npx vitest run src/integration/layout.test.tsx` → 13 passed；`drawer-drag`「结果态选图区不再绝对定位…」通过；分栏 / 横屏代码 diff 无改动（`git diff` 仅 App/Sheet/layout + 3 测试） | 达成 |
+| 8 | 两个停靠档位上都不露导入面板：下档时抽屉顶 = 图片区底边 = 导入面板顶边 431.19px（360×800、面板 368.81），面板整块被抽屉盖住；导入面板在结果态不做位移 / 隐藏 / 延迟动画；越过下档往底部拖的那段允许按既有口径露出（不算缺陷） | `drawer-drag` 断言下档 `data-stage-h=383`/`data-sheet-h=369` 且 import-slot 无 transform；Chrome after-low：stage bottom 431 == sheet top 431、imp top 431.19（在抽屉顶下 0.19px 被盖住）、`elementFromPoint(350,430)` → zoom（stage 内）、`(350,433)` → sheet-handle（sheet 内）；emulator-5556 afterDrag300：stageBot 829.33 == sheetTop 829.34，hitAbove=zoom、hitBelow=sheet-handle、hit884=result-head（sheet 内，不是 import-*）；`imp.top` 全程 884（Chrome 431.19）不动 → 面板没有位移/隐藏动画 | 达成 |
+| 9 | 在下档旋转到横屏再切回竖屏：仍停在下档（`data-sheet-h=369`），不跳回 2/3 | `drawer-drag`「在下档转屏…」通过：setEnv 竖→横→竖后 `data-sheet-h=369`；`npx vitest run src/integration/drawer-drag.test.tsx` → 8 passed | 达成 |
 
-结果只许四种：**达成 / 未达成 / 没法验 / 不适用**。
-没法验写清缺什么前提（网络、端口、设备、系统时间）；不适用写清哪条需求被用户撤了。
-「跑过了」「应该没问题」不算实测——要命令、要最后一行输出、要截图路径。
+设备事实：emulator-5556，Android 8.0 / WebView 69（Chrome/69.0.3497.100），视口 800×1280 CSS、DPR 2、contentH 1208（insets 24/48）；APK 为本次 `npx tauri android build --target x86_64 --apk --debug` 产物，`adb -s emulator-5556 install -r` 后经 DocumentsUI 选 `/sdcard/Download/sample.png` 识别到结果态。设备上的下档 = 1/3 内容高（402.67，因该机导入面板 348 矮于 403），不是 360×800 的 368.81；#3/#4/#5 的 360×800 数值在 Chrome 探针 + jsdom 里验，设备上验的是同一算式的另一支。
 
 ---
 
-## §3 审查意见
+## §3 审查意见（审核者 reviewer-drawer@2026-12-16T14:28+08:00）
 
 <!-- owner 写标题：`## §3 审查意见（审核者 <标识>）`（T1 写 `## 审查（审核者 <标识>）`）——
      合并提交的 `Review:` 从这里抄，是审核者的会话 id，不是审核提交号。

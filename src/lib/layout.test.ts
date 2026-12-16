@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { MIN_BODY, TOP_BAR_LANDSCAPE, TOP_BAR_PORTRAIT, computeLayout, readLayoutEnv } from "./layout";
+import { DRAWER_CLOSE_RATIO, MIN_BODY, TOP_BAR_LANDSCAPE, TOP_BAR_PORTRAIT, computeLayout, readLayoutEnv, resolveDrawerRelease } from "./layout";
 
 /** 造一份竖屏 Android 环境；视口高是整屏（edge-to-edge），系统栏高度另由 insets 传入 */
 const portrait = (over: Partial<Parameters<typeof computeLayout>[0]> = {}) => ({
@@ -134,6 +134,26 @@ describe("computeLayout 竖屏算式（设计稿 §5.4 + S1 顶栏）", () => {
     expect(short.contentH).toBe(400);
     expect(short.drawerH).toBeCloseTo(266.67, 1);
   });
+
+  it("下档退到刚好盖住导入面板（面板比 1/3 内容高时取面板高），并且不超过 2/3 档", () => {
+    const high = computeLayout(portrait(), { importPanelH: 368.81 });
+    expect(high.drawerMaxH).toBeCloseTo(533.33, 1);
+    expect(high.drawerMinH).toBeCloseTo(368.81, 1);
+    expect(high.drawerH).toBeCloseTo(533.33, 1);
+    const low = computeLayout(portrait(), { importPanelH: 368.81, drawerDetent: "low" });
+    expect(low.drawerH).toBeCloseTo(368.81, 1);
+    expect(low.stageH).toBeCloseTo(383.19, 1);
+    // 抽屉顶边 = 图片区底边：下档刚好把导入面板整块盖住
+    expect(low.stageH + low.drawerH).toBeCloseTo(low.bodyH, 5);
+  });
+
+  it("面板矮于 1/3 内容高时下档就是 1/3 内容高；面板把下档顶到 2/3 时两档重合", () => {
+    const smallPanel = computeLayout(portrait(), { importPanelH: 100, drawerDetent: "low" });
+    expect(smallPanel.drawerMinH).toBeCloseTo(800 / 3, 5);
+    expect(smallPanel.stageH).toBeCloseTo(752 - 800 / 3, 5);
+    const hugePanel = computeLayout(portrait(), { importPanelH: 5000 });
+    expect(hugePanel.drawerMinH).toBeCloseTo(hugePanel.drawerMaxH, 5);
+  });
 });
 
 describe("computeLayout 分栏算式（设计稿 §1.2）", () => {
@@ -153,6 +173,34 @@ describe("computeLayout 分栏算式（设计稿 §1.2）", () => {
     const l = computeLayout(portrait({ width: 1280, height: 800, android: false }), { importPanelH: 300 });
     expect(l.drawerH).toBe(0);
     expect(l.stageH).toBe(l.bodyH);
+  });
+});
+
+describe("resolveDrawerRelease（松手落点）", () => {
+  const low = 368.81;
+  const high = 533.33;
+  const contentH = 800;
+  const at = (liveHeight: number) => resolveDrawerRelease({ liveHeight, low, high, contentH });
+  const threshold = 120; // 内容区高 800 × 15%
+
+  it("关闭阈值 = 内容区高的 15%（360×800 = 120）：低于才关闭，正好在阈值上不关", () => {
+    expect(DRAWER_CLOSE_RATIO).toBe(0.15);
+    expect(at(threshold - 0.01)).toBe("close");
+    expect(at(threshold + 0.01)).toBe("low");
+  });
+
+  it("不关闭时取最近一档；并列（两档中点 451.07）取更高的 2/3 档", () => {
+    const mid = (low + high) / 2;
+    expect(at(mid - 0.01)).toBe("low");
+    expect(at(mid)).toBe("high");
+    expect(at(233.33)).toBe("low");
+    expect(at(473.33)).toBe("high");
+  });
+
+  it("阈值跟着内容区高缩放：内容区高 400 时阈值 60", () => {
+    const small = (liveHeight: number) => resolveDrawerRelease({ liveHeight, low: 150, high: 266.67, contentH: 400 });
+    expect(small(59.9)).toBe("close");
+    expect(small(60.1)).not.toBe("close");
   });
 });
 

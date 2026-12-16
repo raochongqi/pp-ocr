@@ -5,7 +5,7 @@ import Typography from "@mui/material/Typography";
 import CssBaseline from "@mui/material/CssBaseline";
 import { ThemeProvider } from "@mui/material/styles";
 import { createAppTheme } from "./theme";
-import { computeLayout, readLayoutEnv } from "./lib/layout";
+import { computeLayout, readLayoutEnv, resolveDrawerRelease, type DrawerDetent } from "./lib/layout";
 import { readStoredMode, resolveThemeMode, supportsSystemTheme, toggleMode, writeStoredMode } from "./lib/theme-mode";
 import { systemBars, topBarColor } from "./lib/system-bars";
 import { resolveBack, type BackAction } from "./lib/back-priority";
@@ -85,6 +85,8 @@ export default function App() {
   const [importPanelH, setImportPanelH] = useState(0);
   // 拖动中的抽屉高度；null = 没在拖。只用来算取景区高，抽屉自己与导入面板都不动
   const [dragDrawerH, setDragDrawerH] = useState<number | null>(null);
+  // 抽屉当前停靠档位：结果出现时是 2/3 档（high），可拖到下档（low）
+  const [drawerDetent, setDrawerDetent] = useState<DrawerDetent>("high");
   /**
    * 当前挂载的导入面板盒子。
    *
@@ -99,15 +101,18 @@ export default function App() {
     () =>
       computeLayout(
         readLayoutEnv({ width: viewport.width, height: viewport.height, userAgent: navigator.userAgent }),
-        { importPanelH, insets, dragDrawerH: dragDrawerH ?? undefined },
+        { importPanelH, insets, dragDrawerH: dragDrawerH ?? undefined, drawerDetent },
       ),
-    [viewport, importPanelH, insets, dragDrawerH],
+    [viewport, importPanelH, insets, dragDrawerH, drawerDetent],
   );
 
   // 拖动中被 Esc / 返回打断时不会有 touchend，拖动高会留着；离开结果态就清掉，
-  // 否则下次进结果态会从上次那个错位高度开始
+  // 否则下次进结果态会从上次那个错位高度开始。档位也回到默认的 2/3 档。
   useEffect(() => {
-    if (screen !== "result") setDragDrawerH(null);
+    if (screen !== "result") {
+      setDragDrawerH(null);
+      setDrawerDetent("high");
+    }
   }, [screen]);
 
   // 量导入面板：面板是内容撑开的，布局拿它的实测高算取景区与底层垫高。
@@ -290,6 +295,28 @@ export default function App() {
     setView("para");
     setTab("import");
   }, []);
+
+  /**
+   * 抽屉松手：实时高低于关闭阈值就回选择器，否则停到最近的一档。
+   *
+   * @param liveH 松手时的实时抽屉高（Sheet 已夹在 0..drawerMaxH）
+   */
+  const handleSheetRelease = useCallback(
+    (liveH: number) => {
+      const next = resolveDrawerRelease({
+        liveHeight: liveH,
+        low: layout.drawerMinH,
+        high: layout.drawerMaxH,
+        contentH: layout.contentH,
+      });
+      if (next === "close") {
+        reset();
+        return;
+      }
+      setDrawerDetent(next);
+    },
+    [layout.drawerMinH, layout.drawerMaxH, layout.contentH, reset],
+  );
 
   /**
    * 跑一次识别：先把图摆上去再进识别态，失败回选择器并显示错误（T1 / T3）。
@@ -804,7 +831,13 @@ export default function App() {
                     {running ? runningBlock : importPanel}
                   </Box>
                 </Box>
-                <Sheet height={drawerH} handle={drawerH > 0} onDragClose={reset} onDragHeight={setDragDrawerH}>
+                <Sheet
+                  height={drawerH}
+                  maxHeight={layout.drawerMaxH}
+                  handle={drawerH > 0}
+                  onDragRelease={handleSheetRelease}
+                  onDragHeight={setDragDrawerH}
+                >
                   {resultPane}
                 </Sheet>
               </Box>

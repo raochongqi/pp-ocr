@@ -4,11 +4,15 @@ import userEvent from "@testing-library/user-event";
 import { ANDROID_UA, renderApp, resetBackend, setEnv } from "./helpers";
 
 /**
- * 竖屏结果态抽屉的拖动：图片区底边跟着抽屉上沿走，到「内容区 − 导入面板实测高」封顶
- * （用户 2026-12-13T20:5x：图片区高 = min(内容区 − 选图区高, 内容区 − 实时抽屉高)）。
+ * 竖屏结果态抽屉的拖动（用户 2026-12-16T13:4x 批准的 9 条验收）：
+ * 2/3 档（默认）与下档 = max(内容区高/3, 导入面板实测高)；松手按最近一档吸附；
+ * 实时抽屉高 < 内容区高 × 15% 才关闭；取景区 = min(bodyH − 实时抽屉高, bodyH − 导入面板实测高)。
+ *
+ * 360×800 无系统栏：内容高 800、顶栏 48、body 752、面板实测 368.81 时
+ * 下档 368.81（data-sheet-h 369）、两档中点 451.07、关闭阈值 120、下档取景区 383.19（383）。
  *
  * jsdom 量不到真实布局，这里断言的是喂给 CSS 的高度与节点结构；
- * 实视口的像素级对照在 `.dsh-tmp/stage-geometry/`（任务文档 §2.8 第 1–4 条）。
+ * 实视口的像素级对照见 `.dsh-tmp/drawer-snap/` 与任务文档 §2.8。
  */
 
 const user = () => userEvent.setup();
@@ -21,7 +25,7 @@ async function openResult(click: ReturnType<typeof userEvent.setup>) {
 
 /**
  * 让「量到的导入面板高」是固定值：jsdom 里所有元素的 clientHeight 都是 0，
- * 不桩住的话封顶点 = 内容区高，测不出封顶。
+ * 不桩住的话面板高 = 0、下档会算成 1/3 内容高，量不到下档 368.81。
  *
  * @param px 量到的面板高
  * @returns 还原函数
@@ -38,6 +42,13 @@ function stubPanelHeight(px: number): () => void {
     if (own) Object.defineProperty(HTMLElement.prototype, "clientHeight", own);
     else Reflect.deleteProperty(HTMLElement.prototype, "clientHeight");
   };
+}
+
+/** 从把手按下（clientY 10）→ 拖到 clientY 10 + dy → 松手 */
+function drag(dy: number) {
+  fireEvent.touchStart(document, { touches: [{ clientY: 10 }] });
+  fireEvent.touchMove(document, { touches: [{ clientY: 10 + dy }] });
+  fireEvent.touchEnd(document, { changedTouches: [{ clientY: 10 + dy }] });
 }
 
 beforeEach(() => {
@@ -62,10 +73,11 @@ describe("竖屏结果态下拉抽屉", () => {
       expect(screen.getByTestId("sheet")).toHaveAttribute("data-sheet-h", "533");
     }
 
-    // 松手 ≤ 60：回弹到静止态（不关抽屉）
+    // 松手 60px：实时高 473.33 大于两档中点，吸回 2/3 档（不关抽屉）
     fireEvent.touchEnd(document, { changedTouches: [{ clientY: 70 }] });
     await waitFor(() => expect(screen.getByTestId("stage-slot")).toHaveAttribute("data-stage-h", "219"));
     expect(screen.getByTestId("app")).toHaveAttribute("data-screen", "result");
+    expect(screen.getByTestId("sheet")).toHaveAttribute("data-sheet-h", "533");
   });
 
   it("拖到比导入面板还矮时封顶在「内容区 − 面板高」，不再跟着抽屉变大", async () => {
@@ -88,6 +100,9 @@ describe("竖屏结果态下拉抽屉", () => {
       fireEvent.touchMove(document, { touches: [{ clientY: 410 }] });
       expect(screen.getByTestId("stage-slot")).toHaveAttribute("data-stage-h", "385");
       fireEvent.touchEnd(document, { changedTouches: [{ clientY: 410 }] });
+      // 面板 367 比 1/3 高 → 下档 = max(266.67, 367) = 367；松手 133.33 吸到下档
+      await waitFor(() => expect(screen.getByTestId("sheet")).toHaveAttribute("data-sheet-h", "367"));
+      expect(screen.getByTestId("stage-slot")).toHaveAttribute("data-stage-h", "385");
     } finally {
       restore();
     }
@@ -130,5 +145,113 @@ describe("竖屏结果态下拉抽屉", () => {
     expect(screen.getByTestId("stage-slot")).toHaveAttribute("data-stage-h", "219");
     expect(screen.getByTestId("sheet")).toHaveAttribute("data-sheet-h", "533");
     expect(screen.getByTestId("sheet").style.transform).toBe("");
+  });
+
+  it("从 2/3 档拖到实时高 233px 松手：停在下档 368.81，取景区封顶 383.19", async () => {
+    const click = user();
+    const restore = stubPanelHeight(368.81);
+    setEnv(360, 800, ANDROID_UA);
+    try {
+      renderApp();
+      await waitFor(() => expect(screen.getByTestId("stage-slot")).toHaveAttribute("data-stage-h", "383"));
+      await openResult(click);
+      expect(screen.getByTestId("sheet")).toHaveAttribute("data-sheet-h", "533");
+      expect(screen.getByTestId("stage-slot")).toHaveAttribute("data-stage-h", "219");
+
+      fireEvent.touchStart(document, { touches: [{ clientY: 10 }] });
+      fireEvent.touchMove(document, { touches: [{ clientY: 310 }] }); // 实时高 533.33 − 300 = 233.33
+      // 拖动中：min(752 − 233.33, 752 − 368.81) = 383.19（被既有 min 公式封顶）
+      expect(screen.getByTestId("stage-slot")).toHaveAttribute("data-stage-h", "383");
+      fireEvent.touchEnd(document, { changedTouches: [{ clientY: 310 }] });
+      // 233.33 离下档 368.81 比离 2/3 档 533.33 近 → 停在下档；图片区 = 383.19，抽屉顶 = 431.19
+      await waitFor(() => expect(screen.getByTestId("sheet")).toHaveAttribute("data-sheet-h", "369"));
+      expect(screen.getByTestId("app")).toHaveAttribute("data-screen", "result");
+      expect(screen.getByTestId("stage-slot")).toHaveAttribute("data-stage-h", "383");
+      // 导入面板不参与任何位移 / 隐藏：还是原地那张面板
+      expect(screen.getByTestId("import-slot").style.transform).toBe("");
+    } finally {
+      restore();
+    }
+  });
+
+  it("下档向上拖 150px（实时高 518.81 ≥ 中点 451.07）松手：回到 2/3 档", async () => {
+    const click = user();
+    const restore = stubPanelHeight(368.81);
+    setEnv(360, 800, ANDROID_UA);
+    try {
+      renderApp();
+      await waitFor(() => expect(screen.getByTestId("stage-slot")).toHaveAttribute("data-stage-h", "383"));
+      await openResult(click);
+      // 先拖到下档（368.81）
+      drag(300);
+      await waitFor(() => expect(screen.getByTestId("sheet")).toHaveAttribute("data-sheet-h", "369"));
+
+      fireEvent.touchStart(document, { touches: [{ clientY: 10 }] });
+      fireEvent.touchMove(document, { touches: [{ clientY: -140 }] }); // 向上 150 → 368.81 + 150 = 518.81
+      expect(screen.getByTestId("stage-slot")).toHaveAttribute("data-stage-h", "233");
+      expect(screen.getByTestId("sheet").style.transform).toBe("translateY(-150px)");
+      fireEvent.touchEnd(document, { changedTouches: [{ clientY: -140 }] });
+      await waitFor(() => expect(screen.getByTestId("sheet")).toHaveAttribute("data-sheet-h", "533"));
+      expect(screen.getByTestId("app")).toHaveAttribute("data-screen", "result");
+      // 松手后的位移在 rAF 里清（onDragHeight(null)），取景区回到档位静止高要等这一帧
+      await waitFor(() => expect(screen.getByTestId("stage-slot")).toHaveAttribute("data-stage-h", "219"));
+    } finally {
+      restore();
+    }
+  });
+
+  it("关闭阈值 120px：下拉 413px 松手不关、吸到下档；实时高 < 120 松手才关闭回选择器", async () => {
+    const click = user();
+    const restore = stubPanelHeight(368.81);
+    setEnv(360, 800, ANDROID_UA);
+    try {
+      renderApp();
+      await waitFor(() => expect(screen.getByTestId("stage-slot")).toHaveAttribute("data-stage-h", "383"));
+      await openResult(click);
+
+      // 下拉 413px → 实时高 533.33 − 413 = 120.33 ≥ 120：不关闭（小于中点 → 吸到下档）
+      fireEvent.touchStart(document, { touches: [{ clientY: 10 }] });
+      fireEvent.touchMove(document, { touches: [{ clientY: 423 }] });
+      fireEvent.touchEnd(document, { changedTouches: [{ clientY: 423 }] });
+      await waitFor(() => expect(screen.getByTestId("sheet")).toHaveAttribute("data-sheet-h", "369"));
+      expect(screen.getByTestId("app")).toHaveAttribute("data-screen", "result");
+
+      // 从下档再往下拖 290px → 实时高 368.81 − 290 = 78.81 < 120：关闭
+      fireEvent.touchStart(document, { touches: [{ clientY: 10 }] });
+      fireEvent.touchMove(document, { touches: [{ clientY: 300 }] });
+      fireEvent.touchEnd(document, { changedTouches: [{ clientY: 300 }] });
+      await waitFor(() => expect(screen.getByTestId("app")).toHaveAttribute("data-screen", "picker"));
+      expect(screen.queryByTestId("result-list")).toBeNull();
+
+      // 离开结果态后档位复位：再进结果态从 2/3 档（533）开始，不沿用刚才的下档
+      await openResult(click);
+      expect(screen.getByTestId("sheet")).toHaveAttribute("data-sheet-h", "533");
+    } finally {
+      restore();
+    }
+  });
+
+  it("在下档转屏到横屏再切回竖屏：仍停在下档（369），不跳回 2/3", async () => {
+    const click = user();
+    const restore = stubPanelHeight(368.81);
+    setEnv(360, 800, ANDROID_UA);
+    try {
+      renderApp();
+      await waitFor(() => expect(screen.getByTestId("stage-slot")).toHaveAttribute("data-stage-h", "383"));
+      await openResult(click);
+      drag(300);
+      await waitFor(() => expect(screen.getByTestId("sheet")).toHaveAttribute("data-sheet-h", "369"));
+
+      setEnv(800, 360, ANDROID_UA);
+      window.dispatchEvent(new Event("resize"));
+      await waitFor(() => expect(screen.getByTestId("app")).toHaveAttribute("data-mode", "panes"));
+      setEnv(360, 800, ANDROID_UA);
+      window.dispatchEvent(new Event("resize"));
+      await waitFor(() => expect(screen.getByTestId("app")).toHaveAttribute("data-mode", "drawer"));
+      expect(screen.getByTestId("app")).toHaveAttribute("data-screen", "result");
+      expect(screen.getByTestId("sheet")).toHaveAttribute("data-sheet-h", "369");
+    } finally {
+      restore();
+    }
   });
 });
