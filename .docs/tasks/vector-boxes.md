@@ -275,11 +275,30 @@ $ Get-NetTCPConnection -LocalPort 1427 -ErrorAction SilentlyContinue
 
 ### 3.1 第 1 轮
 
-```
-F1(P0) <file:line> | repro: <命令/测试> | 期望: <…> | 实际: <…> | 影响: <用户会怎样>
-```
+findings：无（P0 / P1 / P2 均为 0）。
 
-没有 finding 就写「无」。判定：<可合并 / 需修>（不要预填一个结论；预填的 finding 和结论会被当成真的读）
+```
+判定：可合并
+P0：0   P1：0   P2：0   P3：2（不打回）
+
+已测：
+  C1 验收对账    过：§0 有完成判据；§1.7 四条均带来源/判定方式/前提/拍板（用户 2026-12-16T16:03 暂定批准），各自被测试 + 探针命令/截图钉住；反向查新测试、useZoomScale、localStorage 持久化均能追回用户 16:03 裁定，无越界功能。
+  C2 变异抽查    过：实抽 3 条，改坏→红→git checkout -- <文件>→git status --porcelain 为空。① Stage.tsx `strokeW = 1 / scale`→`1`：Stage.test 1 failed|15 passed（Expected "0.25" Received "1"）；② ImageZoom.tsx `value={view.scale}`→`1`：ImageZoom+Stage 2 failed|26 passed；③ App.tsx `!== "off"`→`=== "off"`：integration/vector-boxes 1 failed|4 skipped（expected 'div' to be 'rect'）。
+  C3 接线        过：`src/components/Stage.tsx:303` 条件渲染 + `src/components/ImageZoom.tsx:237` Provider → `Stage.tsx:168-169` useZoomScale / 1÷scale；变异②红在 Stage 4× 用例与 ImageZoom 探针。
+  C4 静默路径    过：纯渲染/本地状态，无网络或 IO 失败分支；非 off 值当开不白屏；Provider 外 useZoomScale 默认 1；`Math.max(0, …)` 兜底极小框；无新增失败文案需求。
+  C5 话术核对    过：grep `strokeW`、`ZoomScaleContext.Provider value`、`ppocr.vectorBoxes`、`settings-vector-boxes`、Stage.tsx:303、App.tsx:67/218 与 §2.1 一致；diff 文件列表与 §1.3/§2.1 所有权一致；`git diff --stat` 680 增 72 删（含本文档 315 行）= 代码 +365/−72、净 +293、新文件 80 行，与 §2.1 相符。
+  C6 复跑门禁    过：`npx vitest run src/components/ImageZoom.test.tsx src/components/Stage.test.tsx src/components/SettingsPopover.test.tsx src/lib/style-guard.test.ts src/lib/component-test-coverage.test.ts src/integration` → 13 files / 136 tests passed，exit 0；`npx tsc --noEmit` exit 0；还原后 `Stage+ImageZoom+integration/vector-boxes` → 3 files / 33 tests passed，`git status --porcelain` 为空。
+  C7 真机点击    有：分别打开 after-settings-on.png（第四行「矢量识别框」开关开）、after-vector-on-4x.png / after-vector-off-4x.png（开：细线；关：约 4× 粗）、after-vector-on-1x.png、after-vector-on-4x-selected.png 等；探针是真实 Playwright + 系统 Chrome 的滚轮/点击；coverage.json 载 on 0.992→0.964 / 1.000→0.994 CSS px，off 0.985→3.993 / 0.994→3.999 CSS px，归一化中心漂移 ≤1e-5 CSS px、宽比 4.000。
+  D1 设计一致    N/A：§1.1 写「外观：无」，无设计件/设计锁；颜色、底色、设置行结构沿用既有实现，只按用户原话改放大后的线宽。
+  C8 模块边界与抽象 过：层级 0 违规（style-guard + component-test-coverage 绿）；无 reach-in，唯一新导出 useZoomScale 由 Stage 使用；扩接口的旧调用点 App.tsx:770/816/861 全部更新；Stage 内 DrawnBox 描述表 + HtmlBoxes/VectorBoxes 共用一份颜色/命中/几何规则，无第二份判别式；无 any、无位置参数堆叠。阈值 9 文件 / +293 净行已按格式申报。
+
+P3（不打回）：
+- 设备侧（emulator-5556 / Android WebView 69）未复验，仅浏览器 Chrome 探针（用户 16:03 同意以浏览器探针为主证据，§1.7 已说明）。
+- 像素覆盖率只量了行 9 顶边与区域 2 底边两条边，未逐框全量扫描；不影响本轮判定。
+
+最重的一条：无（无 P0 / P1 / P2）。
+修完回看：无（可合并）。
+```
 
 ---
 
