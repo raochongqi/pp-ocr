@@ -313,22 +313,33 @@ P3（不打回）：
 
 ## §5 收尾
 
-<!-- lead 写。 -->
+- 闸口记录：G1 通过（用户 2026-12-16T16:03 暂定批准 4 条验收；默认开、localStorage 记住、管全部识别框、浏览器探针为主）；G3 第 1 轮可合并（审核者 vector-reviewer@2026-12-16T16:37:37+08:00；P0=0 / P1=0 / P2=0 / P3=2，不打回）。
+- 裁定：无偏离申报；默认值由 owner 提议的「默认关」经用户 2026-12-16T16:03 改为「默认开」；设备侧复验未做（用户同意以浏览器探针为主证据）。
+- 合并：`fb045ca103e3ebecb2ce5a3d93cd2ebb23f1eaa6`，`Review: vector-reviewer@2026-12-16T16:37:37+08:00`
+- 合并后门禁（2026-12-16 主干）：`npm test` → Test Files 40 passed (40) / Tests 330 passed (330)，exit 0；`npx tsc --noEmit` → exit 0；`npx playwright test` → 2 passed，exit 0；`cargo test --manifest-path src-tauri/Cargo.toml`（默认并行，全 target）→ exit 0。
+- 验收：4/4 达成（按浏览器探针；设备侧未复验，用户同意）。
+- 清理：worktree `git status --porcelain` 为空 → `git worktree remove F:\programing\ocr2_wt\vector-boxes` → `git branch -d task/vector-boxes`（`Deleted branch task/vector-boxes (was ff72e6f)`）；list 输出：
 
-- 闸口记录：<G1 通过 … G3 第 n 轮可合并>
-- 裁定：<偏离申报 / 越界 / 无>
-- 合并：`<commit>`，`Review: <审核者标识，从 §3 标题抄：优先会话 id，否则 名字@时间>`
-- 合并后门禁：<绿 / 红 + 处置>
-- 验收：<n>/<n> 达成（未达成的照抄 §2.8；用户接受了的写「用户接受第 k 条未达成」）
-- 清理：worktree 的 `git status --porcelain` 为空 → `git worktree remove` → `git branch -d`，附 list 输出
-- 遗留：<进队列的编号 + 去向>
+```
+worktree F:/programing/ocr2
+HEAD fb045ca103e3ebecb2ce5a3d93cd2ebb23f1eaa6
+branch refs/heads/main
+
+worktree F:/programing/ocr2_wt/drawer-lift-leak
+HEAD cb859b966e0d5cf79f27f6d1500af4d8a933aaba
+branch refs/heads/task/drawer-lift-leak
+```
+
+（drawer-lift-leak 是另一条在途任务，未动）
+
+- 遗留：设备侧（emulator-5556 / Android WebView 69）未复验，用户同意浏览器探针为主证据；像素只抽了行 9 顶边与区域 2 底边两条边。不阻塞验收。
 
 ### 交接块（lead 换人/上下文耗尽时接这五行）
 
 ```
-停在：<G2 第 3 步 / G3 待复审>
-已批：<设计锁 hash 与批准时间>
-未做：<下一步动作，一条命令>
-勿动：<本任务禁区>
+停在：G5 已完成（合并 + 全量门禁 + 清理 + §5）
+已批：外观：无（设计锁不适用）；验收 4 条用户 2026-12-16T16:03 暂定批准（默认开）
+未做：无
+勿动：无
 文档：.docs/tasks/vector-boxes.md §0–§5
 ```
